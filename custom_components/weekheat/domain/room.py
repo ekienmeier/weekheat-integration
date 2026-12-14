@@ -25,7 +25,7 @@ class RoomConfig:
     margin_c: float = MARGIN_DEFAULT_C  # how far above the setpoint the room closes the valves, °C
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ThermostatReading:
     """What one thermostat reports."""
 

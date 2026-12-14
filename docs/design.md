@@ -1,6 +1,7 @@
 # Weekheat Integration design
 
-Status: started 2026-12-14; nothing runs yet beyond setting up the empty integration. This document
+Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
+(*Code → Domain*); storage, runtime and entities are next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -53,9 +54,8 @@ compute (the day script, the room automation's run modes, the valve exercise). T
 Home Assistant's states and the clock, turns them into the dataclasses below, asks `domain/` what to
 do and carries it out (writes, waits, timers). Nothing in `domain/` waits, writes or reads a clock.
 All dataclasses are frozen; temperatures are `float` in °C (names end in `_c`), times of day are
-minutes since midnight (`_minute`), durations carry their unit. Status: `constants`, `periods`,
-`exceptions`, `days`, `plans`, `schedule`, `room` and `control/` done (2026-12-14); `manual`,
-`status` and `exercise` planned; the
+minutes since midnight (`_minute`), durations carry their unit. Status: every module below is
+done (2026-12-14), with its tests in `tests/domain/`; the
 points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accepted).
 
 | Module | What it holds | From weekheat-card |
@@ -68,9 +68,9 @@ points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accept
 | `days.py` | `DayKind` (plain, weekend, holiday, keyword, exception), `KeywordRule`, `CalendarEvent` (calendar, title, first and last day; `event_days` turns an all-day or timed event into them), `DaySettings`, `DaySources` (one date's Workday answer and the events read), `Day`; `decide_day` in the order exception → weekend → holiday → keyword → plain, each missing source left out | `weekheat_day.yaml` |
 | `room.py` | `RoomConfig` (name, thermostats, windows with the delay, room sensor with the margin), `ThermostatReading` (reachable, off, setpoint, temperature, heating), `RoomReadings` (the thermostats, windows open since, room temperature, heating switch, schedule switch, now) | `room.js` |
 | `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch; `Write`, `RoomRun`, `confirm_write` for a thermostat that reported its new setpoint), `context.py` (`RunCause`, `RunContext`), `modes.py` (`RunMode`: skip, off, open, hold, room_sensor, restore, plan, close; `run_mode`), `plan.py`, `windows.py`, `held.py`, `room_sensor.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes (late after a restart *(Q 8)*), the memory after) | `weekheat_room.yaml` |
-| `manual.py` | A setpoint set on the room (a manual change for all its thermostats) and *Zurück zum Plan*, also while a window or the room sensor holds the room *(Q 6)* | new |
-| `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status` | `room-status.js`, `thermostat-status.js` |
-| `exercise.py` | `ExerciseSettings` (day, time, wait); `is_exercise_due`, `ExerciseStep` and `exercise_steps` (30, 5, 30, 5 °C, then back to each setpoint and mode) | `weekheat_exercise.yaml`, the room automation |
+| `manual.py` | `set_room_setpoint` (a manual change for all the room's thermostats; `HeatingOffError` while the heating is off) and `back_to_plan`, also while a window or the room sensor holds the room *(Q 6)* → `ManualChange` | new |
+| `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `Activity` (running, paused, exercise), `StatusInput`, `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status`, `is_heating` | `room-status.js`, `thermostat-status.js` |
+| `exercise.py` | `ExerciseSettings` (weekday, minute, wait); `next_exercise`, `exercise_plan` → `ExercisePlan` (the reachable thermostats with what to give back, the `ExerciseStep`s 30, 5, 30, 5 °C) | `weekheat_exercise.yaml`, the room automation |
 
 Left out on purpose: the schedule helpers' blocks, the state helper's size, its fingerprint `_th`
 *(Q 4)*, slugs and entity ids of plans *(Q 3)*, the blueprints' versions: they exist only because
@@ -118,7 +118,7 @@ here first.
   | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime open |
   | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime open |
   | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime open |
-  | `test_exercise.py` | the valve exercise | open |
+  | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime open (*Run now*, the waits, giving back) |
 
 - Checks against a running Home Assistant use the test instance in Docker, never the live one
   (decisions.md, start, point 5). `uv run tools/devha.py up` starts it at port 8124 (Home
