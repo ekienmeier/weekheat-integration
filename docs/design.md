@@ -131,6 +131,25 @@ Still open: `card_reader.py`.
 | `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
 | `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |
 
+### Surfaces: flows and entities
+
+The forms in Devices & services and the entities, thin layers on the runtime (guideline A2).
+Status: planned 2026-12-14; the points marked *(F n)* follow round 6 in
+[decisions.md](decisions.md), which is open.
+
+| Module | What it does |
+|---|---|
+| `runtime/card_reader.py` | Reads weekheat-card's setup from what Home Assistant has loaded, never from files *(F 1)*: the automations made from `weekheat_room.yaml` (their blueprint inputs), their schedule helpers (`schedule.get_schedule`), state helpers and heating switches (states), and the script made from `weekheat_day.yaml`; turns it into `storage/card_import.py`'s `CardRoom`s. Turns a room's automation off when *Zeitplan* takes the room over (round 5, point 5) |
+| `config_flow.py` | Setting up *(F 2, F 3)*: confirm; then the import of the card's rooms and settings if any are found, else the day settings |
+| `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
+| `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |
+| `climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py` | The entities of round 2, named from the room *(F 7)*, after the flows *(F 8)* |
+
+What live Home Assistant has (read 2026-12-14): four room automations (`automation.weekheat_<room>`,
+blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state helpers, the day script
+`script.weekheat_day` and `script.weekheat_exercise`. Its thermostats are
+`climate.radiatorthermostat_*`, so the rooms' `climate.<room>` do not clash.
+
 ## Terms
 
 The same word for the same thing in code, docs and both languages (guideline N7). New terms are added
