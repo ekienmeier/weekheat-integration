@@ -39,55 +39,99 @@ the end; an answer moves its question up into a dated section.
     Assistant's translation files), versions as in weekheat-card's README (*Versioning*), GitHub
     releases named exactly like their tag (`vX.Y.Z`), installed through HACS as a custom repository.
 
-## Open questions
+## 2026-12-14: Scope (round 1)
 
-Round 1: scope. Each has a suggestion.
+All ten suggestions accepted.
 
 1. **Logic.** The integration does all of it in Python: the day decision, applying the periods,
    windows and doors, the room sensor, the heating switch, the valve exercise, catching up after
    Home Assistant starts. The three blueprints, the day script and the state helpers retire after the
    switch-over.
-   *Suggestion: yes. This is what ends the re-imports, the state helpers and the room directory.*
+   *Why: this is what ends the re-imports, the state helpers and the room directory.*
 2. **Plans.** The integration stores the plans itself (with the room, in Home Assistant's storage)
    instead of as `schedule` helpers. They are imported from the helpers at the switch-over; the
    helpers are deleted afterwards, after asking.
-   *Suggestion: yes. An integration has no proper way to create or edit helpers, and the plans belong
+   *Why: an integration has no proper way to create or edit helpers, and the plans belong
    to the room. The helper list no longer holds a "Badezimmer Werktag" for each plan.*
 3. **A room is a device**, with a room climate entity: its current temperature (room sensor, or the
    thermostats'), its setpoint (setting it is a manual change until the next period, for all of the
    room's thermostats), and heat/off (the heating switch). Plus a few sensors: today's plan, the next
    change and its temperature, the room's status (plan, manual, window open, off, paused). The home is
    one more device with today's and tomorrow's day (working or free, the reason, the plan).
-   *Suggestion: yes; the exact entities in round 2. Native tile and thermostat cards then work for a
+   The exact entities: round 2. *Why: Home Assistant's own tile and thermostat cards then work for a
    room, and automations can use the room's state.*
 4. **Day sources stay as they are**, outside Weekheat: the Workday sensor, the holiday calendar, the
    Local Calendar with the exceptions (an exception can also be added in Home Assistant's own
    calendar), the keyword calendars.
-   *Suggestion: yes; Weekheat only points to them.*
+   Weekheat only points to them.
 5. **Where configuration lives.** Settings → Devices & services → Weekheat → *Configure*: the day
    settings (Workday sensor, exceptions and holiday calendars, keyword calendars, keyword rules) and
    the valve exercise. *+ Add room*: the name and the thermostats. A room's *Reconfigure*: its
    thermostats, windows and doors with the delay, the room sensor with the margin. Plans and the week
    stay in the frontend, because Home Assistant's forms cannot show a day chart.
-   *Suggestion: yes.*
 6. **Frontend.** A "Weekheat" page in the sidebar for every user: all rooms, the day list with the
    exceptions, and for administrators the plan and week editors. A Weekheat room card for dashboards.
    No settings page in the frontend; its links lead to Devices & services.
-   *Suggestion: yes.*
 7. **Rights as today.** Every user sees everything, sets thermostats, switches a room's heating and
    sets exceptions; plans, the week and the configuration are for administrators. The frontend talks
    to the integration's own WebSocket commands, which check the user.
-   *Suggestion: yes.*
 8. **Migration.** Setting up the integration finds the rooms made from the room blueprint and the
    day script, and offers to import them. Imported rooms start paused. A room is taken over when it
    is activated, which turns its automation off (the dialog says so).
-   *Suggestion: yes.*
 9. **Minimum Home Assistant version:** the one in use when the work starts (2026.12), so newer
    features such as sub-entries for rooms can be used freely.
-   *Suggestion: yes; it is for this home first, and HACS shows the requirement to others.*
+   *Why: it is for this home first, and HACS shows the requirement to others.*
 10. **Test thermostats.** The test instance gets simulated heat-only thermostats that behave like
     the real ones (one setpoint, 5 to 30 °C, a current temperature that follows the setpoint slowly,
     one that can be made unavailable), plus window contacts and a room sensor. Built from Home
     Assistant's own Generic Thermostat and helpers in the test instance's configuration.
-    *Suggestion: yes; a small fake thermostat integration in the test instance only where Generic
-    Thermostat behaves too differently (e.g. to make one unavailable).*
+    A small fake thermostat integration in the test instance only where Generic Thermostat behaves
+    too differently (e.g. to make one unavailable).
+
+## Open questions
+
+Round 2: what Home Assistant shows of Weekheat, and the coding guidelines. Each has a suggestion.
+Entity names follow Home Assistant's system language (German here), with English translations.
+
+1. **A device per room**, named like the room ("Badezimmer"), in the area of the same name when there
+   is one (all four rooms have one, Wohnzimmer too), otherwise in none.
+   *Suggestion: yes.*
+2. **The room's climate entity**, named like the room. Current temperature: the room sensor, else the
+   thermostats' average. Setpoint: what the room wants now (plan or manual change; the average while
+   the thermostats differ). Modes heat and off: the heating switch. Heating or idle: current below
+   setpoint, because the HomeKit valves always report "heating". Setting it is a manual change for all
+   of the room's thermostats until the next period.
+   *Suggestion: yes. Home Assistant's tile and thermostat cards then work for the whole room.*
+3. **The room's sensors:** *Status* (plan, manual, window open, off, paused, unreachable), *Plan
+   heute* (the plan's name), *Nächste Änderung* (a time) and *Nächste Temperatur*.
+   *Suggestion: yes.*
+4. **The room's controls:** a button *Zurück zum Plan* (ends a manual change), and a switch *Zeitplan*
+   (off: Weekheat leaves the room alone, like pausing its automation today; shown as a configuration
+   entity).
+   *Suggestion: yes.*
+5. **Windows:** a binary sensor *Fenster* per room with windows: open once the delay has passed, so it
+   shows what Weekheat reacts to.
+   *Suggestion: yes.*
+6. **The home device "Weekheat"** with the sensors *Heute* and *Morgen* (working day or free day) and
+   *Grund heute* and *Grund morgen* (weekend, the holiday's name, an exception's note, a keyword).
+   A keyword's plan (e.g. Homeoffice) shows in each room's *Plan heute*.
+   *Suggestion: yes.*
+7. **A calendar "Weekheat"** with the decided days ahead as all-day events ("Freier Tag · Christtag",
+   "Werktag · Homeoffice"), read-only. Home Assistant's calendar page and calendar card then show the
+   day list. Exceptions are still entered in the exceptions calendar.
+   *Suggestion: yes.*
+8. **Problems go to Repairs** (Settings → Repairs) when an administrator has to fix them: a configured
+   entity that no longer exists, a missing calendar, a skipped valve exercise. The frontend shows only
+   what matters when using a room (a thermostat that cannot be reached).
+   *Suggestion: yes. It is Home Assistant's place for this, and it replaces the card's banners.*
+9. **Logbook:** every write by Weekheat appears in the room's logbook with its reason ("20 °C:
+   Werktag, 17:30–21:30", "5 °C: Fenster offen").
+   *Suggestion: yes. "Why is it cold in here?" can then be answered in Home Assistant itself.*
+10. **Diagnostics:** *Download diagnostics* on the integration and on each room gives its
+    configuration, plans and last decisions, for finding faults.
+    *Suggestion: yes.*
+11. **Coding guidelines:** adopt the draft in [coding-guidelines.md](coding-guidelines.md). Its
+    choices: 100 columns in Python and JavaScript (as in the card's code that is copied), `mypy
+    --strict`, at least 95 % test coverage with every flow at 100 %, and hue-scp's rule tests
+    (function and file sizes, docstrings, layers, the rule of three).
+    *Suggestion: yes.*
