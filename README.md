@@ -12,8 +12,8 @@ entities, and one install brings the frontend (a Weekheat page in the sidebar an
 ## Status
 
 In development; nothing to install yet. Weekheat can be set up, rooms can be added or imported
-from weekheat-card, and they follow their plans; the entities (the room's climate entity, its
-sensors and switches) and the frontend are still missing.
+from weekheat-card, and they follow their plans. Each room has its climate entity and its switch
+*Zeitplan*; its sensors, its button and the frontend are still missing.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 

@@ -165,5 +165,20 @@
         "sun": "Sonntag"
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "schedule": {
+        "name": "Zeitplan"
+      }
+    }
+  },
+  "exceptions": {
+    "heating_off": {
+      "message": "Die Heizung des Raums ist ausgeschaltet. Schalte sie ein, um eine Temperatur einzustellen."
+    },
+    "paused": {
+      "message": "Weekheat steuert diesen Raum nicht: sein Zeitplan ist aus. Schalte ihn ein, um hier eine Temperatur einzustellen."
+    }
   }
 }

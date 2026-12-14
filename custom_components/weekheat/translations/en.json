@@ -165,5 +165,20 @@
         "sun": "Sunday"
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "schedule": {
+        "name": "Schedule"
+      }
+    }
+  },
+  "exceptions": {
+    "heating_off": {
+      "message": "The room's heating is switched off. Switch it on to set a temperature."
+    },
+    "paused": {
+      "message": "Weekheat does not run this room: its Zeitplan is off. Switch it on to set a temperature here."
+    }
   }
 }

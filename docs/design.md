@@ -3,7 +3,8 @@
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
 (*Code → Domain*), its data stored (*Code → Storage*), the rooms run (*Code → Runtime*), and Weekheat
 and its rooms are set up through Devices & services, with the import from weekheat-card (*Code →
-Surfaces*); the entities are next. This document
+Surfaces*), each room with its climate entity and its switch *Zeitplan*; the other entities are
+next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -139,8 +140,26 @@ Status: planned 2026-12-14; the points marked *(F n)* follow round 6 in
 [decisions.md](decisions.md). Done 2026-12-14 (tests in `tests/flows/`, with a fake card at the
 same place the reader looks): the card reader, the setup, *Configure* and the room forms
 (`flows/forms.py` has the fields, `flows/importing.py` the import both use). The import was tried in
-the test instance *(F 9)*, see *Testing*. Open: the leftovers' Repairs issue *(F 10)* and the
-entities.
+the test instance *(F 9)*, see *Testing*. Done 2026-12-14 (tests in `tests/entities/`, the test
+home's thermostats are climate entities on a test platform): the room's climate entity and its
+switch *Zeitplan*. Open: the leftovers' Repairs issue *(F 10)* and the other entities.
+
+Each room is a device named like the room, in the area of the same name if there is one (none is
+created); its entities' unique ids are the room's sub-entry id and the entity's key
+(`<sub-entry>_room`, `<sub-entry>_schedule`). New entity ids would get the area's name in front
+(Home Assistant's default since 2026), which for a room in its own area gives `climate.bad_bad`;
+so each entity asks for its id itself, from the room's name and its own name in Home Assistant's
+language: `climate.bad`, `switch.bad_zeitplan` *(F 7)*. The runner tells its entities when the
+room changed (`RoomRunner.add_listener`), so none of them polls.
+
+- **Climate entity** (`climate.<room>`, named like the room): the current temperature and setpoint
+  of `domain/status.py`; heat and off are the heating switch, stored with the room; setting a
+  temperature is a manual change for all its thermostats until the next period. Refused (a
+  message in Home Assistant's language) while the heating is off or *Zeitplan* is off.
+- **Switch *Zeitplan*** (a configuration entity): off, Weekheat leaves the room alone; on, it runs
+  the room at once. Switching it on while the card automation the room was imported from is on
+  turns that automation off first, which is the "first time" of round 5, point 5: once it is off,
+  nothing more happens.
 
 A flow cannot know a new sub-entry's id, so it stores the room's record under the sub-entry's
 unique id (the card automation's entity id for an imported room, a new ULID otherwise); when
@@ -156,7 +175,9 @@ change of the options or a room reloads Weekheat) reads every change.
 | `flows/forms.py`, `flows/importing.py` | The forms' fields and what a filled-in form gives back; the import of card rooms, shared by the setup and *Configure* |
 | `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
 | `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |
-| `climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py` | The entities of round 2, named from the room *(F 7)*, after the flows *(F 8)* |
+| `runtime/entities.py` | What a room's entities share: the device, unique and entity ids, being told of changes |
+| `climate.py`, `switch.py` | The room's climate entity and its switch *Zeitplan* |
+| `sensor.py`, `binary_sensor.py`, `button.py`, `calendar.py` | The other entities of round 2, still open |
 
 What live Home Assistant has (read 2026-12-14): four room automations (`automation.weekheat_<room>`,
 blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state helpers, the day script

@@ -47,7 +47,7 @@ async def test_an_unavailable_thermostat_is_written_when_it_is_back(home: Home) 
     """B is unavailable at 06:00; once back it gets 21 °C."""
     await home.start()
     home.take()
-    home.hass.states.async_set(B, "unavailable")
+    home.unavailable(B)
     await home.at("06:00")
     assert home.take() == [(A, 21.0)]
     home.thermostat(B, OFF_C)

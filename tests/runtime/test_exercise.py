@@ -9,8 +9,8 @@ from .home import A, B, Home
 
 EXERCISE = ExerciseSettings("mon", 5 * 60 + 30, 10)  # Mondays at 05:30, 10 s per step
 OPEN, CLOSED = 30.0, 5.0  # the exercise's setpoints
-# What both thermostats get: open and closed twice, then their setpoint back.
-MOVES = [(entity_id, c) for c in (OPEN, CLOSED, OPEN, CLOSED) for entity_id in (A, B)]
+# What each thermostat gets: open and closed twice, then its Off back.
+MOVES = {entity_id: [OPEN, CLOSED, OPEN, CLOSED, OFF_C] for entity_id in (A, B)}
 
 
 async def test_the_valves_move_twice_and_get_their_setpoints_back(home: Home) -> None:
@@ -20,7 +20,7 @@ async def test_the_valves_move_twice_and_get_their_setpoints_back(home: Home) ->
     home.take()
     home.logged.clear()
     await home.at("05:40")
-    assert home.take() == [*MOVES, (A, OFF_C), (B, OFF_C)]
+    assert home.take_each() == MOVES
     assert home.logged == ["Bad: valve exercise"]
 
 
@@ -41,7 +41,7 @@ async def test_a_period_that_began_meanwhile_is_written_afterwards(home: Home) -
     await home.start()
     home.take()
     await home.at("06:10")
-    assert home.take()[-2:] == [(A, 21.0), (B, 21.0)]
+    assert [c[-1] for c in home.take_each().values()] == [21.0, 21.0]
 
 
 async def test_a_paused_room_is_not_exercised(home: Home) -> None:
@@ -60,7 +60,7 @@ async def test_unloading_mid_exercise_gives_the_setpoints_back(home: Home) -> No
     await home.at("05:30")
     assert await home.hass.config_entries.async_unload(entry.entry_id)
     await home.settle()
-    assert home.take() == [(A, OPEN), (B, OPEN), (A, OFF_C), (B, OFF_C)]
+    assert home.take_each() == {A: [OPEN, OFF_C], B: [OPEN, OFF_C]}
 
 
 async def test_run_now_exercises_the_chosen_rooms(home: Home) -> None:
@@ -71,4 +71,4 @@ async def test_run_now_exercises_the_chosen_rooms(home: Home) -> None:
     assert clock is not None
     clock.run_now({"bad"})
     await home.at("05:10")
-    assert home.take() == [*MOVES, (A, OFF_C), (B, OFF_C)]
+    assert home.take_each() == MOVES

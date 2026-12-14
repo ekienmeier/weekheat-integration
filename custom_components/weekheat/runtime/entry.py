@@ -20,6 +20,7 @@ from ..storage.settings import (
     decode_room,
 )
 from ..storage.store import WeekheatStore
+from .card_reader import card_automation_of
 from .days import DayKeeper
 from .exercise import ExerciseClock
 from .logbook import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
@@ -83,7 +84,12 @@ def room_runners(
     """A runner for each room."""
     return {
         room_id: RoomRunner(
-            hass, room_id, decode_room(room.title, room.data), runtime.store, runtime.keeper
+            hass,
+            room_id,
+            decode_room(room.title, room.data),
+            runtime.store,
+            runtime.keeper,
+            card_automation=card_automation_of(room.unique_id),
         )
         for room_id, room in room_subentries(entry).items()
     }

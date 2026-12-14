@@ -143,6 +143,13 @@ async def async_card_room(hass: HomeAssistant, automation: CardAutomation) -> Ca
     )
 
 
+def card_automation_of(unique_id: str | None) -> str | None:
+    """The card automation a room was imported from, by the room's unique id; None if it was
+    not imported (its unique id is then a ULID)."""
+    is_card = unique_id is not None and unique_id.startswith(f"{AUTOMATION_DOMAIN}.")
+    return unique_id if is_card else None
+
+
 async def async_take_over(hass: HomeAssistant, automation_id: str) -> None:
     """Switch a room's automation off: Weekheat runs the room from now on."""
     if hass.states.is_state(automation_id, STATE_ON):

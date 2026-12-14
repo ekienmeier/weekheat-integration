@@ -4,10 +4,13 @@ This module only wires the parts together when Home Assistant sets up or unloads
 entry; it holds no logic. The running parts are in `runtime/`.
 """
 
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .runtime.entry import WeekheatConfigEntry, async_start
 from .storage.store import WeekheatStore
+
+PLATFORMS = [Platform.CLIMATE, Platform.SWITCH]  # the entities' platforms, one module each
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:
@@ -17,6 +20,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> 
     """
     entry.runtime_data = await async_start(hass, entry)
     entry.async_on_unload(entry.runtime_data.stop)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
@@ -26,12 +30,13 @@ async def async_reload_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) ->
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:  # noqa: ARG001 - Home Assistant's signature
+async def async_unload_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:
     """Stop Weekheat and write what its store still holds; True when everything it started is
     gone (guideline H3)."""
+    is_unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     entry.runtime_data.stop()
     await entry.runtime_data.store.async_flush_pending()
-    return True
+    return is_unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> None:  # noqa: ARG001 - Home Assistant's signature

@@ -9,7 +9,8 @@ point 2).
 """
 
 import asyncio
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from homeassistant.const import ATTR_TEMPERATURE, STATE_ON
@@ -30,16 +31,19 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from ..domain.control.context import Cause, RunCause
-from ..domain.control.memory import RoomMemory, RoomRun, confirm_write
+from ..domain.control.memory import RoomMemory, RoomRun, Write, confirm_write
 from ..domain.control.run import decide_run
 from ..domain.exercise import ExercisePlan, ExerciseSettings, exercise_plan
+from ..domain.manual import HeatingOffError, set_room_setpoint
 from ..domain.periods import minute_of_day
 from ..domain.plans import plan_for_day
 from ..domain.report import run_report
 from ..domain.room import RoomConfig
 from ..domain.schedule import next_change, wanted_setpoint
+from ..domain.status import Activity, RoomStatus, StatusInput, room_status
 from ..storage.codec import RoomRecord
 from ..storage.store import WeekheatStore
+from .card_reader import async_take_over
 from .days import REFRESH_MINUTES, DayKeeper
 from .logbook import LOG_EXERCISE, async_log_run, async_log_text
 from .readings import UNREACHABLE_STATES, number, room_readings
@@ -64,6 +68,10 @@ def thermostat_cause(entity_id: str, old: State | None, new: State | None) -> Ru
     return None if old_c == new_c else RunCause(Cause.SETPOINT, entity_id, new_c)
 
 
+class RoomPausedError(Exception):
+    """A setpoint was set on a room whose *Zeitplan* is off."""
+
+
 def is_hold_changed(before: RoomMemory, after: RoomMemory) -> bool:
     """Whether a run started or ended a hold (a window, or the room sensor)."""
     return before.is_held != after.is_held or before.is_room_closed != after.is_room_closed
@@ -83,10 +91,45 @@ class RoomRunner:
     _timers: dict[str, CALLBACK_TYPE] = field(default_factory=dict)  # timers by what they wait for
     # The valves are being exercised: the thermostats' own changes are not changes by hand.
     is_exercising: bool = False
+    card_automation: str | None = None  # the card's automation of an imported room, else None
+    _listeners: list[Callable[[], None]] = field(default_factory=list)  # told when it changed
 
     def record(self) -> RoomRecord | None:
         """The room's stored record; None if the store has none."""
         return self.store.record(self.room_id)
+
+    def add_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Tell `listener` whenever the room may show something else; returns what stops it."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    @callback
+    def notify(self) -> None:
+        """Tell the listeners that the room may show something else."""
+        for listener in list(self._listeners):
+            listener()
+
+    def status(self) -> RoomStatus | None:
+        """What the room shows now; None without a record."""
+        record = self.record()
+        if record is None:
+            return None
+        now = dt_util.now()
+        readings = room_readings(self.hass, self.config, now, is_heating_on=record.is_heating_on)
+        wanted_c = self._wanted(record, now)
+        return room_status(
+            StatusInput(self.config, record.memory, readings, wanted_c, self._activity(record))
+        )
+
+    def _activity(self, record: RoomRecord) -> Activity:
+        """What Weekheat is doing with the room besides its runs."""
+        if not record.is_scheduled:
+            return Activity.PAUSED
+        return Activity.EXERCISE if self.is_exercising else Activity.RUNNING
+
+    def _wanted(self, record: RoomRecord, now: datetime) -> float:
+        """The setpoint the room's plan wants now, in °C."""
+        return wanted_setpoint(record.plans, self.keeper.day(now.date()), minute_of_day(now))
 
     def start(self) -> None:
         """Listen to the room's devices, the clock and the days; run once Home Assistant runs."""
@@ -128,6 +171,7 @@ class RoomRunner:
             event.data["old_state"],
             event.data["new_state"],
         )
+        self.notify()
         if entity_id in self.config.thermostats:
             cause = None if self.is_exercising else thermostat_cause(entity_id, old, new)
             if cause is not None:
@@ -168,17 +212,20 @@ class RoomRunner:
             now = dt_util.now()
             room_run = self._decide(record, cause, now)
             await self._keep(record, room_run.memory)
-            memory, not_reported = await self._write(room_run)
-            self.store.save_later(self.room_id, _with_memory(self.record() or record, memory))
+            memory, not_reported = await self._write(room_run.writes, room_run.memory)
+            self.store.save_later(self.room_id, replace(self.record() or record, memory=memory))
             await self._log(record, room_run, now, not_reported)
             self._plan_next(record, now)
-            return room_run
+        self.notify()
+        return room_run
 
-    async def _write(self, room_run: RoomRun) -> tuple[RoomMemory, list[str]]:
-        """Carry out a run's writes, one after the other; the memory with the writes the
-        thermostats reported, and the thermostats that did not report theirs."""
-        memory, not_reported = room_run.memory, []
-        for write in room_run.writes:
+    async def _write(
+        self, writes: Iterable[Write], memory: RoomMemory
+    ) -> tuple[RoomMemory, list[str]]:
+        """Carry out writes, one after the other; the memory with the writes the thermostats
+        reported, and the thermostats that did not report theirs."""
+        not_reported = []
+        for write in writes:
             if await async_write(self.hass, write):
                 memory = confirm_write(memory, write)
             else:
@@ -202,6 +249,7 @@ class RoomRunner:
                 return
             await async_log_text(self.hass, self.config.name, LOG_EXERCISE)
             self.is_exercising = True
+            self.notify()
             try:
                 await async_exercise_valves(self.hass, plan)
             finally:
@@ -218,17 +266,70 @@ class RoomRunner:
         )
         return exercise_plan(self.config, readings, settings)
 
+    def check_setpoint(self) -> RoomRecord:
+        """The record of a room that takes a setpoint; raises RoomPausedError while *Zeitplan* is
+        off and HeatingOffError while its heating is switched off."""
+        record = self.record()
+        if record is None or not record.is_scheduled:
+            raise RoomPausedError(self.config.name)
+        if not record.is_heating_on:
+            raise HeatingOffError(self.config.name)
+        return record
+
+    def set_setpoint(self, setpoint_c: float) -> None:
+        """A setpoint set on the room: a manual change for all its thermostats until the next
+        period (decisions.md, round 2, point 2), written in the background. Raises like
+        `check_setpoint`."""
+        self.check_setpoint()
+        self.hass.async_create_background_task(
+            self._async_apply(setpoint_c), f"weekheat {self.room_id} setpoint"
+        )
+
+    async def _async_apply(self, setpoint_c: float) -> None:
+        """Write a setpoint set on the room, after a run that is still going."""
+        async with self._lock:
+            record = self.record()
+            if record is None or not record.is_scheduled or not record.is_heating_on:
+                return
+            now = dt_util.now()
+            readings = room_readings(self.hass, self.config, now, is_heating_on=True)
+            change = set_room_setpoint(self.config, record.memory, readings, setpoint_c)
+            await self._keep(record, change.memory)
+            memory, _ = await self._write(change.writes, change.memory)
+            self.store.save_later(self.room_id, replace(self.record() or record, memory=memory))
+        self.notify()
+
+    async def async_set_heating(self, *, is_on: bool) -> None:
+        """Switch the room's heating on or off (its climate entity's heat and off), then run."""
+        record = self.record()
+        if record is not None:
+            await self.store.async_save_now(self.room_id, replace(record, is_heating_on=is_on))
+            self.notify()
+            await self.async_run(RunCause(Cause.SWITCH))
+
+    async def async_set_scheduled(self, *, is_on: bool) -> None:
+        """Switch *Zeitplan*: on takes the room over (its card automation goes off, round 5,
+        point 5) and runs it; off leaves the room alone."""
+        record = self.record()
+        if record is None:
+            return
+        if is_on and self.card_automation is not None:
+            await async_take_over(self.hass, self.card_automation)
+        await self.store.async_save_now(self.room_id, replace(record, is_scheduled=is_on))
+        self.notify()
+        if is_on:
+            await self.async_run(RunCause())
+
     def _decide(self, record: RoomRecord, cause: RunCause, now: datetime) -> RoomRun:
         """What the room does now."""
-        wanted_c = wanted_setpoint(record.plans, self.keeper.day(now.date()), minute_of_day(now))
         readings = room_readings(self.hass, self.config, now, is_heating_on=record.is_heating_on)
-        return decide_run(self.config, record.memory, readings, wanted_c, cause)
+        return decide_run(self.config, record.memory, readings, self._wanted(record, now), cause)
 
     async def _keep(self, record: RoomRecord, memory: RoomMemory) -> None:
         """Store a run's memory: at once if a hold started or ended, else a little later."""
         if memory == record.memory:
             return
-        kept = _with_memory(record, memory)
+        kept = replace(record, memory=memory)
         if is_hold_changed(record.memory, memory):
             await self.store.async_save_now(self.room_id, kept)
         else:
@@ -240,8 +341,3 @@ class RoomRunner:
         change = next_change(record.plans, self.keeper.days_from(now.date()), now)
         if change is not None:
             self._timers["next"] = async_track_point_in_time(self.hass, self._on_timer, change.at)
-
-
-def _with_memory(record: RoomRecord, memory: RoomMemory) -> RoomRecord:
-    """A record with another memory."""
-    return RoomRecord(record.plans, memory, record.is_heating_on, record.is_scheduled)

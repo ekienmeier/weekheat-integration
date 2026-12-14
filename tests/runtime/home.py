@@ -7,6 +7,7 @@ Monday 2026-11-16 at 05:00 in Vienna; `at` moves the time and lets every timer f
 """
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -22,7 +23,6 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
@@ -36,8 +36,10 @@ from custom_components.weekheat.storage.settings import DayOptions, encode_optio
 from custom_components.weekheat.storage.store import STORE_KEY, STORE_VERSION
 
 from ..domain.room_sim import STARTER
+from .thermostats import Behaviour, FakeThermostat, async_install
 
 A, B = "climate.bad_a", "climate.bad_b"  # the room's thermostats
+KUECHE = "climate.kueche"  # a thermostat in no room yet
 WINDOW = "binary_sensor.bad_window"  # its window
 WORKDAY = "binary_sensor.workday_sensor"  # the Workday sensor
 EXCEPTIONS = "calendar.weekheat_ausnahmen"  # the exceptions calendar
@@ -79,22 +81,20 @@ class Home:
     hass: HomeAssistant  # Home Assistant
     freezer: FrozenDateTimeFactory  # the frozen clock
     hass_storage: dict[str, Any]  # Home Assistant's storage in the test
-    taken: list[tuple[str, float]] = field(default_factory=list)  # the setpoints written
+    behaviour: Behaviour = field(default_factory=Behaviour)  # what the thermostats do
     holidays: set[date] = field(default_factory=set)  # dates Workday calls no workday
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by calendar
-    deaf: set[str] = field(default_factory=set)  # thermostats that ignore writes
-    failing: set[str] = field(default_factory=set)  # thermostats whose action fails
     # The valve exercise: on Sundays, which no test reaches, unless a test sets another.
     exercise: ExerciseSettings = field(default_factory=lambda: ExerciseSettings("sun"))
     logged: list[str] = field(default_factory=list)  # the logbook entries, "name: message"
     entry: MockConfigEntry | None = None  # Weekheat's config entry, once set up
+    device: Callable[[str], FakeThermostat] = field(init=False)  # a thermostat by entity id
 
     async def prepare(self) -> None:
         """The time zone, the clock, the devices and the actions; nothing of Weekheat yet."""
         await self.hass.config.async_set_time_zone(ZONE)
         self.freezer.move_to(START)
-        for entity_id in (A, B):
-            self.thermostat(entity_id, OFF_C)
+        self.device = await async_install(self.hass, [A, B, KUECHE], self.behaviour)
         self.hass.states.async_set(WINDOW, "off")
         self.hass.states.async_set(WORKDAY, "on", {"workdays": ["mon", "tue", "wed", "thu", "fri"]})
         for calendar in (EXCEPTIONS, FAMILY):
@@ -110,39 +110,34 @@ class Home:
     def register_actions(self) -> None:
         """Fake climate, Workday and calendar actions."""
         services = self.hass.services
-        services.async_register("climate", "set_temperature", self._set_temperature)
-        services.async_register("climate", "set_hvac_mode", self._set_hvac_mode)
         only = SupportsResponse.ONLY
         services.async_register("workday", "check_date", self._check_date, supports_response=only)
         services.async_register("calendar", "get_events", self._get_events, supports_response=only)
 
     def thermostat(self, entity_id: str, setpoint_c: float, mode: str = "heat") -> None:
-        """Set a thermostat's state."""
-        self.hass.states.async_set(
-            entity_id, mode, {"temperature": setpoint_c, "current_temperature": 19.0}
-        )
+        """Change a thermostat on the device."""
+        self.device(entity_id).show(setpoint_c, mode)
+
+    def unavailable(self, entity_id: str) -> None:
+        """Make a thermostat unavailable."""
+        thermostat = self.device(entity_id)
+        thermostat.show(thermostat.target_temperature or OFF_C, "heat", available=False)
+
+    @property
+    def deaf(self) -> set[str]:
+        """The thermostats that ignore writes."""
+        return self.behaviour.deaf
+
+    @property
+    def failing(self) -> set[str]:
+        """The thermostats whose action fails."""
+        return self.behaviour.failing
 
     def setpoint(self, entity_id: str) -> float:
         """A thermostat's setpoint."""
         state = self.hass.states.get(entity_id)
         assert state is not None
         return float(state.attributes["temperature"])
-
-    async def _set_temperature(self, call: ServiceCall) -> None:
-        """climate.set_temperature: the thermostats take it, unless deaf or unavailable."""
-        for entity_id in targets(call):
-            if entity_id in self.failing:
-                raise HomeAssistantError(entity_id)
-            state = self.hass.states.get(entity_id)
-            if entity_id in self.deaf or state is None or state.state == "unavailable":
-                continue
-            self.taken.append((entity_id, float(call.data["temperature"])))
-            self.thermostat(entity_id, float(call.data["temperature"]), state.state)
-
-    async def _set_hvac_mode(self, call: ServiceCall) -> None:
-        """climate.set_hvac_mode: the mode changes, the setpoint stays."""
-        for entity_id in targets(call):
-            self.thermostat(entity_id, self.setpoint(entity_id), call.data["hvac_mode"])
 
     async def _check_date(self, call: ServiceCall) -> ServiceResponse:
         """workday.check_date: Monday to Friday, except the holidays."""
@@ -204,7 +199,16 @@ class Home:
             async_fire_time_changed(self.hass, step)
             await self.settle()
 
+    def take_each(self) -> dict[str, list[float]]:
+        """The setpoints written since the last call, by thermostat."""
+        each: dict[str, list[float]] = {}
+        for entity_id, setpoint_c in self.take():
+            each.setdefault(entity_id, []).append(setpoint_c)
+        return each
+
     def take(self) -> list[tuple[str, float]]:
-        """The setpoints written since the last call."""
-        taken, self.taken = self.taken, []
+        """The setpoints written since the last call, by thermostat in the order written: one
+        action for several thermostats reaches them in any order."""
+        taken = sorted(self.behaviour.taken, key=lambda written: written[0])
+        self.behaviour.taken.clear()
         return taken

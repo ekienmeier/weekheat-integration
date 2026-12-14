@@ -10,11 +10,9 @@ from custom_components.weekheat.storage.settings import (
     WINDOWS,
 )
 
-from ..runtime.home import A, B, Home
+from ..runtime.home import KUECHE, A, B, Home
 from .card import install_card
 from .flow import async_room_steps
-
-KUECHE = "climate.kueche"  # a thermostat in no room yet
 
 
 def new_room_id(home: Home, title: str) -> str:
