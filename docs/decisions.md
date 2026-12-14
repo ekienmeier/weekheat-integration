@@ -88,50 +88,46 @@ All ten suggestions accepted.
     A small fake thermostat integration in the test instance only where Generic Thermostat behaves
     too differently (e.g. to make one unavailable).
 
-## Open questions
+## 2026-12-14: What Home Assistant shows (round 2)
 
-Round 2: what Home Assistant shows of Weekheat, and the coding guidelines. Each has a suggestion.
-Entity names follow Home Assistant's system language (German here), with English translations.
+All eleven suggestions accepted. Entity names follow Home Assistant's system language (German
+here), with English translations.
 
 1. **A device per room**, named like the room ("Badezimmer"), in the area of the same name when there
    is one (all four rooms have one, Wohnzimmer too), otherwise in none.
-   *Suggestion: yes.*
 2. **The room's climate entity**, named like the room. Current temperature: the room sensor, else the
    thermostats' average. Setpoint: what the room wants now (plan or manual change; the average while
    the thermostats differ). Modes heat and off: the heating switch. Heating or idle: current below
    setpoint, because the HomeKit valves always report "heating". Setting it is a manual change for all
    of the room's thermostats until the next period.
-   *Suggestion: yes. Home Assistant's tile and thermostat cards then work for the whole room.*
+   *Why: Home Assistant's tile and thermostat cards then work for the whole room.*
 3. **The room's sensors:** *Status* (plan, manual, window open, off, paused, unreachable), *Plan
    heute* (the plan's name), *Nächste Änderung* (a time) and *Nächste Temperatur*.
-   *Suggestion: yes.*
 4. **The room's controls:** a button *Zurück zum Plan* (ends a manual change), and a switch *Zeitplan*
    (off: Weekheat leaves the room alone, like pausing its automation today; shown as a configuration
    entity).
-   *Suggestion: yes.*
 5. **Windows:** a binary sensor *Fenster* per room with windows: open once the delay has passed, so it
    shows what Weekheat reacts to.
-   *Suggestion: yes.*
 6. **The home device "Weekheat"** with the sensors *Heute* and *Morgen* (working day or free day) and
    *Grund heute* and *Grund morgen* (weekend, the holiday's name, an exception's note, a keyword).
    A keyword's plan (e.g. Homeoffice) shows in each room's *Plan heute*.
-   *Suggestion: yes.*
 7. **A calendar "Weekheat"** with the decided days ahead as all-day events ("Freier Tag · Christtag",
    "Werktag · Homeoffice"), read-only. Home Assistant's calendar page and calendar card then show the
    day list. Exceptions are still entered in the exceptions calendar.
-   *Suggestion: yes.*
 8. **Problems go to Repairs** (Settings → Repairs) when an administrator has to fix them: a configured
    entity that no longer exists, a missing calendar, a skipped valve exercise. The frontend shows only
    what matters when using a room (a thermostat that cannot be reached).
-   *Suggestion: yes. It is Home Assistant's place for this, and it replaces the card's banners.*
+   *Why: it is Home Assistant's place for this, and it replaces the card's banners.*
 9. **Logbook:** every write by Weekheat appears in the room's logbook with its reason ("20 °C:
    Werktag, 17:30–21:30", "5 °C: Fenster offen").
-   *Suggestion: yes. "Why is it cold in here?" can then be answered in Home Assistant itself.*
+   *Why: "Why is it cold in here?" can then be answered in Home Assistant itself.*
 10. **Diagnostics:** *Download diagnostics* on the integration and on each room gives its
     configuration, plans and last decisions, for finding faults.
-    *Suggestion: yes.*
-11. **Coding guidelines:** adopt the draft in [coding-guidelines.md](coding-guidelines.md). Its
-    choices: 100 columns in Python and JavaScript (as in the card's code that is copied), `mypy
+11. **Coding guidelines:** the draft in [coding-guidelines.md](coding-guidelines.md) is adopted.
+    Its choices: 100 columns in Python and JavaScript (as in the card's code that is copied), `mypy
     --strict`, at least 95 % test coverage with every flow at 100 %, and hue-scp's rule tests
     (function and file sizes, docstrings, layers, the rule of three).
-    *Suggestion: yes.*
+
+## Open questions
+
+None at the moment.

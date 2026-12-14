@@ -1,0 +1,90 @@
+# The Python side of Weekheat Integration: the development tools and the configuration of the
+# linters and tests of docs/coding-guidelines.md. The integration itself is
+# custom_components/weekheat/; Home Assistant installs it, not this file.
+
+[project]
+name = "weekheat-integration"
+version = "0.0.0"
+description = "Heating plans for heat-only thermostats, as a Home Assistant integration"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    # Home Assistant's test harness, with the Home Assistant core it pins (2026.10.4): the newest
+    # release of the harness on 2026-12-14.
+    "pytest-homeassistant-custom-component==0.13.375",
+    "mypy==2.4.1",
+    "ruff==0.17.5",
+]
+
+[tool.uv]
+package = false
+# Supply-chain protection, as pnpm's minimumReleaseAge: a release must be a week old.
+exclude-newer = "1 week"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]  # the tests import the integration as custom_components.weekheat
+# Home Assistant's tests are coroutines; the harness runs them in its own event loop.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["custom_components/weekheat"]
+branch = true
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["custom_components"]
+mypy_path = "."
+explicit_package_bases = true
+
+# The linter of docs/coding-guidelines.md, run by tests/test_lint.py: any finding fails the tests.
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+include = ["custom_components/**/*.py", "tests/**/*.py", "tools/**/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",        # pycodestyle, pyflakes: basic correctness and layout
+    "I",                  # sorted imports
+    "N",                  # PEP 8 names
+    "ANN",                # type hints
+    "ASYNC",              # no blocking calls in coroutines (H1)
+    "B", "BLE", "TRY",    # likely bugs; exceptions caught and raised with care
+    "UP", "SIM", "C4", "PIE", "RET", "FURB", "PERF",  # simpler, modern Python
+    "ARG",                # unused arguments
+    "PTH",                # pathlib instead of os.path
+    "T20",                # no print() (use the log)
+    "PL",                 # pylint: argument counts, magic values, global state, ...
+    "C90",                # cyclomatic complexity
+    "S",                  # security (bandit)
+    "DTZ",                # datetimes with a time zone
+    "A",                  # no shadowing of built-in names
+    "ERA",                # no commented-out code
+    "ISC", "LOG", "G",    # string concatenation, logging calls
+    "FBT",                # no boolean positional parameters
+    "SLF", "PGH", "RUF",  # no private access from outside, specific noqa, ruff's own checks
+]
+ignore = [
+    "TID252",  # relative imports inside the integration are Home Assistant's convention
+    "TRY003",  # messages are written where they are raised
+    "RUF001", "RUF002", "RUF003",  # typography (°, –, „“) in strings and comments is wanted
+    "TC001", "TC002", "TC003",     # imports only used in type hints stay normal imports
+    "PLR0911", "PLR0912", "PLR0915",  # size is limited by tests/test_style.py (S1) instead
+    "E731",    # a one-line local lambda is allowed; anything longer is a def with a docstring
+]
+
+[tool.ruff.lint.pylint]
+max-args = 5             # S4: more than 5 parameters: a dataclass, or split the function
+max-positional-args = 5  # likewise for positional ones
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8  # S5: branches per function
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, compare with plain numbers and reach into the objects they test.
+"tests/**" = ["S101", "PLR2004", "SLF001"]

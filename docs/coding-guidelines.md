@@ -1,7 +1,6 @@
 # Coding guidelines
 
-Status: **draft** (2026-12-14), to be adopted by the owner before the first line of code. Then they
-bind every new and changed line.
+Status: adopted 2026-12-14 (decisions.md, round 2, point 11). They bind every new and changed line.
 
 The stack: a Home Assistant custom integration in Python (`custom_components/weekheat/`, asyncio,
 Home Assistant 2026.12 or newer), its frontend in JavaScript (Lit, bundled with esbuild, served by the
@@ -80,7 +79,7 @@ When rules conflict: the safety of the heating first, then correctness, then rea
 | ID | Rule | Checked |
 |----|------|---------|
 | A1 | **One purpose** per package, module, class and function. If its docstring needs an "and", it probably does two things. | [review] |
-| A2 | **Python layers**, each importing only from its own and lower ones: `domain` (pure logic and the dataclasses of rooms, plans, days) ← `storage` (Weekheat's stored data, the import from the blueprints) ← `runtime` (the running rooms and day decision: listening, timers, writing thermostats) ← the surfaces (`__init__.py`, the platform modules such as `climate.py`, `flows/` with `config_flow.py`, `api/` for the frontend, repairs, diagnostics). Surfaces do not import each other. | [test] `test_layers.py` |
+| A2 | **Python layers**, each importing only from its own and lower ones: `const.py` (names all layers share) ← `domain` (pure logic and the dataclasses of rooms, plans, days) ← `storage` (Weekheat's stored data, the import from the blueprints) ← `runtime` (the running rooms and day decision: listening, timers, writing thermostats) ← the surfaces (`__init__.py`, the platform modules such as `climate.py`, `flows/` with `config_flow.py`, `api/` for the frontend, repairs, diagnostics). Surfaces do not import each other. | [test] `test_layers.py` |
 | A3 | **Pure domain.** `domain/` imports nothing from Home Assistant, reads no clock and no files: the current time and every state come in as arguments. | [test] `test_layers.py` |
 | A4 | **Dependencies are passed in.** Nothing reaches for a global `hass`; the runtime gets what it uses, tests pass fakes. | [lint] PLW0603; [review] |
 | A5 | **Data with a fixed shape is a dataclass** (frozen where it can be) with typed, commented fields; plain dicts only at the edges (stored JSON, WebSocket messages), converted in one place. | [review] |
@@ -161,5 +160,8 @@ does this besides looking for bugs:
   `pnpm exec tsc`, `pnpm test`, and the build check.
 - Python's tools and test packages are pinned in `pyproject.toml` (`[dependency-groups] dev`) and
   live in the project's `.venv` (`uv sync`); JavaScript's in `package.json` (`pnpm install`).
+- Shell scripts (`tools/*.sh`) follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html):
+  `set -euo pipefail`, every expansion quoted, checked by ShellCheck (in `tools/check.sh`) and
+  formatted with `shfmt -i 2 -ci -bn`. More than glue goes into Python.
 - `uv run ruff check --fix` applies the safe fixes. Never with only some rules selected
   (`--select`): it then removes the `noqa` comments of all other rules.

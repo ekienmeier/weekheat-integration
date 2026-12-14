@@ -5,7 +5,9 @@ weekheat-card (`~/dev/weekheat`, frozen: fixes only). Decisions and open questio
 `docs/decisions.md`; add each answer there right away. Behaviour to keep: weekheat-card's
 `docs/design.md` and its blueprint tests (`tests/blueprints/`).
 
-**Status:** planning. No code before `docs/coding-guidelines.md` exists (decisions.md, *Order*).
+**Status:** skeleton (the empty integration can be set up). How it is built and the terms:
+`docs/design.md`. Rules for every line: `docs/coding-guidelines.md` (adopted, strict, rule IDs).
+Before every commit: `tools/check.sh` (format, lint, mypy, tests with ≥ 95 % coverage).
 
 ## Home Assistant instances
 

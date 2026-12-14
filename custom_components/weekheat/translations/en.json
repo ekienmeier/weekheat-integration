@@ -1,0 +1,13 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Weekheat is already set up. It runs once per home."
+    },
+    "step": {
+      "user": {
+        "title": "Set up Weekheat",
+        "description": "Weekheat runs heating plans for your rooms: day plans, a week, working days and free days. Rooms are added after the setup."
+      }
+    }
+  }
+}

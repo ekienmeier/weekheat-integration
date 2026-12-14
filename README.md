@@ -11,9 +11,16 @@ entities, and one install brings the frontend (a Weekheat page in the sidebar an
 
 ## Status
 
-Planning. Nothing to install yet. The decisions so far, and the open questions, are in
-[docs/decisions.md](docs/decisions.md). Until this integration is ready, weekheat-card stays in use
-and gets fixes only.
+In development; nothing to install yet. The integration can be set up, but it does nothing so far.
+The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
+[docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
+
+## Development
+
+`tools/check.sh` runs every check (format, lint, types, tests with coverage); CI runs the same, plus
+Home Assistant's hassfest and HACS's validation. It needs [uv](https://docs.astral.sh/uv/), which
+installs the tools and Home Assistant's test harness into the project's `.venv`. The rules for the
+code are in [docs/coding-guidelines.md](docs/coding-guidelines.md).
 
 ## License
 

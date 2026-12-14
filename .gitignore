@@ -8,3 +8,4 @@ __pycache__/
 node_modules/
 # the test instance of Home Assistant (config, database, logs)
 .devha/
+.coverage
