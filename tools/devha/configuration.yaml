@@ -7,6 +7,12 @@
 #   Bad           one thermostat
 #   Wohnzimmer    two thermostats (Couch, Esstisch), a terrace door, a room sensor
 #
+# Schlafzimmer and Bad are run by weekheat-card, as in the live Home Assistant, so that Weekheat's
+# import can be tried (decisions.md, round 6, point 9): its blueprints are in card/, its helpers,
+# room automations and scripts below. Wohnzimmer is left for Weekheat's "+ Add room". The card's
+# day script needs Workday ("Workday Sensor AT") and a Local Calendar ("Weekheat Ausnahmen"); both
+# can only be set up in the user interface, so they are config entries in .devha/config/.
+#
 # A thermostat is Home Assistant's Generic Thermostat on a simulated valve (input_boolean.ventil_*)
 # and a simulated air temperature (input_number.luft_*, shown as sensor.luft_*). The automation
 # "Simulierte Raumluft" warms the air while a valve is open and cools it while it is closed.
@@ -29,6 +35,8 @@ frontend:
 config:
 history:
 logbook:
+# Calendar actions (calendar.get_events), which weekheat-card's scripts and Weekheat call.
+calendar:
 
 # The database is a file in .devha/config/, on the SSD (Home Assistant no longer accepts one in
 # memory); a few days of history are enough for checks.
@@ -48,6 +56,86 @@ input_boolean:
     name: "Fenster Schlafzimmer offen"
   terrassentuer_offen:
     name: "Terrassentür offen"
+  heizung_schlafzimmer:
+    name: "Heizung Schlafzimmer"
+    initial: true
+  heizung_bad:
+    name: "Heizung Bad"
+    initial: true
+
+# weekheat-card's state helpers (its rooms' memory).
+input_text:
+  weekheat_schlafzimmer_state:
+    name: "Weekheat Schlafzimmer state"
+    max: 255
+  weekheat_bad_state:
+    name: "Weekheat Bad state"
+    max: 255
+
+# weekheat-card's plans: a working day and a free day per room, the same blocks every weekday.
+schedule:
+  schlafzimmer_werktag:
+    name: "Schlafzimmer Werktag"
+    monday: &schlafzimmer_werktag
+      - {from: "06:00:00", to: "07:00:00", data: {temperature: 21}}
+      - {from: "07:00:00", to: "21:00:00", data: {temperature: 17}}
+      - {from: "21:00:00", to: "22:30:00", data: {temperature: 19}}
+      - {from: "22:30:00", to: "23:59:59", data: {"off": true}}
+    tuesday: *schlafzimmer_werktag
+    wednesday: *schlafzimmer_werktag
+    thursday: *schlafzimmer_werktag
+    friday: *schlafzimmer_werktag
+    saturday: *schlafzimmer_werktag
+    sunday: *schlafzimmer_werktag
+  schlafzimmer_freier_tag:
+    name: "Schlafzimmer Wochenende"
+    monday: &schlafzimmer_frei
+      - {from: "07:30:00", to: "09:00:00", data: {temperature: 21}}
+      - {from: "09:00:00", to: "21:30:00", data: {temperature: 18}}
+    tuesday: *schlafzimmer_frei
+    wednesday: *schlafzimmer_frei
+    thursday: *schlafzimmer_frei
+    friday: *schlafzimmer_frei
+    saturday: *schlafzimmer_frei
+    sunday: *schlafzimmer_frei
+  bad_werktag:
+    name: "Bad Werktag"
+    monday: &bad_werktag
+      - {from: "05:30:00", to: "07:30:00", data: {temperature: 23}}
+      - {from: "07:30:00", to: "19:00:00", data: {temperature: 18}}
+      - {from: "19:00:00", to: "22:00:00", data: {temperature: 22}}
+    tuesday: *bad_werktag
+    wednesday: *bad_werktag
+    thursday: *bad_werktag
+    friday: *bad_werktag
+    saturday: *bad_werktag
+    sunday: *bad_werktag
+  bad_freier_tag:
+    name: "Bad Wochenende"
+    monday: &bad_frei
+      - {from: "07:00:00", to: "22:00:00", data: {temperature: 22}}
+    tuesday: *bad_frei
+    wednesday: *bad_frei
+    thursday: *bad_frei
+    friday: *bad_frei
+    saturday: *bad_frei
+    sunday: *bad_frei
+
+# weekheat-card's scripts: the day decision and the valve exercise.
+script:
+  weekheat_day:
+    alias: "Weekheat Tag"
+    use_blueprint:
+      path: "ekienmeier/weekheat_day.yaml"
+      input:
+        workday: "binary_sensor.workday_sensor_at"
+        exceptions: "calendar.weekheat_ausnahmen"
+        rules:
+          - "Urlaub"
+  weekheat_exercise:
+    alias: "Weekheat valve exercise"
+    use_blueprint:
+      path: "ekienmeier/weekheat_exercise.yaml"
 
 input_number:
   luft_schlafzimmer:
@@ -193,3 +281,35 @@ automation:
                   {% set open = is_state('input_boolean.ventil_' ~ repeat.item, 'on') %}
                   {% set step = 0.2 if open else -0.1 %}
                   {{ [[air + step, 15] | max, 28] | min | round(1) }}
+
+  # weekheat-card's room automations.
+  - id: "weekheat_schlafzimmer"
+    alias: "Weekheat Schlafzimmer"
+    use_blueprint:
+      path: "ekienmeier/weekheat_room.yaml"
+      input:
+        room_name: "Schlafzimmer"
+        thermostats: ["climate.thermostat_schlafzimmer"]
+        plans: ["schedule.schlafzimmer_werktag", "schedule.schlafzimmer_freier_tag"]
+        free_day: "schedule.schlafzimmer_freier_tag"
+        windows: ["binary_sensor.fenster_schlafzimmer"]
+        window_delay: 45
+        heating_switch: "input_boolean.heizung_schlafzimmer"
+        state: "input_text.weekheat_schlafzimmer_state"
+        exercise_day: "wed"
+        exercise_time: "13:00:00"
+        language: "de"
+  - id: "weekheat_bad"
+    alias: "Weekheat Bad"
+    use_blueprint:
+      path: "ekienmeier/weekheat_room.yaml"
+      input:
+        room_name: "Bad"
+        thermostats: ["climate.thermostat_bad"]
+        plans: ["schedule.bad_werktag", "schedule.bad_freier_tag"]
+        free_day: "schedule.bad_freier_tag"
+        heating_switch: "input_boolean.heizung_bad"
+        state: "input_text.weekheat_bad_state"
+        exercise_day: "wed"
+        exercise_time: "13:00:00"
+        language: "de"

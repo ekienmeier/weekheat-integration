@@ -57,12 +57,18 @@ class BlueprintEntity:
     entity_id: str  # its entity id
     referenced_blueprint: str  # the blueprint's path
     inputs: dict[str, Any]  # its blueprint inputs
-    raw_config: dict[str, Any] = field(init=False)  # its configuration as written
+    raw_config: dict[str, Any] = field(init=False)  # its configuration, inputs filled in
 
     def __post_init__(self) -> None:
-        """Write the configuration with the blueprint and its inputs."""
-        use = {"path": self.referenced_blueprint, "input": self.inputs}
-        self.raw_config = {"use_blueprint": use}
+        """The configuration as the card's blueprints make it: every input a variable (the state
+        helper as `state_entity`), the exercise time in a trigger."""
+        variables = {**self.inputs, "th_list": "{{ thermostats }}"}
+        if "state" in variables:
+            variables["state_entity"] = variables.pop("state")
+        triggers = [
+            {"trigger": "time", "at": variables.pop("exercise_time", "13:00:00"), "id": "exercise"}
+        ]
+        self.raw_config = {"variables": variables, "triggers": [{"trigger": "event"}, *triggers]}
 
 
 @dataclass

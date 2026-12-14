@@ -138,8 +138,9 @@ The forms in Devices & services and the entities, thin layers on the runtime (gu
 Status: planned 2026-12-14; the points marked *(F n)* follow round 6 in
 [decisions.md](decisions.md). Done 2026-12-14 (tests in `tests/flows/`, with a fake card at the
 same place the reader looks): the card reader, the setup, *Configure* and the room forms
-(`flows/forms.py` has the fields, `flows/importing.py` the import both use). Open: trying the import
-in the test instance *(F 9)*, the leftovers' Repairs issue *(F 10)*, and the entities.
+(`flows/forms.py` has the fields, `flows/importing.py` the import both use). The import was tried in
+the test instance *(F 9)*, see *Testing*. Open: the leftovers' Repairs issue *(F 10)* and the
+entities.
 
 A flow cannot know a new sub-entry's id, so it stores the room's record under the sub-entry's
 unique id (the card automation's entity id for an imported room, a new ULID otherwise); when
@@ -150,7 +151,7 @@ change of the options or a room reloads Weekheat) reads every change.
 
 | Module | What it does |
 |---|---|
-| `runtime/card_reader.py` | Reads weekheat-card's setup from what Home Assistant has loaded, never from files *(F 1)*: the automations made from `weekheat_room.yaml` (their blueprint inputs), their schedule helpers (`schedule.get_schedule`), state helpers and heating switches (states), and the script made from `weekheat_day.yaml`; turns it into `storage/card_import.py`'s `CardRoom`s. Turns a room's automation off when *Zeitplan* takes the room over (round 5, point 5) |
+| `runtime/card_reader.py` | Reads weekheat-card's setup from what Home Assistant has loaded, never from files *(F 1)*: the automations made from `weekheat_room.yaml` (their blueprint inputs, as the variables the blueprint hands them on to: Home Assistant keeps only the configuration with the inputs filled in), their schedule helpers (`schedule.get_schedule`), state helpers and heating switches (states), and the script made from `weekheat_day.yaml`; turns it into `storage/card_import.py`'s `CardRoom`s. Turns a room's automation off when *Zeitplan* takes the room over (round 5, point 5) |
 | `config_flow.py` | Setting up *(F 2, F 3)*: confirm; then the import of the card's rooms and settings if any are found, else the day settings |
 | `flows/forms.py`, `flows/importing.py` | The forms' fields and what a filled-in form gives back; the import of card rooms, shared by the setup and *Configure* |
 | `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
@@ -220,3 +221,11 @@ here first.
   sensor are set through their helpers (`input_boolean.*_offen`, `input_number.raumsensor_*`).
   The integration is mounted from `custom_components/weekheat/`; a change needs a restart of Home
   Assistant to load.
+- weekheat-card runs Schlafzimmer and Bad in the test instance as it does in the live one
+  (decisions.md, round 6, point 9): its blueprints (v0.15.0) are copied to `tools/devha/card/` and
+  mounted where Home Assistant keeps blueprints imported to `ekienmeier/`; the configuration has
+  their schedule helpers, state helpers, heating switches, room automations and scripts. The card
+  needs Workday and a Local Calendar, which can only be set up in the user interface; they are
+  config entries in `.devha/config/` ("Workday Sensor AT", "Weekheat Ausnahmen"). Tried there on
+  2026-12-14: the setup imports both rooms paused, with their plans, last setpoints, the day
+  settings and the exercise; *+ Add room* makes the Wohnzimmer, which runs at once.

@@ -3,9 +3,10 @@
 Finds the automations made from the room blueprint `weekheat_room.yaml` and the script made from
 the day script blueprint `weekheat_day.yaml` (in whatever folder they were imported to), reads
 their blueprint inputs, the rooms' plans (`schedule.get_schedule`), state helpers and heating
-switches, and gives `storage/card_import.py` what it needs. Never reads a file. The only write is
-`async_take_over`: switching a room's automation off when Weekheat takes the room over (round 5,
-point 5).
+switches, and gives `storage/card_import.py` what it needs. The inputs are read from the
+configuration Home Assistant made from the blueprint (see `blueprint_inputs`); never from a file.
+The only write is `async_take_over`: switching a room's automation off when Weekheat takes the
+room over (round 5, point 5).
 """
 
 from collections.abc import Mapping, Sequence
@@ -23,6 +24,10 @@ SCRIPT_DOMAIN: Final = "script"  # Home Assistant's scripts
 ROOM_BLUEPRINT: Final = "weekheat_room.yaml"  # the file name of the card's room blueprint
 DAY_BLUEPRINT: Final = "weekheat_day.yaml"  # the file name of the card's day script blueprint
 FRIENDLY_NAME: Final = "friendly_name"  # the state attribute with an entity's name
+STATE_VARIABLE: Final = "state_entity"  # the room blueprint's variable of the state helper
+STATE_INPUT: Final = "state"  # the room blueprint's input of the state helper
+EXERCISE_TRIGGER: Final = "exercise"  # the id of the room blueprint's exercise time trigger
+EXERCISE_TIME_INPUT: Final = "exercise_time"  # the room blueprint's input of the exercise time
 STOP_ACTIONS: Final = "stop_actions"  # automation.turn_off's field: stop a run that is going
 
 
@@ -59,10 +64,23 @@ def made_from(hass: HomeAssistant, domain: str, file_name: str) -> list[Blueprin
     return [entity for entity in entities if is_blueprint(entity.referenced_blueprint, file_name)]
 
 
-def blueprint_inputs(entity: BlueprintEntity) -> Mapping[str, Any]:
-    """An automation's or script's blueprint inputs."""
-    use_blueprint = (entity.raw_config or {}).get("use_blueprint") or {}
-    return dict(use_blueprint.get("input") or {})
+def blueprint_inputs(entity: BlueprintEntity) -> dict[str, Any]:
+    """The inputs an automation or script got from the card's blueprint.
+
+    Home Assistant keeps the configuration with the inputs filled in; the card's blueprints hand
+    every input on as a variable of the same name (defaults included), except that the room
+    blueprint names the state helper `state_entity` and uses the exercise time only in its trigger
+    with the id "exercise". weekheat-card is frozen, so this stays as it is.
+    """
+    config = entity.raw_config or {}
+    inputs = dict(config.get("variables") or {})
+    if STATE_VARIABLE in inputs:
+        inputs[STATE_INPUT] = inputs.pop(STATE_VARIABLE)
+    triggers = [item for item in as_list(config.get("triggers")) if isinstance(item, Mapping)]
+    times = [item.get("at") for item in triggers if item.get("id") == EXERCISE_TRIGGER]
+    if times:
+        inputs[EXERCISE_TIME_INPUT] = times[0]
+    return inputs
 
 
 def name_of(hass: HomeAssistant, entity_id: str) -> str:
