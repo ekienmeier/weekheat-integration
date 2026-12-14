@@ -12,9 +12,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
 from ..const import SUBENTRY_ROOM
-from ..storage.settings import WORKDAY_SENSOR, decode_day_options, decode_room
+from ..storage.settings import (
+    WORKDAY_SENSOR,
+    decode_day_options,
+    decode_exercise,
+    decode_room,
+)
 from ..storage.store import WeekheatStore
 from .days import DayKeeper
+from .exercise import ExerciseClock
 from .repairs import needed_entities, start_checks
 from .room import RoomRunner
 
@@ -29,6 +35,7 @@ class WeekheatRuntime:
     keeper: DayKeeper  # the decided days
     rooms: dict[str, RoomRunner] = field(default_factory=dict)  # by the room's sub-entry id
     stops: list[CALLBACK_TYPE] = field(default_factory=list)  # what stops the home's listeners
+    exercise: ExerciseClock | None = None  # the valve exercise, once started
 
     def stop(self) -> None:
         """Stop every room and listener (guideline H3)."""
@@ -66,9 +73,16 @@ async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntim
     runtime = WeekheatRuntime(store, DayKeeper(hass, options))
     await runtime.keeper.async_refresh()
     runtime.stops.append(runtime.keeper.start())
-    runtime.rooms = room_runners(hass, entry, runtime)
-    for room in runtime.rooms.values():
-        room.start()
+    start_rooms(hass, entry, runtime)
     rooms = (room.config for room in runtime.rooms.values())
     runtime.stops.append(start_checks(hass, needed_entities(options, rooms)))
     return runtime
+
+
+def start_rooms(hass: HomeAssistant, entry: ConfigEntry, runtime: WeekheatRuntime) -> None:
+    """Start every room, and the valve exercise of them all."""
+    runtime.rooms = room_runners(hass, entry, runtime)
+    for room in runtime.rooms.values():
+        room.start()
+    runtime.exercise = ExerciseClock(hass, decode_exercise(entry.options), runtime.rooms)
+    runtime.stops.append(runtime.exercise.start())

@@ -23,6 +23,7 @@ LOGBOOK_MESSAGE: Final = "message"  # the logbook entry's text, in the event's d
 TEXT_PREFIX: Final = f"component.{DOMAIN}.common."  # the keys of Weekheat's `common` texts
 NOT_REPORTED: Final = "log_not_reported"  # the text naming thermostats that did not report
 DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decimals
+LOG_EXERCISE: Final = "log_exercise"  # the text of a room's valve exercise
 
 
 @dataclass(frozen=True)
@@ -89,5 +90,15 @@ async def async_log_run(
     if not_reported:
         thermostats = names(hass, not_reported)
         message = texts.text(NOT_REPORTED).format(message=message, thermostats=thermostats)
+    log_entry(hass, room_name, message)
+
+
+def log_entry(hass: HomeAssistant, room_name: str, message: str) -> None:
+    """Add a logbook entry for a room."""
     data = {ATTR_NAME: room_name, LOGBOOK_MESSAGE: message, ATTR_DOMAIN: DOMAIN}
     hass.bus.async_fire(EVENT_LOGBOOK_ENTRY, data)
+
+
+async def async_log_text(hass: HomeAssistant, room_name: str, key: str) -> None:
+    """Add a logbook entry for a room with one of Weekheat's texts."""
+    log_entry(hass, room_name, (await async_texts(hass)).text(key))

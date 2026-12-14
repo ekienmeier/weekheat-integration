@@ -19,7 +19,8 @@
     "log_window_closed": "{setpoints} – Fenster zu",
     "log_warm": "{setpoints} – warm genug",
     "log_not_warm": "{setpoints} – nicht mehr warm genug",
-    "log_not_reported": "{message}; nicht gemeldet: {thermostats}"
+    "log_not_reported": "{message}; nicht gemeldet: {thermostats}",
+    "log_exercise": "Ventilpflege"
   },
   "issues": {
     "missing_room_entity": {

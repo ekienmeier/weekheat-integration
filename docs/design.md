@@ -112,10 +112,12 @@ and carries out the answer. The only code that writes thermostats (H6). Status: 
 2026-12-14; the points marked *(T n)* follow round 5 in [decisions.md](decisions.md). Done
 2026-12-14 (tests in `tests/runtime/`, a test home with fake thermostats, Workday and calendars):
 `entry.py`, `days.py`, `day_sources.py` (reading Workday and the calendars; an event that cannot be
-read is left out with a warning), `readings.py` (the states a run reads), `room.py` and
-`writer.py`, `logbook.py` (one entry per run that wrote, e.g. "Bad: 21 °C – Werktag, ab 06:00", texts
-in the translation files' `common` section; the entry has no entity until the room's entities
-exist)., `repairs.py`. Still open: `exercise.py` and `card_reader.py`.
+read is left out with a warning), `readings.py` (the states a run reads), `room.py`, `writer.py`,
+`logbook.py` (one entry per run that wrote, e.g. "Bad: 21 °C – Werktag, ab 06:00", texts in the
+translation files' `common` section; the entry has no entity until the room's entities exist) ,
+`repairs.py` and `exercise.py` (each room in its runner, so its runs wait; Weekheat's own events of
+the exercise's setpoints are not changes by hand; stopped midway, it still gives everything back).
+Still open: `card_reader.py`.
 
 | Module | What it does |
 |---|---|
@@ -167,7 +169,7 @@ here first.
   | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime: `tests/runtime/test_room_runs.py` |
   | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime: windows, changed and unavailable thermostats in `tests/runtime/test_room_runs.py`, the room sensor open |
   | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime: holiday, exception, keyword in `tests/runtime/test_room_runs.py` |
-  | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime open (*Run now*, the waits, giving back) |
+  | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime: `tests/runtime/test_exercise.py` (*Run now*, the waits, giving back) |
 
 - Checks against a running Home Assistant use the test instance in Docker, never the live one
   (decisions.md, start, point 5). `uv run tools/devha.py up` starts it at port 8124 (Home

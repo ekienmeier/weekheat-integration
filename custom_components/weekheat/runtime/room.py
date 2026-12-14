@@ -32,6 +32,7 @@ from homeassistant.util import dt as dt_util
 from ..domain.control.context import Cause, RunCause
 from ..domain.control.memory import RoomMemory, RoomRun, confirm_write
 from ..domain.control.run import decide_run
+from ..domain.exercise import ExercisePlan, ExerciseSettings, exercise_plan
 from ..domain.periods import minute_of_day
 from ..domain.plans import plan_for_day
 from ..domain.report import run_report
@@ -40,9 +41,9 @@ from ..domain.schedule import next_change, wanted_setpoint
 from ..storage.codec import RoomRecord
 from ..storage.store import WeekheatStore
 from .days import REFRESH_MINUTES, DayKeeper
-from .logbook import async_log_run
+from .logbook import LOG_EXERCISE, async_log_run, async_log_text
 from .readings import UNREACHABLE_STATES, number, room_readings
-from .writer import async_write
+from .writer import async_exercise_valves, async_write
 
 TICK_SECOND = 30  # the second of the 15-minute tick: after the day keeper's decision at second 5
 
@@ -80,6 +81,8 @@ class RoomRunner:
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # held while a run decides and writes
     _stops: list[CALLBACK_TYPE] = field(default_factory=list)  # what stops the listeners
     _timers: dict[str, CALLBACK_TYPE] = field(default_factory=dict)  # timers by what they wait for
+    # The valves are being exercised: the thermostats' own changes are not changes by hand.
+    is_exercising: bool = False
 
     def record(self) -> RoomRecord | None:
         """The room's stored record; None if the store has none."""
@@ -126,7 +129,7 @@ class RoomRunner:
             event.data["new_state"],
         )
         if entity_id in self.config.thermostats:
-            cause = thermostat_cause(entity_id, old, new)
+            cause = None if self.is_exercising else thermostat_cause(entity_id, old, new)
             if cause is not None:
                 self.schedule(cause)
         elif entity_id in self.config.windows:
@@ -190,6 +193,30 @@ class RoomRunner:
         report = run_report(room_run, plan, minute_of_day(now))
         if report is not None:
             await async_log_run(self.hass, self.config.name, report, room_run.writes, not_reported)
+
+    async def async_exercise(self, settings: ExerciseSettings) -> None:
+        """Exercise the room's valves (not when it is paused), then run it once."""
+        async with self._lock:
+            plan = self._exercise_plan(settings)
+            if plan is None:
+                return
+            await async_log_text(self.hass, self.config.name, LOG_EXERCISE)
+            self.is_exercising = True
+            try:
+                await async_exercise_valves(self.hass, plan)
+            finally:
+                self.is_exercising = False
+        await self.async_run(RunCause())
+
+    def _exercise_plan(self, settings: ExerciseSettings) -> ExercisePlan | None:
+        """The room's exercise now; None if it is paused or none of its thermostats answers."""
+        record = self.record()
+        if record is None or not record.is_scheduled:
+            return None
+        readings = room_readings(
+            self.hass, self.config, dt_util.now(), is_heating_on=record.is_heating_on
+        )
+        return exercise_plan(self.config, readings, settings)
 
     def _decide(self, record: RoomRecord, cause: RunCause, now: datetime) -> RoomRun:
         """What the room does now."""

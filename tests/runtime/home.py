@@ -84,6 +84,8 @@ class Home:
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by calendar
     deaf: set[str] = field(default_factory=set)  # thermostats that ignore writes
     failing: set[str] = field(default_factory=set)  # thermostats whose action fails
+    # The valve exercise: on Sundays, which no test reaches, unless a test sets another.
+    exercise: ExerciseSettings = field(default_factory=lambda: ExerciseSettings("sun"))
     logged: list[str] = field(default_factory=list)  # the logbook entries, "name: message"
     entry: MockConfigEntry | None = None  # Weekheat's config entry, once set up
 
@@ -167,7 +169,7 @@ class Home:
             "key": STORE_KEY,
             "data": encode_store({"bad": RoomRecord(STARTER)} if rooms is None else rooms),
         }
-        settings = encode_options(DAY, ExerciseSettings()) if options else {}
+        settings = encode_options(DAY, self.exercise) if options else {}
         self.entry = MockConfigEntry(domain=DOMAIN, options=settings, subentries_data=SUBENTRIES)
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
