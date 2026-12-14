@@ -107,7 +107,7 @@ atomically). `storage/` turns its JSON into the domain's dataclasses and back in
 
 The running Weekheat (`entry.runtime_data`, guideline H2): it reads Home Assistant, asks `domain/`
 and carries out the answer. The only code that writes thermostats (H6). Status: planned
-2026-12-14; the points marked *(T n)* wait for round 5 in [decisions.md](decisions.md).
+2026-12-14; the points marked *(T n)* follow round 5 in [decisions.md](decisions.md).
 
 | Module | What it does |
 |---|---|
