@@ -15,6 +15,7 @@ from ..const import SUBENTRY_ROOM
 from ..storage.settings import WORKDAY_SENSOR, decode_day_options, decode_room
 from ..storage.store import WeekheatStore
 from .days import DayKeeper
+from .repairs import needed_entities, start_checks
 from .room import RoomRunner
 
 _LOGGER = logging.getLogger(__name__)  # Weekheat's log
@@ -68,4 +69,6 @@ async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntim
     runtime.rooms = room_runners(hass, entry, runtime)
     for room in runtime.rooms.values():
         room.start()
+    rooms = (room.config for room in runtime.rooms.values())
+    runtime.stops.append(start_checks(hass, needed_entities(options, rooms)))
     return runtime

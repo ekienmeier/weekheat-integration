@@ -115,9 +115,7 @@ and carries out the answer. The only code that writes thermostats (H6). Status: 
 read is left out with a warning), `readings.py` (the states a run reads), `room.py` and
 `writer.py`, `logbook.py` (one entry per run that wrote, e.g. "Bad: 21 °C – Werktag, ab 06:00", texts
 in the translation files' `common` section; the entry has no entity until the room's entities
-exist). Still open: a timer for a window that was already open at a
-restart (until then the 15-minute run catches it), the Repairs issue for a missing entity *(T 6)*,
-`exercise.py` and `card_reader.py`.
+exist)., `repairs.py`. Still open: `exercise.py` and `card_reader.py`.
 
 | Module | What it does |
 |---|---|
@@ -126,6 +124,7 @@ restart (until then the 15-minute run catches it), the Repairs issue for a missi
 | `runtime/room.py` | `RoomRunner`: one per room. Listens to its thermostats, windows (with a timer for the delay, from the window's `last_changed`, so a restart keeps counting), room sensor; wakes at the next change (`schedule.next_change`), at midnight and every 15 minutes (round 3, point 9). Runs one at a time, queued like the room blueprint (`mode: queued`). Stores its memory (round 4, point 2) |
 | `runtime/day_sources.py`, `runtime/readings.py` | Read Workday, the calendars and the room's states for `days.py` and `room.py` |
 | `runtime/logbook.py` | The logbook entry of a run *(T 3)*: `domain/report.py`'s reason as a text in Home Assistant's language, fired as a `logbook_entry` event |
+| `runtime/repairs.py` | A Repairs issue for each entity of the day settings or a room that Home Assistant does not know once it runs *(T 6)*; checked every 15 minutes, withdrawn when the entity is back and on unload |
 | `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)* |
 | `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
 | `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |

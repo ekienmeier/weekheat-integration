@@ -134,3 +134,15 @@ async def test_an_unreadable_event_leaves_the_weekday_to_decide(home: Home) -> N
     await home.start()
     await home.at("08:00")
     assert home.setpoint(A) == 17.0
+
+
+async def test_a_window_open_before_a_restart_counts_from_when_it_opened(home: Home) -> None:
+    """Opened at 06:30, Weekheat reloaded at once: Off follows the delay, not the next tick."""
+    entry = await home.start()
+    await home.at("06:30")
+    home.hass.states.async_set(WINDOW, "on")
+    await home.hass.config_entries.async_reload(entry.entry_id)
+    await home.settle()
+    home.take()
+    await home.at("06:31")
+    assert home.take() == [(A, OFF_C), (B, OFF_C)]

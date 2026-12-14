@@ -20,5 +20,15 @@
     "log_warm": "{setpoints} – warm enough",
     "log_not_warm": "{setpoints} – no longer warm enough",
     "log_not_reported": "{message}; not reported: {thermostats}"
+  },
+  "issues": {
+    "missing_room_entity": {
+      "title": "{entity} is missing in {room}",
+      "description": "The room {room} in Weekheat uses {entity}, but Home Assistant does not know this entity (any more). The room keeps running without it. Bring the entity back, or choose another one in the room's settings."
+    },
+    "missing_day_entity": {
+      "title": "{entity} is missing in the day settings",
+      "description": "Weekheat's day settings use {entity}, but Home Assistant does not know this entity (any more). Weekheat decides the days without it. Bring the entity back, or choose another one in Weekheat's settings (Configure)."
+    }
   }
 }

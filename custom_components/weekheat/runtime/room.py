@@ -22,7 +22,6 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.helpers.event import (
-    async_call_later,
     async_track_point_in_time,
     async_track_state_change_event,
     async_track_time_change,
@@ -95,6 +94,8 @@ class RoomRunner:
         )
         self._stops += [async_track_state_change_event(self.hass, tracked, self._on_state), tick]
         self._stops.append(self.keeper.add_listener(lambda: self.schedule(RunCause())))
+        for window in config.windows:
+            self._on_window(window, self.hass.states.get(window), is_start=True)
         cause = RunCause() if self.hass.is_running else RunCause(Cause.START)
         self._stops.append(
             async_at_started(self.hass, callback(lambda _hass: self.schedule(cause)))
@@ -133,14 +134,16 @@ class RoomRunner:
         else:
             self.schedule(RunCause())
 
-    def _on_window(self, entity_id: str, new: State | None) -> None:
-        """A window opened: run once its delay has passed; closed: run now."""
+    def _on_window(self, entity_id: str, new: State | None, *, is_start: bool = False) -> None:
+        """A window opened: run once its delay has passed since it opened (also when it was open
+        before Weekheat started); closed: run now (not when starting: the first run follows)."""
         self._cancel(entity_id)
         if new is None or new.state != STATE_ON:
-            self.schedule(RunCause())
+            if not is_start:
+                self.schedule(RunCause())
             return
-        delay = timedelta(seconds=self.config.window_delay_seconds)
-        self._timers[entity_id] = async_call_later(self.hass, delay, self._on_timer)
+        due = new.last_changed + timedelta(seconds=self.config.window_delay_seconds)
+        self._timers[entity_id] = async_track_point_in_time(self.hass, self._on_timer, due)
 
     @callback
     def _on_timer(self, _now: datetime) -> None:
