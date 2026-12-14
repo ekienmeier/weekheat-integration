@@ -79,7 +79,8 @@ All ten suggestions accepted.
    day script, and offers to import them. Imported rooms start paused. A room is taken over when it
    is activated, which turns its automation off (the dialog says so).
 9. **Minimum Home Assistant version:** the one in use when the work starts (2026.12), so newer
-   features such as sub-entries for rooms can be used freely.
+   features such as sub-entries for rooms can be used freely. (Lowered to 2026.10 the same day,
+   see *Minimum version lowered*.)
    *Why: it is for this home first, and HACS shows the requirement to others.*
 10. **Test thermostats.** The test instance gets simulated heat-only thermostats that behave like
     the real ones (one setpoint, 5 to 30 °C, a current temperature that follows the setpoint slowly,
@@ -127,6 +128,14 @@ here), with English translations.
     Its choices: 100 columns in Python and JavaScript (as in the card's code that is copied), `mypy
     --strict`, at least 95 % test coverage with every flow at 100 %, and hue-scp's rule tests
     (function and file sizes, docstrings, layers, the rule of three).
+
+## 2026-12-14: Minimum version lowered
+
+Round 1, point 9 is changed: the minimum Home Assistant version is **2026.10** instead of 2026.12.
+*Why:* Home Assistant's test harness (`pytest-homeassistant-custom-component`) has had no release
+since 2026-10-25; its newest one brings 2026.10.4. With 2026.10 as the minimum, the oldest
+supported version is the one the tests run on. The minimum goes up when a newer feature is needed
+or the harness catches up.
 
 ## Open questions
 

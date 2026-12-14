@@ -74,7 +74,8 @@ here first.
 - `tools/check.sh` runs format, lint, types and the tests with coverage (at least 95 %).
 - Behaviour is tested with Home Assistant's test harness (`pytest-homeassistant-custom-component`),
   with fake thermostats and the time moved by the test. The harness's newest release (2026-10-25)
-  brings Home Assistant **2026.10.4**, so the tests run on that version until a newer one appears.
+  brings Home Assistant **2026.10.4**; that is also the oldest version Weekheat supports
+  (decisions.md, *Minimum version lowered*), so the tests cover the minimum.
 - weekheat-card's blueprint tests are the specification (guideline T3). Each gets a counterpart here
   before the switch-over:
 

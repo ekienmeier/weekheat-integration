@@ -3,7 +3,7 @@
 Status: adopted 2026-12-14 (decisions.md, round 2, point 11). They bind every new and changed line.
 
 The stack: a Home Assistant custom integration in Python (`custom_components/weekheat/`, asyncio,
-Home Assistant 2026.12 or newer), its frontend in JavaScript (Lit, bundled with esbuild, served by the
+Home Assistant 2026.10 or newer), its frontend in JavaScript (Lit, bundled with esbuild, served by the
 integration), tests with pytest and `pytest-homeassistant-custom-component` (Python) and the Node test
 runner (JavaScript), development tools in Python and Node (Playwright).
 
