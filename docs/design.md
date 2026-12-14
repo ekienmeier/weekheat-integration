@@ -135,7 +135,7 @@ Still open: `card_reader.py`.
 
 The forms in Devices & services and the entities, thin layers on the runtime (guideline A2).
 Status: planned 2026-12-14; the points marked *(F n)* follow round 6 in
-[decisions.md](decisions.md), which is open.
+[decisions.md](decisions.md).
 
 | Module | What it does |
 |---|---|

@@ -256,39 +256,37 @@ All six suggestions accepted. The plan is in [design.md](design.md), *Code → R
    the rest. *Accepted.* Why: round 2 point 8 puts such problems in Repairs, and H7 says a
    missing part must never stop the heating.
 
-## Open questions
+## 2026-12-14: Flows, the import and the entities (round 6)
 
-### Flows, the import and the entities (round 6)
-
-The plan is in [design.md](design.md), *Code → Surfaces*. Each point has a suggestion.
+All ten suggestions accepted. The plan is in [design.md](design.md), *Code → Surfaces*.
 
 1. **Finding weekheat-card's setup.** The automations made from a blueprint file named
    `weekheat_room.yaml` (in any folder; here `ekienmeier/`) and the script from `weekheat_day.yaml`,
    read from what Home Assistant has loaded (the automations' own configuration,
    `schedule.get_schedule` for the plans, the helpers' states), never from YAML or `.storage`
-   files. *Suggestion: so.* Why: these are Home Assistant's public ways in, and the blueprint's
+   files. *Accepted.* Why: these are Home Assistant's public ways in, and the blueprint's
    folder depends on where it was imported.
 2. **Setting up.** Confirm; then, if card rooms are found, one form *Import from weekheat-card*:
    every room ticked, and "day settings and valve exercise from the card" ticked. If none are
    found or that box is cleared, the day settings form follows. Imported rooms start paused (round
-   1, point 8). *Suggestion: so.* Why: for this home setup is one click, and nothing heats
+   1, point 8). *Accepted.* Why: for this home setup is one click, and nothing heats
    differently until a room's *Zeitplan* is switched on.
 3. **Day settings without required fields.** The Workday sensor and the exceptions calendar may be
    left empty: without Workday, Monday to Friday are working days and there are no holidays;
-   without an exceptions calendar there are no exceptions. *Suggestion: so.* Why: Weekheat then
+   without an exceptions calendar there are no exceptions. *Accepted.* Why: Weekheat then
    runs right after setup even where Workday or a Local Calendar is not set up yet; that is how it
    already behaves before *Configure* has been saved.
 4. ***Configure* is a menu:** *Day settings*, *Valve exercise*, and *Import from weekheat-card*
-   (only while card rooms are left to import). *Suggestion: so.* Why: three short forms
+   (only while card rooms are left to import). *Accepted.* Why: three short forms
    instead of one long one, and the import stays reachable for the room-by-room switch-over
    (round 5, point 4).
 5. ***+ Add room*:** a name and the thermostats (only those not already in a Weekheat room). The
    room gets the starter plans (Werktag, Freier Tag) and *Zeitplan* on, unless one of its
    thermostats is still run by a card automation that is on: then it starts paused, and the form
-   says why. *Suggestion: so.* Why: a new room heats at once, but never fights the card.
+   says why. *Accepted.* Why: a new room heats at once, but never fights the card.
 6. **A room's *Reconfigure*:** one form with thermostats, windows and their delay, room sensor and
    margin. Saving reloads Weekheat (every room restarts in about a second, the memory is stored).
-   *Suggestion: so.* Why: one way to apply every change, already tested (*Runtime*); a
+   *Accepted.* Why: one way to apply every change, already tested (*Runtime*); a
    reconfiguration is rare.
 7. **Entity ids from the room's name:** the device is the room, so `climate.schlafzimmer`,
    `sensor.schlafzimmer_status`, `switch.schlafzimmer_zeitplan` and so on; their unique ids come
@@ -296,15 +294,19 @@ The plan is in [design.md](design.md), *Code → Surfaces*. Each point has a sug
    Why: Home Assistant's usual naming (`has_entity_name`); nothing in the live Home Assistant
    clashes with it.
 8. **Order:** the flows and the import first, then the entities platform by platform (climate and
-   *Zeitplan* first), then the frontend. *Suggestion: so.* Why: without the flows no room exists
+   *Zeitplan* first), then the frontend. *Accepted.* Why: without the flows no room exists
    outside the tests, and the import is the switch-over's first step.
 9. **Trying the import:** the test instance gets weekheat-card's blueprints (copied from the frozen
    repository) and two rooms made with them on simulated thermostats, so the import runs end to end
    there, never against the live Home Assistant. Tests also use the shapes read from the live one,
-   without personal data. *Suggestion: so.* Why: the live Home Assistant stays read only, and
+   without personal data. *Accepted.* Why: the live Home Assistant stays read only, and
    the card's real blueprints are what the import must understand.
 10. **The card's leftovers:** after a room is taken over, its schedule helpers, state helper and
     (switched off) automation stay. Once every card room is taken over, a Repairs issue lists them
-    with links; the user deletes them, Weekheat does not. *Suggestion: so.* Why: round 1
+    with links; the user deletes them, Weekheat does not. *Accepted.* Why: round 1
     point 2 says "after asking", and deleting another integration's helpers is not something an
     integration can do cleanly; a list is safe and enough for a handful of items.
+
+## Open questions
+
+None at the moment.
