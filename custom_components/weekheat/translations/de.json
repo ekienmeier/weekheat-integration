@@ -9,5 +9,16 @@
         "description": "Weekheat steuert die Heizpläne deiner Räume: Tagespläne, eine Woche, Werktage und freie Tage. Räume werden nach der Einrichtung hinzugefügt."
       }
     }
+  },
+  "common": {
+    "decimal_separator": ",",
+    "log_plan": "{setpoints} – {plan}, ab {start}",
+    "log_late": "{setpoints} – {plan}, ab {start}; verspätet: Home Assistant lief um {start} nicht",
+    "log_off": "{setpoints} – Heizung aus",
+    "log_window_open": "{setpoints} – Fenster offen",
+    "log_window_closed": "{setpoints} – Fenster zu",
+    "log_warm": "{setpoints} – warm genug",
+    "log_not_warm": "{setpoints} – nicht mehr warm genug",
+    "log_not_reported": "{message}; nicht gemeldet: {thermostats}"
   }
 }

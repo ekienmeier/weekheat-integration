@@ -34,11 +34,14 @@ from ..domain.control.context import Cause, RunCause
 from ..domain.control.memory import RoomMemory, RoomRun, confirm_write
 from ..domain.control.run import decide_run
 from ..domain.periods import minute_of_day
+from ..domain.plans import plan_for_day
+from ..domain.report import run_report
 from ..domain.room import RoomConfig
 from ..domain.schedule import next_change, wanted_setpoint
 from ..storage.codec import RoomRecord
 from ..storage.store import WeekheatStore
 from .days import REFRESH_MINUTES, DayKeeper
+from .logbook import async_log_run
 from .readings import UNREACHABLE_STATES, number, room_readings
 from .writer import async_write
 
@@ -159,13 +162,31 @@ class RoomRunner:
             now = dt_util.now()
             room_run = self._decide(record, cause, now)
             await self._keep(record, room_run.memory)
-            memory = room_run.memory
-            for write in room_run.writes:
-                if await async_write(self.hass, write):
-                    memory = confirm_write(memory, write)
+            memory, not_reported = await self._write(room_run)
             self.store.save_later(self.room_id, _with_memory(self.record() or record, memory))
+            await self._log(record, room_run, now, not_reported)
             self._plan_next(record, now)
             return room_run
+
+    async def _write(self, room_run: RoomRun) -> tuple[RoomMemory, list[str]]:
+        """Carry out a run's writes, one after the other; the memory with the writes the
+        thermostats reported, and the thermostats that did not report theirs."""
+        memory, not_reported = room_run.memory, []
+        for write in room_run.writes:
+            if await async_write(self.hass, write):
+                memory = confirm_write(memory, write)
+            else:
+                not_reported.append(write.entity_id)
+        return memory, not_reported
+
+    async def _log(
+        self, record: RoomRecord, room_run: RoomRun, now: datetime, not_reported: list[str]
+    ) -> None:
+        """Add the run's logbook entry, if it wrote anything."""
+        plan = plan_for_day(record.plans, self.keeper.day(now.date()))
+        report = run_report(room_run, plan, minute_of_day(now))
+        if report is not None:
+            await async_log_run(self.hass, self.config.name, report, room_run.writes, not_reported)
 
     def _decide(self, record: RoomRecord, cause: RunCause, now: datetime) -> RoomRun:
         """What the room does now."""

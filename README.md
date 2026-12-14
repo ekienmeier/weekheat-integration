@@ -11,7 +11,8 @@ entities, and one install brings the frontend (a Weekheat page in the sidebar an
 
 ## Status
 
-In development; nothing to install yet. The integration can be set up, but it does nothing so far.
+In development; nothing to install yet. The integration can be set up, and rooms already follow
+their plans and log each write with its reason, but rooms cannot be added yet.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 

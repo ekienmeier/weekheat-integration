@@ -13,7 +13,15 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.const import EVENT_LOGBOOK_ENTRY
+from homeassistant.core import (
+    Event,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -76,6 +84,7 @@ class Home:
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by calendar
     deaf: set[str] = field(default_factory=set)  # thermostats that ignore writes
     failing: set[str] = field(default_factory=set)  # thermostats whose action fails
+    logged: list[str] = field(default_factory=list)  # the logbook entries, "name: message"
     entry: MockConfigEntry | None = None  # Weekheat's config entry, once set up
 
     async def prepare(self) -> None:
@@ -89,6 +98,12 @@ class Home:
         for calendar in (EXCEPTIONS, FAMILY):
             self.hass.states.async_set(calendar, "off")
         self.register_actions()
+        self.hass.bus.async_listen(EVENT_LOGBOOK_ENTRY, self._on_logbook)
+
+    @callback
+    def _on_logbook(self, event: Event) -> None:
+        """Note a logbook entry."""
+        self.logged.append(f"{event.data['name']}: {event.data['message']}")
 
     def register_actions(self) -> None:
         """Fake climate, Workday and calendar actions."""

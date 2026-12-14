@@ -9,5 +9,16 @@
         "description": "Weekheat runs heating plans for your rooms: day plans, a week, working days and free days. Rooms are added after the setup."
       }
     }
+  },
+  "common": {
+    "decimal_separator": ".",
+    "log_plan": "{setpoints} – {plan}, from {start}",
+    "log_late": "{setpoints} – {plan}, from {start}; late: Home Assistant was not running at {start}",
+    "log_off": "{setpoints} – heating off",
+    "log_window_open": "{setpoints} – window open",
+    "log_window_closed": "{setpoints} – window closed",
+    "log_warm": "{setpoints} – warm enough",
+    "log_not_warm": "{setpoints} – no longer warm enough",
+    "log_not_reported": "{message}; not reported: {thermostats}"
   }
 }

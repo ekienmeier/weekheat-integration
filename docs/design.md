@@ -71,6 +71,7 @@ points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accept
 | `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch; `Write`, `RoomRun`, `confirm_write` for a thermostat that reported its new setpoint), `context.py` (`RunCause`, `RunContext`), `modes.py` (`RunMode`: skip, off, open, hold, room_sensor, restore, plan, close; `run_mode`), `plan.py`, `windows.py`, `held.py`, `room_sensor.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes (late after a restart *(Q 8)*), the memory after) | `weekheat_room.yaml` |
 | `manual.py` | `set_room_setpoint` (a manual change for all the room's thermostats; `HeatingOffError` while the heating is off) and `back_to_plan`, also while a window or the room sensor holds the room *(Q 6)* → `ManualChange` | new |
 | `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `Activity` (running, paused, exercise), `StatusInput`, `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status`, `is_heating` | `room-status.js`, `thermostat-status.js` |
+| `report.py` | `Reason` (the logbook texts' keys), `RunReport`; `run_reason`, `run_report`: why a run wrote, with the plan and the start of its period | the room automation's logbook messages |
 | `exercise.py` | `ExerciseSettings` (weekday, minute, wait); `next_exercise`, `exercise_plan` → `ExercisePlan` (the reachable thermostats with what to give back, the `ExerciseStep`s 30, 5, 30, 5 °C) | `weekheat_exercise.yaml`, the room automation |
 
 Left out on purpose: the schedule helpers' blocks, the state helper's size, its fingerprint `_th`
@@ -112,7 +113,9 @@ and carries out the answer. The only code that writes thermostats (H6). Status: 
 2026-12-14 (tests in `tests/runtime/`, a test home with fake thermostats, Workday and calendars):
 `entry.py`, `days.py`, `day_sources.py` (reading Workday and the calendars; an event that cannot be
 read is left out with a warning), `readings.py` (the states a run reads), `room.py` and
-`writer.py`. Still open: the logbook entry *(T 3)*, a timer for a window that was already open at a
+`writer.py`, `logbook.py` (one entry per run that wrote, e.g. "Bad: 21 °C – Werktag, ab 06:00", texts
+in the translation files' `common` section; the entry has no entity until the room's entities
+exist). Still open: a timer for a window that was already open at a
 restart (until then the 15-minute run catches it), the Repairs issue for a missing entity *(T 6)*,
 `exercise.py` and `card_reader.py`.
 
@@ -122,7 +125,8 @@ restart (until then the 15-minute run catches it), the Repairs issue for a missi
 | `runtime/days.py` | `DayKeeper`: reads the Workday sensor (`workday.check_date`) and the calendars (`calendar.get_events`), decides the days ahead *(T 1)*, decides again at midnight, every 15 minutes and when the options or an exception change, and tells the rooms |
 | `runtime/room.py` | `RoomRunner`: one per room. Listens to its thermostats, windows (with a timer for the delay, from the window's `last_changed`, so a restart keeps counting), room sensor; wakes at the next change (`schedule.next_change`), at midnight and every 15 minutes (round 3, point 9). Runs one at a time, queued like the room blueprint (`mode: queued`). Stores its memory (round 4, point 2) |
 | `runtime/day_sources.py`, `runtime/readings.py` | Read Workday, the calendars and the room's states for `days.py` and `room.py` |
-| `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)*. Writes the logbook entry with the reason *(T 3)* |
+| `runtime/logbook.py` | The logbook entry of a run *(T 3)*: `domain/report.py`'s reason as a text in Home Assistant's language, fired as a `logbook_entry` event |
+| `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)* |
 | `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
 | `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |
 
