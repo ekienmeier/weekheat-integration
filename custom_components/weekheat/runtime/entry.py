@@ -5,15 +5,16 @@ platforms, the flows, the WebSocket commands) can use it without importing each 
 `async_start` builds and starts everything from the config entry; `WeekheatRuntime.stop` stops it.
 """
 
-import logging
 from dataclasses import dataclass, field
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.util.ulid import ulid_now
 
 from ..const import SUBENTRY_ROOM
+from ..domain.plans import starter_plans
+from ..storage.codec import RoomRecord
 from ..storage.settings import (
-    WORKDAY_SENSOR,
     decode_day_options,
     decode_exercise,
     decode_room,
@@ -21,10 +22,9 @@ from ..storage.settings import (
 from ..storage.store import WeekheatStore
 from .days import DayKeeper
 from .exercise import ExerciseClock
+from .logbook import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
 from .repairs import needed_entities, start_checks
 from .room import RoomRunner
-
-_LOGGER = logging.getLogger(__name__)  # Weekheat's log
 
 
 @dataclass
@@ -38,10 +38,11 @@ class WeekheatRuntime:
     exercise: ExerciseClock | None = None  # the valve exercise, once started
 
     def stop(self) -> None:
-        """Stop every room and listener (guideline H3)."""
+        """Stop every room and listener (guideline H3); a second call does nothing."""
         for room in self.rooms.values():
             room.stop()
-        for stop in self.stops:
+        stops, self.stops = self.stops, []
+        for stop in stops:
             stop()
 
 
@@ -49,27 +50,51 @@ class WeekheatRuntime:
 type WeekheatConfigEntry = ConfigEntry[WeekheatRuntime]
 
 
+def room_subentries(entry: ConfigEntry) -> dict[str, ConfigSubentry]:
+    """The rooms' sub-entries, by sub-entry id."""
+    return {
+        room_id: subentry
+        for room_id, subentry in entry.subentries.items()
+        if subentry.subentry_type == SUBENTRY_ROOM
+    }
+
+
+async def async_new_record(hass: HomeAssistant, *, is_scheduled: bool = True) -> RoomRecord:
+    """A new room's record: the starter plans, named in Home Assistant's language."""
+    texts = await async_texts(hass)
+    plans = starter_plans(ulid_now, texts.text(PLAN_WORKING_DAY), texts.text(PLAN_FREE_DAY))
+    return RoomRecord(plans, is_scheduled=is_scheduled)
+
+
+async def async_prepare_rooms(
+    hass: HomeAssistant, entry: ConfigEntry, store: WeekheatStore
+) -> None:
+    """Give every room its record: the one a flow prepared, the one it had, or a new one."""
+    rooms = room_subentries(entry)
+    await store.async_adopt({room_id: room.unique_id for room_id, room in rooms.items()})
+    for room_id in rooms:
+        if store.record(room_id) is None:
+            await store.async_save_now(room_id, await async_new_record(hass))
+
+
 def room_runners(
     hass: HomeAssistant, entry: ConfigEntry, runtime: WeekheatRuntime
 ) -> dict[str, RoomRunner]:
-    """A runner for each room that has a record in the store."""
-    runners = {}
-    for room_id, subentry in entry.subentries.items():
-        if subentry.subentry_type != SUBENTRY_ROOM:
-            continue
-        if runtime.store.record(room_id) is None:
-            _LOGGER.warning("Weekheat has no plans for the room %s", subentry.title)
-            continue
-        config = decode_room(subentry.title, subentry.data)
-        runners[room_id] = RoomRunner(hass, room_id, config, runtime.store, runtime.keeper)
-    return runners
+    """A runner for each room."""
+    return {
+        room_id: RoomRunner(
+            hass, room_id, decode_room(room.title, room.data), runtime.store, runtime.keeper
+        )
+        for room_id, room in room_subentries(entry).items()
+    }
 
 
 async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntime:
     """Load the store, decide the days and start every room."""
     store = WeekheatStore(hass)
     await store.async_load()
-    options = decode_day_options(entry.options) if WORKDAY_SENSOR in entry.options else None
+    await async_prepare_rooms(hass, entry, store)
+    options = decode_day_options(entry.options) if entry.options else None
     runtime = WeekheatRuntime(store, DayKeeper(hass, options))
     await runtime.keeper.async_refresh()
     runtime.stops.append(runtime.keeper.start())

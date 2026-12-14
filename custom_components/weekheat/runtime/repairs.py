@@ -44,8 +44,8 @@ def day_entities(options: DayOptions | None) -> list[Needed]:
     """The entities of the day settings."""
     if options is None:
         return []
-    calendars = [options.exceptions_calendar, options.holiday_calendar, *options.keyword_calendars]
-    entity_ids = [options.workday_sensor, *filter(None, calendars)]
+    found = [options.workday_sensor, options.exceptions_calendar, options.holiday_calendar]
+    entity_ids = [*filter(None, found), *options.keyword_calendars]
     return [Needed(entity_id, None) for entity_id in entity_ids]
 
 

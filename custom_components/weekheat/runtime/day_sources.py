@@ -29,7 +29,7 @@ NOT_LOADED: Final = (STATE_UNAVAILABLE, STATE_UNKNOWN)  # states of a calendar t
 
 def workdays(hass: HomeAssistant, options: DayOptions) -> tuple[str, ...]:
     """The Workday sensor's working weekdays; Monday to Friday when it cannot say."""
-    state = hass.states.get(options.workday_sensor)
+    state = hass.states.get(options.workday_sensor) if options.workday_sensor else None
     found = state.attributes.get(WORKDAYS_ATTRIBUTE) if state is not None else None
     return tuple(found) if isinstance(found, list) else USUAL_WORKDAYS
 
@@ -53,6 +53,8 @@ async def async_answer(
 async def is_workday(hass: HomeAssistant, options: DayOptions, day: date) -> bool | None:
     """Whether Workday counts a date as a workday; None when it cannot say."""
     sensor = options.workday_sensor
+    if sensor is None:
+        return None
     answer = await async_answer(hass, ("workday", "check_date"), {"check_date": day}, [sensor])
     found = answer.get(sensor)
     value = found.get("workday") if isinstance(found, dict) else None

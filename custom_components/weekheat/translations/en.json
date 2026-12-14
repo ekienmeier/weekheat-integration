@@ -7,6 +7,32 @@
       "user": {
         "title": "Set up Weekheat",
         "description": "Weekheat runs heating plans for your rooms: day plans, a week, working days and free days. Rooms are added after the setup."
+      },
+      "card": {
+        "title": "Import from weekheat-card",
+        "description": "Weekheat found rooms of weekheat-card. Imported rooms start paused: their automation keeps heating until you switch the room's Zeitplan on.",
+        "data": {
+          "rooms": "Rooms",
+          "card_settings": "Day settings and valve exercise from weekheat-card"
+        }
+      },
+      "days": {
+        "title": "Day settings",
+        "description": "Where Weekheat learns which days are working days and free days. Every field may stay empty: without Workday, Monday to Friday are working days and there are no holidays.",
+        "data": {
+          "workday_sensor": "Workday sensor",
+          "exceptions_calendar": "Exceptions calendar",
+          "holiday_calendar": "Holiday calendar",
+          "keyword_calendars": "Keyword calendars",
+          "keyword_rules": "Keyword rules"
+        },
+        "data_description": {
+          "workday_sensor": "The Workday sensor that knows the weekends and public holidays.",
+          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Freier Tag – Urlaub\".",
+          "holiday_calendar": "A calendar that names the holidays, for the reason shown.",
+          "keyword_calendars": "Calendars searched for keywords, in this order.",
+          "keyword_rules": "One per line: a keyword makes the day free; \"keyword: plan\" makes it a working day with that plan."
+        }
       }
     }
   },
@@ -20,7 +46,9 @@
     "log_warm": "{setpoints} – warm enough",
     "log_not_warm": "{setpoints} – no longer warm enough",
     "log_not_reported": "{message}; not reported: {thermostats}",
-    "log_exercise": "valve exercise"
+    "log_exercise": "valve exercise",
+    "plan_working_day": "Working day",
+    "plan_free_day": "Free day"
   },
   "issues": {
     "missing_room_entity": {
@@ -30,6 +58,112 @@
     "missing_day_entity": {
       "title": "{entity} is missing in the day settings",
       "description": "Weekheat's day settings use {entity}, but Home Assistant does not know this entity (any more). Weekheat decides the days without it. Bring the entity back, or choose another one in Weekheat's settings (Configure)."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Weekheat",
+        "menu_options": {
+          "days": "Day settings",
+          "exercise": "Valve exercise",
+          "card": "Import from weekheat-card"
+        }
+      },
+      "days": {
+        "title": "Day settings",
+        "description": "Where Weekheat learns which days are working days and free days. Every field may stay empty: without Workday, Monday to Friday are working days and there are no holidays.",
+        "data": {
+          "workday_sensor": "Workday sensor",
+          "exceptions_calendar": "Exceptions calendar",
+          "holiday_calendar": "Holiday calendar",
+          "keyword_calendars": "Keyword calendars",
+          "keyword_rules": "Keyword rules"
+        },
+        "data_description": {
+          "workday_sensor": "The Workday sensor that knows the weekends and public holidays.",
+          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Freier Tag – Urlaub\".",
+          "holiday_calendar": "A calendar that names the holidays, for the reason shown.",
+          "keyword_calendars": "Calendars searched for keywords, in this order.",
+          "keyword_rules": "One per line: a keyword makes the day free; \"keyword: plan\" makes it a working day with that plan."
+        }
+      },
+      "exercise": {
+        "title": "Valve exercise",
+        "description": "Once a week the valves open and close fully, twice, so they do not stick.",
+        "data": {
+          "exercise_weekday": "Day",
+          "exercise_time": "Time",
+          "exercise_wait_seconds": "Wait per step"
+        }
+      },
+      "card": {
+        "title": "Import from weekheat-card",
+        "description": "Weekheat found rooms of weekheat-card. Imported rooms start paused: their automation keeps heating until you switch the room's Zeitplan on.",
+        "data": {
+          "rooms": "Rooms"
+        }
+      }
+    },
+    "abort": {
+      "not_running": "Weekheat is not running; the import needs it. Reload Weekheat and try again."
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Room",
+      "initiate_flow": {
+        "user": "Add room"
+      },
+      "step": {
+        "user": {
+          "title": "Add room",
+          "description": "The room gets the starter plans; they can be changed on the Weekheat page.",
+          "data": {
+            "name": "Name",
+            "thermostats": "Thermostats"
+          }
+        },
+        "paused": {
+          "title": "The room starts paused",
+          "description": "{automation} of weekheat-card still runs one of its thermostats. The room starts paused, so the two do not fight. Switch its Zeitplan on to take it over: that switches the automation off."
+        },
+        "reconfigure": {
+          "title": "Room settings",
+          "data": {
+            "thermostats": "Thermostats",
+            "windows": "Windows and doors",
+            "window_delay_seconds": "Window delay",
+            "room_sensor": "Room sensor",
+            "margin_c": "Margin"
+          },
+          "data_description": {
+            "windows": "Open for longer than the delay, they turn the room down to 5 °C.",
+            "room_sensor": "A thermometer in the room; with the margin it closes the valves when the room is warm enough."
+          }
+        }
+      },
+      "error": {
+        "name_and_thermostats": "A room needs a name and at least one thermostat.",
+        "thermostats": "A room needs at least one thermostat."
+      },
+      "abort": {
+        "reconfigure_successful": "The room's settings are saved."
+      }
+    }
+  },
+  "selector": {
+    "weekday": {
+      "options": {
+        "off": "No valve exercise",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
     }
   }
 }

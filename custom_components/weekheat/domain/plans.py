@@ -8,7 +8,7 @@ decide the day (see `days.py`) and does not store plans (see `storage/`).
 """
 
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -104,3 +104,11 @@ STARTER_FREE_DAY: Final = (
     Period(1290, 18.0),
     Period(1350, OFF_C, is_off=True),
 )
+
+
+def starter_plans(new_id: Callable[[], str], working_name: str, free_name: str) -> RoomPlans:
+    """A new room's plans: the starter working-day plan for every working day, the starter
+    free-day plan for every free day; `new_id` makes the plan ids, the names are translated."""
+    working = Plan(new_id(), working_name, STARTER_WORKING_DAY)
+    free = Plan(new_id(), free_name, STARTER_FREE_DAY)
+    return RoomPlans((working, free), Week({}, free_day_plan_id=free.plan_id))

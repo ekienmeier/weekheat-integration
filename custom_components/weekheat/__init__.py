@@ -7,6 +7,7 @@ entry; it holds no logic. The running parts are in `runtime/`.
 from homeassistant.core import HomeAssistant
 
 from .runtime.entry import WeekheatConfigEntry, async_start
+from .storage.store import WeekheatStore
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:
@@ -26,5 +27,13 @@ async def async_reload_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) ->
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:  # noqa: ARG001 - Home Assistant's signature
-    """Stop Weekheat; True when everything it started is gone (guideline H3)."""
+    """Stop Weekheat and write what its store still holds; True when everything it started is
+    gone (guideline H3)."""
+    entry.runtime_data.stop()
+    await entry.runtime_data.store.async_flush_pending()
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> None:  # noqa: ARG001 - Home Assistant's signature
+    """Delete Weekheat's store when Weekheat itself is removed."""
+    await WeekheatStore(hass).async_remove_file()

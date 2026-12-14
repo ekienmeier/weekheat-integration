@@ -161,20 +161,26 @@ class Home:
         )
 
     async def start(
-        self, rooms: dict[str, RoomRecord] | None = None, *, options: bool = True
+        self,
+        rooms: dict[str, RoomRecord] | None = None,
+        *,
+        options: bool = True,
+        unique_id: str | None = None,
     ) -> MockConfigEntry:
         """Set Weekheat up with the room; the stored records default to the starter plans."""
-        self.hass_storage[STORE_KEY] = {
-            "version": STORE_VERSION,
-            "key": STORE_KEY,
-            "data": encode_store({"bad": RoomRecord(STARTER)} if rooms is None else rooms),
-        }
+        self.store({"bad": RoomRecord(STARTER)} if rooms is None else rooms)
         settings = encode_options(DAY, self.exercise) if options else {}
-        self.entry = MockConfigEntry(domain=DOMAIN, options=settings, subentries_data=SUBENTRIES)
+        subentries = [{**SUBENTRIES[0], "unique_id": unique_id}, *SUBENTRIES[1:]]
+        self.entry = MockConfigEntry(domain=DOMAIN, options=settings, subentries_data=subentries)
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.settle()
         return self.entry
+
+    def store(self, rooms: dict[str, RoomRecord]) -> None:
+        """Put records into Weekheat's store, before Weekheat starts."""
+        data = encode_store(rooms)
+        self.hass_storage[STORE_KEY] = {"version": STORE_VERSION, "key": STORE_KEY, "data": data}
 
     async def settle(self) -> None:
         """Let every run and write finish that does not wait for the clock.

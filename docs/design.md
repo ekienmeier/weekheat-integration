@@ -1,8 +1,9 @@
 # Weekheat Integration design
 
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
-(*Code → Domain*), its data stored (*Code → Storage*) and the rooms run (*Code → Runtime*); the rest of
-the runtime and the entities are next. This document
+(*Code → Domain*), its data stored (*Code → Storage*), the rooms run (*Code → Runtime*), and Weekheat
+and its rooms are set up through Devices & services, with the import from weekheat-card (*Code →
+Surfaces*); the entities are next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -135,12 +136,23 @@ Still open: `card_reader.py`.
 
 The forms in Devices & services and the entities, thin layers on the runtime (guideline A2).
 Status: planned 2026-12-14; the points marked *(F n)* follow round 6 in
-[decisions.md](decisions.md).
+[decisions.md](decisions.md). Done 2026-12-14 (tests in `tests/flows/`, with a fake card at the
+same place the reader looks): the card reader, the setup, *Configure* and the room forms
+(`flows/forms.py` has the fields, `flows/importing.py` the import both use). Open: trying the import
+in the test instance *(F 9)*, the leftovers' Repairs issue *(F 10)*, and the entities.
+
+A flow cannot know a new sub-entry's id, so it stores the room's record under the sub-entry's
+unique id (the card automation's entity id for an imported room, a new ULID otherwise); when
+Weekheat starts, the store moves it to the sub-entry id and drops the records of removed rooms
+(`WeekheatStore.async_adopt`). A room without any record gets the starter plans, named in Home
+Assistant's language. Before unloading, the store writes a delayed save at once, so a reload (every
+change of the options or a room reloads Weekheat) reads every change.
 
 | Module | What it does |
 |---|---|
 | `runtime/card_reader.py` | Reads weekheat-card's setup from what Home Assistant has loaded, never from files *(F 1)*: the automations made from `weekheat_room.yaml` (their blueprint inputs), their schedule helpers (`schedule.get_schedule`), state helpers and heating switches (states), and the script made from `weekheat_day.yaml`; turns it into `storage/card_import.py`'s `CardRoom`s. Turns a room's automation off when *Zeitplan* takes the room over (round 5, point 5) |
 | `config_flow.py` | Setting up *(F 2, F 3)*: confirm; then the import of the card's rooms and settings if any are found, else the day settings |
+| `flows/forms.py`, `flows/importing.py` | The forms' fields and what a filled-in form gives back; the import of card rooms, shared by the setup and *Configure* |
 | `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
 | `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |
 | `climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py` | The entities of round 2, named from the room *(F 7)*, after the flows *(F 8)* |

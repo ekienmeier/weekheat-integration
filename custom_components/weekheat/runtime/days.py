@@ -37,7 +37,7 @@ class DayKeeper:
     def settings(self) -> DaySettings:
         """The day decision's settings now (the weekday alone without options)."""
         if self._options is None:
-            return DaySettings(workdays=frozenset(USUAL_WORKDAYS), exceptions_calendar="")
+            return DaySettings(workdays=frozenset(USUAL_WORKDAYS))
         return self._options.day_settings(workdays(self._hass, self._options))
 
     def day(self, day: date) -> Day:

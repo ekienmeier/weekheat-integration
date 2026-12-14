@@ -57,7 +57,7 @@ class DaySettings:
     """The home's day settings (*Configure* on the integration)."""
 
     workdays: frozenset[str]  # the Workday sensor's working weekdays ("mon" … "sun")
-    exceptions_calendar: str  # the entity id of the calendar with the exceptions
+    exceptions_calendar: str | None = None  # the calendar with the exceptions; None: none
     holiday_calendar: str | None = None  # the calendar that names the holidays; None: no names
     keyword_calendars: tuple[str, ...] = ()  # the calendars searched for keywords, in this order
     keyword_rules: tuple[KeywordRule, ...] = ()  # in order: the first that matches wins
@@ -102,8 +102,10 @@ def event_days(start: date, end: date, zone: tzinfo) -> tuple[date, date]:
     return start, end - ONE_DAY
 
 
-def events_on(events: Iterable[CalendarEvent], calendar_id: str, day: date) -> list[CalendarEvent]:
-    """The events of one calendar on a day, in the order given."""
+def events_on(
+    events: Iterable[CalendarEvent], calendar_id: str | None, day: date
+) -> list[CalendarEvent]:
+    """The events of one calendar on a day, in the order given; none without a calendar."""
     return [event for event in events if event.calendar_id == calendar_id and event.covers(day)]
 
 

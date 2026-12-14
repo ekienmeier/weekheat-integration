@@ -229,8 +229,8 @@ def imported_rule(rule: object) -> KeywordRule:
 def import_day_options(inputs: Mapping[str, Any]) -> DayOptions:
     """The day script's inputs as Weekheat's day settings."""
     return DayOptions(
-        workday_sensor=inputs["workday"],
-        exceptions_calendar=inputs["exceptions"],
+        workday_sensor=inputs.get("workday") or None,
+        exceptions_calendar=inputs.get("exceptions") or None,
         holiday_calendar=inputs.get("holidays") or None,
         keyword_calendars=tuple(as_list(inputs.get("calendars"))),
         keyword_rules=tuple(imported_rule(rule) for rule in as_list(inputs.get("rules"))),

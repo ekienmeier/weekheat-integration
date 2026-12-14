@@ -7,6 +7,32 @@
       "user": {
         "title": "Weekheat einrichten",
         "description": "Weekheat steuert die Heizpläne deiner Räume: Tagespläne, eine Woche, Werktage und freie Tage. Räume werden nach der Einrichtung hinzugefügt."
+      },
+      "card": {
+        "title": "Aus weekheat-card übernehmen",
+        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten pausiert: ihre Automation heizt weiter, bis du den Zeitplan des Raums einschaltest.",
+        "data": {
+          "rooms": "Räume",
+          "card_settings": "Tageseinstellungen und Ventilpflege von weekheat-card"
+        }
+      },
+      "days": {
+        "title": "Tageseinstellungen",
+        "description": "Woher Weekheat weiß, welche Tage Werktage und freie Tage sind. Jedes Feld darf leer bleiben: ohne Workday sind Montag bis Freitag Werktage, und es gibt keine Feiertage.",
+        "data": {
+          "workday_sensor": "Workday-Sensor",
+          "exceptions_calendar": "Kalender für Ausnahmen",
+          "holiday_calendar": "Feiertagskalender",
+          "keyword_calendars": "Kalender mit Stichwörtern",
+          "keyword_rules": "Stichwörter"
+        },
+        "data_description": {
+          "workday_sensor": "Der Workday-Sensor, der Wochenenden und Feiertage kennt.",
+          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Freier Tag – Urlaub“.",
+          "holiday_calendar": "Ein Kalender, der die Feiertage benennt, für den angezeigten Grund.",
+          "keyword_calendars": "Kalender, in denen nach Stichwörtern gesucht wird, in dieser Reihenfolge.",
+          "keyword_rules": "Eines pro Zeile: ein Stichwort macht den Tag frei; „Stichwort: Plan“ macht ihn zum Werktag mit diesem Plan."
+        }
       }
     }
   },
@@ -20,7 +46,9 @@
     "log_warm": "{setpoints} – warm genug",
     "log_not_warm": "{setpoints} – nicht mehr warm genug",
     "log_not_reported": "{message}; nicht gemeldet: {thermostats}",
-    "log_exercise": "Ventilpflege"
+    "log_exercise": "Ventilpflege",
+    "plan_working_day": "Werktag",
+    "plan_free_day": "Freier Tag"
   },
   "issues": {
     "missing_room_entity": {
@@ -30,6 +58,112 @@
     "missing_day_entity": {
       "title": "{entity} fehlt in den Tageseinstellungen",
       "description": "Die Tageseinstellungen von Weekheat verwenden {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Weekheat entscheidet die Tage ohne sie. Stelle die Entität wieder her oder wähle in den Einstellungen von Weekheat (Konfigurieren) eine andere."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Weekheat konfigurieren",
+        "menu_options": {
+          "days": "Tageseinstellungen",
+          "exercise": "Ventilpflege",
+          "card": "Aus weekheat-card übernehmen"
+        }
+      },
+      "days": {
+        "title": "Tageseinstellungen",
+        "description": "Woher Weekheat weiß, welche Tage Werktage und freie Tage sind. Jedes Feld darf leer bleiben: ohne Workday sind Montag bis Freitag Werktage, und es gibt keine Feiertage.",
+        "data": {
+          "workday_sensor": "Workday-Sensor",
+          "exceptions_calendar": "Kalender für Ausnahmen",
+          "holiday_calendar": "Feiertagskalender",
+          "keyword_calendars": "Kalender mit Stichwörtern",
+          "keyword_rules": "Stichwörter"
+        },
+        "data_description": {
+          "workday_sensor": "Der Workday-Sensor, der Wochenenden und Feiertage kennt.",
+          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Freier Tag – Urlaub“.",
+          "holiday_calendar": "Ein Kalender, der die Feiertage benennt, für den angezeigten Grund.",
+          "keyword_calendars": "Kalender, in denen nach Stichwörtern gesucht wird, in dieser Reihenfolge.",
+          "keyword_rules": "Eines pro Zeile: ein Stichwort macht den Tag frei; „Stichwort: Plan“ macht ihn zum Werktag mit diesem Plan."
+        }
+      },
+      "exercise": {
+        "title": "Ventilpflege",
+        "description": "Einmal pro Woche öffnen und schließen die Ventile ganz, zweimal, damit sie nicht festsitzen.",
+        "data": {
+          "exercise_weekday": "Tag",
+          "exercise_time": "Uhrzeit",
+          "exercise_wait_seconds": "Wartezeit pro Schritt"
+        }
+      },
+      "card": {
+        "title": "Aus weekheat-card übernehmen",
+        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten pausiert: ihre Automation heizt weiter, bis du den Zeitplan des Raums einschaltest.",
+        "data": {
+          "rooms": "Räume"
+        }
+      }
+    },
+    "abort": {
+      "not_running": "Weekheat läuft nicht; die Übernahme braucht es. Lade Weekheat neu und versuche es noch einmal."
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Raum",
+      "initiate_flow": {
+        "user": "Raum hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Raum hinzufügen",
+          "description": "Der Raum bekommt die Startpläne; sie lassen sich auf der Weekheat-Seite ändern.",
+          "data": {
+            "name": "Name",
+            "thermostats": "Thermostate"
+          }
+        },
+        "paused": {
+          "title": "Der Raum startet pausiert",
+          "description": "{automation} von weekheat-card steuert noch eines seiner Thermostate. Der Raum startet pausiert, damit sich die beiden nicht in die Quere kommen. Schalte seinen Zeitplan ein, um ihn zu übernehmen: das schaltet die Automation aus."
+        },
+        "reconfigure": {
+          "title": "Raumeinstellungen",
+          "data": {
+            "thermostats": "Thermostate",
+            "windows": "Fenster und Türen",
+            "window_delay_seconds": "Fenster-Verzögerung",
+            "room_sensor": "Raumsensor",
+            "margin_c": "Spielraum"
+          },
+          "data_description": {
+            "windows": "Länger als die Verzögerung offen, schalten sie den Raum auf 5 °C.",
+            "room_sensor": "Ein Thermometer im Raum; mit dem Spielraum schließt es die Ventile, wenn der Raum warm genug ist."
+          }
+        }
+      },
+      "error": {
+        "name_and_thermostats": "Ein Raum braucht einen Namen und mindestens ein Thermostat.",
+        "thermostats": "Ein Raum braucht mindestens ein Thermostat."
+      },
+      "abort": {
+        "reconfigure_successful": "Die Einstellungen des Raums sind gespeichert."
+      }
+    }
+  },
+  "selector": {
+    "weekday": {
+      "options": {
+        "off": "Keine Ventilpflege",
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
     }
   }
 }

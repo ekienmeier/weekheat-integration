@@ -24,6 +24,8 @@ TEXT_PREFIX: Final = f"component.{DOMAIN}.common."  # the keys of Weekheat's `co
 NOT_REPORTED: Final = "log_not_reported"  # the text naming thermostats that did not report
 DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decimals
 LOG_EXERCISE: Final = "log_exercise"  # the text of a room's valve exercise
+PLAN_WORKING_DAY: Final = "plan_working_day"  # a new room's working-day plan's name
+PLAN_FREE_DAY: Final = "plan_free_day"  # a new room's free-day plan's name
 
 
 @dataclass(frozen=True)

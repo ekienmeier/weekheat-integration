@@ -1,7 +1,14 @@
 {
   "domain": "weekheat",
   "name": "Weekheat",
-  "codeowners": ["@ekienmeier"],
+  "after_dependencies": [
+    "automation",
+    "schedule",
+    "script"
+  ],
+  "codeowners": [
+    "@ekienmeier"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/ekienmeier/weekheat-integration",
   "integration_type": "hub",

@@ -3,7 +3,10 @@
 import pytest
 
 from custom_components.weekheat.runtime.readings import number
+from custom_components.weekheat.storage.codec import RoomRecord
+from custom_components.weekheat.storage.store import STORE_KEY
 
+from ..domain.room_sim import STARTER
 from .home import A, B, Home
 
 
@@ -43,11 +46,43 @@ async def test_new_options_restart_weekheat(home: Home) -> None:
     assert entry.runtime_data is not before
 
 
-async def test_a_room_without_a_record_does_not_run(home: Home) -> None:
-    """No stored plans for the room: it gets no runner."""
+async def test_a_room_without_a_record_gets_the_starter_plans(home: Home) -> None:
+    """No stored plans for the room: it gets the starter plans, named in English, and runs."""
     entry = await home.start({})
-    assert entry.runtime_data.rooms == {}
-    assert home.take() == []
+    record = entry.runtime_data.store.record("bad")
+    assert record is not None
+    assert [plan.name for plan in record.plans.plans] == ["Working day", "Free day"]
+    await home.at("06:00")
+    assert home.setpoint(A) == 21.0
+
+
+async def test_a_record_prepared_by_a_flow_is_adopted(home: Home) -> None:
+    """A flow stored the room under its unique id: the room gets that record; others are dropped."""
+    paused = RoomRecord(STARTER, is_scheduled=False)
+    entry = await home.start(
+        {"room-key": paused, "gone": RoomRecord(STARTER)}, unique_id="room-key"
+    )
+    store = entry.runtime_data.store
+    assert (store.room_ids(), store.record("bad")) == (["bad"], paused)
+
+
+async def test_a_change_just_before_a_reload_is_kept(home: Home) -> None:
+    """A run's memory, not yet written, is written on unload, so the reload reads it."""
+    entry = await home.start()
+    await home.at("06:00")
+    await home.hass.config_entries.async_reload(entry.entry_id)
+    await home.settle()
+    record = entry.runtime_data.store.record("bad")
+    assert record is not None
+    assert record.memory.applied_c == {A: 21.0, B: 21.0}
+
+
+async def test_removing_weekheat_deletes_its_store(home: Home) -> None:
+    """Removing the config entry deletes `.storage/weekheat`."""
+    entry = await home.start()
+    await home.hass.config_entries.async_remove(entry.entry_id)
+    await home.settle()
+    assert STORE_KEY not in home.hass_storage
 
 
 @pytest.mark.parametrize(

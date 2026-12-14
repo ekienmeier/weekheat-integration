@@ -9,9 +9,10 @@ from custom_components.weekheat.const import DOMAIN
 
 
 async def test_confirming_the_setup_creates_weekheat(hass: HomeAssistant) -> None:
-    """The first step only asks to confirm; confirming creates the entry."""
+    """The first step only asks to confirm; without weekheat-card the day settings follow."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Weekheat"
