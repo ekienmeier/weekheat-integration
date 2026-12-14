@@ -139,4 +139,53 @@ or the harness catches up.
 
 ## Open questions
 
-None at the moment.
+### Round 3: the domain logic (asked 2026-12-14)
+
+The plan is in [design.md](design.md), *Code → Domain*. Each question has a suggestion and its reason.
+
+1. **Plans without gaps.** A plan always covers 00:00–24:00 (it starts at 00:00, each period runs
+   until the next). The import fills a gap in a schedule helper with the period before it (a plan
+   not starting at 00:00 starts with Off). *Suggestion: yes.* Why: the card already writes plans
+   this way; a gap ("nothing scheduled, leave the setpoint alone") only exists for helpers edited
+   by hand, and it makes every rule ask "is there a temperature at all?".
+2. **One plan, one day.** A plan has one list of periods for every weekday. The import takes
+   Monday's blocks (as the card's plan view does) and names the plans whose weekdays differ in the
+   import dialog. *Suggestion: yes.* Why: the week already says which plan a weekday uses; seven
+   days inside a plan are a second, hidden week.
+3. **Matching a day's plan name** (from an exception "Plan: Homeoffice" or a keyword rule) against
+   a room's plans: equal when the names are equal ignoring case, accents, spaces and punctuation, so
+   "Homeoffice" finds "Home office" and "home-office". The fallback "a plan whose name ends with it,
+   if only one does" goes. *Suggestion: yes.* Why: the fallback exists for entity ids that keep an
+   old room name, which plans in Weekheat's storage do not have; "Werktag" still never picks
+   "Kurzer Werktag".
+4. **Saved setpoints by thermostat.** While a window is open or the room sensor holds the valves
+   closed, the setpoints to give back are kept per thermostat (not as a list by position), so the
+   fingerprint `_th` goes. A thermostat added meanwhile gets the plan's temperature when the room
+   is released; a removed one is forgotten. *Suggestion: yes.* Why: the list and the fingerprint
+   only fit a 255-character helper; by thermostat, a changed list cannot give a setpoint to the
+   wrong valve.
+5. **The room's status and its order** (the *Status* sensor, round 2 point 3): paused, valve
+   exercise, off, window open, warm enough (the room sensor holds the valves closed), unreachable
+   (at least one thermostat), manual, plan; the first that applies is shown. *Suggestion: yes,
+   which adds "valve exercise" and "warm enough" to round 2's list.* Why: the card shows both
+   today; "heating" moves to the climate entity's heating/idle instead of being a status.
+6. **A manual change while the room is held.** Setting the room's setpoint while a window is open
+   or the room sensor holds the valves closed replaces the setpoint that comes back afterwards; the
+   valves stay at 5 °C. With the heating switched off, setting a setpoint is refused with a message
+   ("Heizung ist aus"). *Zurück zum Plan* works the same way (it replaces the saved setpoint with
+   the plan's). *Suggestion: yes.* Why: today a change by hand while the window is open is
+   overwritten when it closes, which feels like Weekheat ignoring you; the room entity now makes
+   such a change easy.
+7. **Fixed values instead of settings:** the room sensor's hold time (10 min between two switches)
+   and the settle time (30 s to confirm a setpoint) become constants, not form fields.
+   *Suggestion: yes.* Why: nobody has changed the defaults, and round 1 point 5 lists only the
+   delay and the margin for a room.
+8. **Applied late after a restart:** instead of a persistent notification, the write's logbook
+   entry says so ("21 °C, verspätet: Home Assistant lief um 06:00 nicht"), and the room's
+   diagnostics keep it. *Suggestion: yes.* Why: it needs no action (so no Repairs issue, round 2
+   point 8), and the logbook is where round 2 point 9 puts every write with its reason.
+9. **Timers instead of the 15-minute tick:** the runtime wakes at each room's next change (from
+   `next_change`) and at midnight, and on every state change it listens to; a 15-minute tick stays
+   only as a safety net that retries failed writes. *Suggestion: yes.* Why: without schedule
+   helpers nothing announces a period's start any more; a timer does it on the minute, and the
+   tick keeps today's safety net.

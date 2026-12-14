@@ -46,6 +46,38 @@ Each layer imports only from the ones below it, and the surfaces (the flows, the
 `__init__.py`) never import each other (guideline A2, checked by `tests/test_layers.py`). The type of
 the config entry lives in `runtime/entry.py` so that every surface can use it.
 
+### Domain
+
+`domain/` is weekheat-card's logic in pure Python: its `src/domain/*.js` and what its blueprints
+compute (the day script, the room automation's run modes, the valve exercise). The runtime reads
+Home Assistant's states and the clock, turns them into the dataclasses below, asks `domain/` what to
+do and carries it out (writes, waits, timers). Nothing in `domain/` waits, writes or reads a clock.
+All dataclasses are frozen; temperatures are `float` in °C (names end in `_c`), times of day are
+minutes since midnight (`_minute`), durations carry their unit. Status: planned (2026-12-14); the
+points marked *(Q n)* wait for the answers to round 3 in [decisions.md](decisions.md).
+
+| Module | What it holds | From weekheat-card |
+|---|---|---|
+| `constants.py` | Off (5 °C), the range 5–30 °C, the plan step, the tolerances (`SAME_SETPOINT_C` 0.25, `SAME_WANTED_C` 0.05, `HEATING_MARGIN_C` 0.2), `BY_HAND_FROM_C` (10), the exercise's 30/5 °C, the limits and defaults of the window delay, margin and exercise wait, the room hold (10 min) and settle time (30 s) *(Q 7)*, the weekdays | `constants.js`, the blueprints' variables |
+| `periods.py` | `Period` (start minute, temperature, Off), `PeriodProblem` (first, order, temperature); `check_periods`, `period_setpoint`, `current_period` → `PeriodNow` (the period, the next one with another setpoint) | `periods.js` |
+| `plans.py` | `Plan` (id, name, periods: one list for every weekday, no gaps *(Q 1, Q 2)*), `Week` (plan id by weekday, free-day plan id); `plan_for_day`, `match_plan` (a day's plan name → the room's plan *(Q 3)*), the starter plans | `plans.js` |
+| `schedule.py` | `next_change(plans, week, days, now)`: the time and setpoint of the room's next change, across midnight and across days with 23 or 25 hours | `room-status.js` (the dial), new |
+| `exceptions.py` | `ExceptionDay` (free, plan name, note); `parse_exception`, `exception_title`, the working and free words | `exceptions.js`, the day script |
+| `days.py` | `DayKind` (plain, weekend, holiday, keyword, exception), `KeywordRule`, `CalendarEvent` (title, first and last day; `event_days` turns an all-day or timed event into them), `DaySources` (one date's Workday answer, events by calendar), `Day`; `decide_day` in the order exception → weekend → holiday → keyword → plain, each missing source left out | `weekheat_day.yaml` |
+| `room.py` | `RoomConfig` (name, thermostats, windows with the delay, room sensor with the margin), `ThermostatReading` (reachable, off, setpoint, temperature, heating), `RoomReadings` (the thermostats, windows open since, room temperature, heating switch, schedule switch, now) | `room.js` |
+| `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch), `modes.py` (`RunMode`: off, open, hold, rc, restore, plan, close; `run_mode`), `windows.py`, `room_sensor.py`, `plan.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes, the memory after, which writes come late after a restart *(Q 8)*; `confirm_write` for a thermostat that reported its new setpoint) | `weekheat_room.yaml` |
+| `manual.py` | A setpoint set on the room (a manual change for all its thermostats) and *Zurück zum Plan*, also while a window or the room sensor holds the room *(Q 6)* | new |
+| `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status` | `room-status.js`, `thermostat-status.js` |
+| `exercise.py` | `ExerciseSettings` (day, time, wait); `is_exercise_due`, `ExerciseStep` and `exercise_steps` (30, 5, 30, 5 °C, then back to each setpoint and mode) | `weekheat_exercise.yaml`, the room automation |
+
+Left out on purpose: the schedule helpers' blocks, the state helper's size, its fingerprint `_th`
+*(Q 4)*, slugs and entity ids of plans *(Q 3)*, the blueprints' versions: they exist only because
+the card keeps its data in helpers and blueprints. The frontend's display logic (`dial.js`,
+`format.js`, `picker.js`) comes with the frontend.
+
+The tests mirror the blueprint tests' scenarios one by one (`tests/domain/`), with the time passed
+in; the same scenarios run once more against the runtime in Home Assistant's test harness.
+
 ## Terms
 
 The same word for the same thing in code, docs and both languages (guideline N7). New terms are added
