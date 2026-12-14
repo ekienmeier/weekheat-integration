@@ -54,7 +54,8 @@ Home Assistant's states and the clock, turns them into the dataclasses below, as
 do and carries it out (writes, waits, timers). Nothing in `domain/` waits, writes or reads a clock.
 All dataclasses are frozen; temperatures are `float` in °C (names end in `_c`), times of day are
 minutes since midnight (`_minute`), durations carry their unit. Status: `constants`, `periods`,
-`exceptions`, `days` and `plans` done (2026-12-14), the rest planned; the
+`exceptions`, `days`, `plans`, `schedule`, `room` and `control/` done (2026-12-14); `manual`,
+`status` and `exercise` planned; the
 points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accepted).
 
 | Module | What it holds | From weekheat-card |
@@ -66,7 +67,7 @@ points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accept
 | `exceptions.py` | `ExceptionDay` (free, plan name, note); `parse_exception`, `exception_title`, the working and free words | `exceptions.js`, the day script |
 | `days.py` | `DayKind` (plain, weekend, holiday, keyword, exception), `KeywordRule`, `CalendarEvent` (calendar, title, first and last day; `event_days` turns an all-day or timed event into them), `DaySettings`, `DaySources` (one date's Workday answer and the events read), `Day`; `decide_day` in the order exception → weekend → holiday → keyword → plain, each missing source left out | `weekheat_day.yaml` |
 | `room.py` | `RoomConfig` (name, thermostats, windows with the delay, room sensor with the margin), `ThermostatReading` (reachable, off, setpoint, temperature, heating), `RoomReadings` (the thermostats, windows open since, room temperature, heating switch, schedule switch, now) | `room.js` |
-| `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch), `modes.py` (`RunMode`: off, open, hold, rc, restore, plan, close; `run_mode`), `windows.py`, `room_sensor.py`, `plan.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes, the memory after, which writes come late after a restart *(Q 8)*; `confirm_write` for a thermostat that reported its new setpoint) | `weekheat_room.yaml` |
+| `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch; `Write`, `RoomRun`, `confirm_write` for a thermostat that reported its new setpoint), `context.py` (`RunCause`, `RunContext`), `modes.py` (`RunMode`: skip, off, open, hold, room_sensor, restore, plan, close; `run_mode`), `plan.py`, `windows.py`, `held.py`, `room_sensor.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes (late after a restart *(Q 8)*), the memory after) | `weekheat_room.yaml` |
 | `manual.py` | A setpoint set on the room (a manual change for all its thermostats) and *Zurück zum Plan*, also while a window or the room sensor holds the room *(Q 6)* | new |
 | `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status` | `room-status.js`, `thermostat-status.js` |
 | `exercise.py` | `ExerciseSettings` (day, time, wait); `is_exercise_due`, `ExerciseStep` and `exercise_steps` (30, 5, 30, 5 °C, then back to each setpoint and mode) | `weekheat_exercise.yaml`, the room automation |
@@ -114,8 +115,8 @@ here first.
 
   | weekheat-card test | What it covers | Here |
   |---|---|---|
-  | `test_room_plan.py` | applying periods, Off, writes only on a change | open |
-  | `test_room_hold.py` | manual changes holding until the next period | open |
+  | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime open |
+  | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime open |
   | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime open |
   | `test_exercise.py` | the valve exercise | open |
 
