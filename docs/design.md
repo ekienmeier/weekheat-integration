@@ -1,7 +1,7 @@
 # Weekheat Integration design
 
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
-(*Code → Domain*); storage, runtime and entities are next. This document
+(*Code → Domain*) and its data stored (*Code → Storage*); the runtime and the entities are next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -82,8 +82,8 @@ in; the same scenarios run once more against the runtime in Home Assistant's tes
 
 ### Storage
 
-What Weekheat keeps, and where (status: planned 2026-12-14; the points marked *(R n)* follow
-round 4 in [decisions.md](decisions.md), all accepted):
+What Weekheat keeps, and where (status: done 2026-12-14, tests in `tests/storage/`; the points
+marked *(R n)* follow round 4 in [decisions.md](decisions.md)):
 
 | What | Where | Set by |
 |---|---|---|
@@ -100,8 +100,8 @@ atomically). `storage/` turns its JSON into the domain's dataclasses and back in
 |---|---|
 | `storage/codec.py` | JSON ↔ `Period`, `Plan`, `Week`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*) |
 | `storage/store.py` | `WeekheatStore`: load (with migrations), the records by room, save (at once after an edit, delayed after a run *(R 2)*), remove a room's record with its sub-entry *(R 7)* |
-| `storage/settings.py` | The config entry's options ↔ `DaySettings` and `ExerciseSettings`; a sub-entry's data ↔ `RoomConfig` |
-| `storage/card_import.py` | weekheat-card's rooms → sub-entry data and records: the room automation's inputs, its schedule helpers, its state helper, the day script's and the exercise's inputs *(R 6)*. Pure: the runtime reads Home Assistant and passes what it found |
+| `storage/settings.py` | The config entry's options ↔ `DayOptions` (the day settings with the Workday sensor; `day_settings` adds its workdays) and `ExerciseSettings`; a sub-entry's title and data ↔ `RoomConfig` |
+| `storage/card_import.py` | weekheat-card's rooms → `ImportedRoom` (a `RoomConfig` and a paused record): the room automation's inputs, its schedule helpers (Monday's blocks, gaps filled, temperatures limited to 5–30 °C), its state helper (by the card's fingerprint), the day script's and the exercise's inputs *(R 6)*; `CardImportError` for a room without a plan found. Pure: the runtime reads Home Assistant and passes what it found |
 
 ## Terms
 
