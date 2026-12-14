@@ -80,6 +80,29 @@ the card keeps its data in helpers and blueprints. The frontend's display logic 
 The tests mirror the blueprint tests' scenarios one by one (`tests/domain/`), with the time passed
 in; the same scenarios run once more against the runtime in Home Assistant's test harness.
 
+### Storage
+
+What Weekheat keeps, and where (status: planned 2026-12-14; the points marked *(R n)* wait for
+round 4 in [decisions.md](decisions.md)):
+
+| What | Where | Set by |
+|---|---|---|
+| The day settings, the valve exercise | the config entry's options | *Configure* |
+| A room's name, thermostats, windows with the delay, room sensor with the margin | the room's sub-entry data | *+ Add room*, *Reconfigure* |
+| A room's plans, week and free-day plan | Weekheat's store, by the room's sub-entry id *(R 1, R 4, R 5)* | the frontend |
+| A room's memory (`RoomMemory`), its heating switch and its switch *Zeitplan* | the same store *(R 2, R 3)* | the runtime |
+
+The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1, written
+atomically). `storage/` turns its JSON into the domain's dataclasses and back in one place
+(guideline A5) and migrates older versions (H9):
+
+| Module | What it holds |
+|---|---|
+| `storage/codec.py` | JSON ↔ `Period`, `Plan`, `Week`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*) |
+| `storage/store.py` | `WeekheatStore`: load (with migrations), the records by room, save (at once after an edit, delayed after a run *(R 2)*), remove a room's record with its sub-entry *(R 7)* |
+| `storage/settings.py` | The config entry's options ↔ `DaySettings` and `ExerciseSettings`; a sub-entry's data ↔ `RoomConfig` |
+| `storage/card_import.py` | weekheat-card's rooms → sub-entry data and records: the room automation's inputs, its schedule helpers, its state helper, the day script's and the exercise's inputs *(R 6)*. Pure: the runtime reads Home Assistant and passes what it found |
+
 ## Terms
 
 The same word for the same thing in code, docs and both languages (guideline N7). New terms are added

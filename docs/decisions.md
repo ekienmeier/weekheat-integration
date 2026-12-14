@@ -190,4 +190,40 @@ All nine suggestions accepted. The plan is in [design.md](design.md), *Code → 
 
 ## Open questions
 
-None at the moment.
+### Round 4: storage (asked 2026-12-14)
+
+The plan is in [design.md](design.md), *Code → Storage*. Each question has a suggestion and its
+reason.
+
+1. **One store for the home.** All rooms' plans, weeks and memories are in one file,
+   `.storage/weekheat`, by the room's sub-entry id. *Suggestion: yes.* Why: a plan can be copied
+   from another room, the import writes all rooms at once, and diagnostics read one file; a home
+   has a handful of rooms, so the file stays small.
+2. **The memory survives restarts.** A room's memory (the setpoints last applied, the saved ones
+   while held, the room sensor's last switch) is stored: at once when a window or the room sensor
+   starts or ends a hold, otherwise at most 10 seconds after a run changed it. *Suggestion: yes.*
+   Why: without it a restart would write every room's plan setpoint again (undoing manual
+   changes) and forget the setpoints an open window must give back; the card's state helper did
+   the same.
+3. **The heating switch and *Zeitplan* are stored with the room**, not as entities' restored
+   states. *Suggestion: yes.* Why: they decide what Weekheat writes, so they must be known before
+   the entities exist, and they must not get lost when an entity is renamed or disabled.
+4. **Plan ids are random**, made once (Home Assistant's ULIDs), and never change; the week refers
+   to plans by id. *Suggestion: yes.* Why: a renamed plan keeps its place in the week, and two
+   plans may briefly have names that compare equal while being edited.
+5. **Periods are stored readably**: `{"start": "06:00", "temperature": 21}`, Off as
+   `{"start": "22:00", "off": true}`. *Suggestion: yes.* Why: diagnostics and a look into
+   `.storage` then read like the plan view; the domain still counts in minutes.
+6. **What the import takes from weekheat-card** (offered when the integration is set up, round 1
+   point 8): from each room automation the name, thermostats, windows with the delay and the room
+   sensor with the margin; its schedule helpers as plans (Monday's blocks, gaps filled, the room's
+   name taken off the plan's name), the week and the free-day plan; the heating switch's current
+   state (the `input_boolean` is not followed afterwards); and the state helper's setpoints, so a
+   manual change or an open window carries over. From the day script its inputs, from the room
+   automations the valve exercise's day, time and wait. Not taken: the room hold, the settle time
+   and the language (fixed or from Home Assistant now). *Suggestion: yes.* Why: a taken-over room
+   then behaves the same in its first minute; the helpers stay until they are deleted after
+   asking (round 1, point 2).
+7. **Removing a room** (deleting its sub-entry) deletes its plans, week and memory too.
+   *Suggestion: yes.* Why: a sub-entry cannot be restored, so the plans would be left behind with
+   nothing to refer to them; copying a plan to another room first keeps it.
