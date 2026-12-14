@@ -1,0 +1,23 @@
+# Weekheat Integration
+
+A Home Assistant custom integration (domain `weekheat`, shown as "Weekheat"), the successor of
+weekheat-card (`~/dev/weekheat`, frozen: fixes only). Decisions and open questions:
+`docs/decisions.md`; add each answer there right away. Behaviour to keep: weekheat-card's
+`docs/design.md` and its blueprint tests (`tests/blueprints/`).
+
+**Status:** planning. No code before `docs/coding-guidelines.md` exists (decisions.md, *Order*).
+
+## Home Assistant instances
+
+- The live Home Assistant (`~/.config/weekheat/{url,token}`) is the owner's real heating: read only.
+  Never write to its thermostats, helpers, automations, blueprints or integrations without asking.
+- Development and tests run against a second Home Assistant in Docker on this machine (decisions.md,
+  *Test instance*): bridge network with one mapped port, no host network, simulated thermostats,
+  nothing from the live system. Its files live in `.devha/` (git-ignored).
+
+## Tools
+
+On the Pi: Python 3.14 (no pip, no headers yet), `uv`, `ruff` and `pnpm` in `~/.local/bin` (not on
+PATH in every shell), Node 22, Docker, `gh` (logged in). Never install tools yourself: name what is
+missing with exact install commands for the owner. Python dependencies go into the project's own
+`.venv` via `uv`.
