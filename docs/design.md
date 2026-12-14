@@ -87,4 +87,20 @@ here first.
   | `test_exercise.py` | the valve exercise | open |
 
 - Checks against a running Home Assistant use the test instance in Docker, never the live one
-  (decisions.md, start, point 5).
+  (decisions.md, start, point 5). `uv run tools/devha.py up` starts it at port 8124 (Home
+  Assistant 2026.12.2, like the live one) and onboards it on its first start; `down` stops it,
+  `status` says whether it answers. Its definition is `tools/devha/compose.yaml`, its configuration
+  `tools/devha/configuration.yaml` (read-only in the container): no `default_config`, so nothing
+  discovers devices on the network; the database (3 days) is a file in `.devha/config/`. It simulates three rooms:
+
+  | Room | Thermostats | Also |
+  |---|---|---|
+  | Schlafzimmer | `climate.thermostat_schlafzimmer` | window `binary_sensor.fenster_schlafzimmer` |
+  | Bad | `climate.thermostat_bad` | |
+  | Wohnzimmer | `climate.thermostat_wohnzimmer_couch`, `climate.thermostat_wohnzimmer_esstisch` | door `binary_sensor.terrassentur`, room sensor `sensor.raumsensor_wohnzimmer` |
+
+  A thermostat is a Generic Thermostat on a simulated valve and air temperature; an automation
+  warms the air while the valve is open and cools it while it is closed. Windows and the room
+  sensor are set through their helpers (`input_boolean.*_offen`, `input_number.raumsensor_*`).
+  The integration is mounted from `custom_components/weekheat/`; a change needs a restart of Home
+  Assistant to load.

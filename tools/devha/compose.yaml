@@ -1,0 +1,21 @@
+# The test instance of Home Assistant (decisions.md, start, point 5), started by tools/devha.py.
+# It must not interfere with the live Home Assistant: its own bridge network with one mapped port
+# (no host network, so no mDNS or SSDP discovery of real devices), a configuration with only
+# simulated devices, and its files in the git-ignored .devha/ (on the SSD, not the system stick).
+name: "weekheat-devha"
+
+services:
+  homeassistant:
+    # The version the live instance runs, so manual checks see what the owner will see.
+    image: "ghcr.io/home-assistant/home-assistant:2026.12.2"
+    container_name: "weekheat-devha"
+    ports:
+      - "8124:8123"
+    volumes:
+      - "../../.devha/config:/config"
+      - "./configuration.yaml:/config/configuration.yaml:ro"
+      - "../../custom_components/weekheat:/config/custom_components/weekheat:ro"
+    environment:
+      TZ: "Europe/Vienna"
+    # Started on demand by tools/devha.py up, never by itself (e.g. after a reboot).
+    restart: "no"

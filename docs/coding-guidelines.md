@@ -163,5 +163,8 @@ does this besides looking for bugs:
 - Shell scripts (`tools/*.sh`) follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html):
   `set -euo pipefail`, every expansion quoted, checked by ShellCheck (in `tools/check.sh`) and
   formatted with `shfmt -i 2 -ci -bn`. More than glue goes into Python.
+- YAML (CI, the test instance's configuration) follows Home Assistant's
+  [YAML style guide](https://developers.home-assistant.io/docs/documenting/yaml-style-guide/): 2
+  spaces, block style only, strings in double quotes, a comment at the top of every file.
 - `uv run ruff check --fix` applies the safe fixes. Never with only some rules selected
   (`--select`): it then removes the `noqa` comments of all other rules.

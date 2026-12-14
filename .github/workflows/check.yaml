@@ -1,6 +1,6 @@
 # Runs on every push and pull request: the checks of tools/check.sh (format, lint, types, tests with
 # coverage), Home Assistant's own validation of a custom integration (hassfest), and HACS's.
-name: Check
+name: "Check"
 
 on:
   push:
@@ -8,26 +8,26 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: "ubuntu-latest"
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: "actions/checkout@v5"
+      - uses: "astral-sh/setup-uv@v6"
         with:
           python-version: "3.14"
-      - run: tools/check.sh
+      - run: "tools/check.sh"
 
   hassfest:
-    runs-on: ubuntu-latest
+    runs-on: "ubuntu-latest"
     steps:
-      - uses: actions/checkout@v5
-      - uses: home-assistant/actions/hassfest@master
+      - uses: "actions/checkout@v5"
+      - uses: "home-assistant/actions/hassfest@master"
 
   hacs:
-    runs-on: ubuntu-latest
+    runs-on: "ubuntu-latest"
     steps:
       # Brand images, the repository's description and topics are only needed for HACS's default
       # store; Weekheat is installed as a custom repository (decisions.md, start, point 10).
-      - uses: hacs/action@main
+      - uses: "hacs/action@main"
         with:
-          category: integration
-          ignore: brands description topics
+          category: "integration"
+          ignore: "brands description topics"

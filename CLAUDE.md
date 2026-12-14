@@ -15,7 +15,9 @@ Before every commit: `tools/check.sh` (format, lint, mypy, tests with ≥ 95 % c
   Never write to its thermostats, helpers, automations, blueprints or integrations without asking.
 - Development and tests run against a second Home Assistant in Docker on this machine (decisions.md,
   *Test instance*): bridge network with one mapped port, no host network, simulated thermostats,
-  nothing from the live system. Its files live in `.devha/` (git-ignored).
+  nothing from the live system. `uv run tools/devha.py up | down | status`; its files live in
+  `.devha/` (git-ignored): `config/` (owned by root, written by the container), `password` (user
+  `dev`) and `refresh_token` for the tools. Details: `docs/design.md`, *Testing*.
 
 ## Tools
 

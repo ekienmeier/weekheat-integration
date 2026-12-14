@@ -37,7 +37,7 @@ branch = true
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["custom_components"]
+files = ["custom_components", "tools"]
 mypy_path = "."
 explicit_package_bases = true
 
@@ -88,3 +88,5 @@ max-complexity = 8  # S5: branches per function
 [tool.ruff.lint.per-file-ignores]
 # Tests assert, compare with plain numbers and reach into the objects they test.
 "tests/**" = ["S101", "PLR2004", "SLF001"]
+# Command-line tools: what they print is what they are for.
+"tools/**" = ["T201"]
