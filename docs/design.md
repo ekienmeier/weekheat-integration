@@ -54,7 +54,7 @@ Home Assistant's states and the clock, turns them into the dataclasses below, as
 do and carries it out (writes, waits, timers). Nothing in `domain/` waits, writes or reads a clock.
 All dataclasses are frozen; temperatures are `float` in °C (names end in `_c`), times of day are
 minutes since midnight (`_minute`), durations carry their unit. Status: planned (2026-12-14); the
-points marked *(Q n)* wait for the answers to round 3 in [decisions.md](decisions.md).
+points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accepted).
 
 | Module | What it holds | From weekheat-card |
 |---|---|---|
