@@ -1,11 +1,71 @@
-"""The type of Weekheat's config entry, shared by every surface (guideline H2).
+"""The running Weekheat and the type of its config entry, shared by every surface (guideline H2).
 
 It lives in the runtime layer, not in the integration's `__init__.py`, so that the surfaces (the
 platforms, the flows, the WebSocket commands) can use it without importing each other (A2).
+`async_start` builds and starts everything from the config entry; `WeekheatRuntime.stop` stops it.
 """
 
-from homeassistant.config_entries import ConfigEntry
+import logging
+from dataclasses import dataclass, field
 
-# Weekheat's config entry; its runtime_data is the running Weekheat (nothing yet: the rooms and the
-# day decision come with the next steps).
-type WeekheatConfigEntry = ConfigEntry[None]
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+
+from ..const import SUBENTRY_ROOM
+from ..storage.settings import WORKDAY_SENSOR, decode_day_options, decode_room
+from ..storage.store import WeekheatStore
+from .days import DayKeeper
+from .room import RoomRunner
+
+_LOGGER = logging.getLogger(__name__)  # Weekheat's log
+
+
+@dataclass
+class WeekheatRuntime:
+    """Weekheat at work: its store, the decided days and the rooms."""
+
+    store: WeekheatStore  # the rooms' records
+    keeper: DayKeeper  # the decided days
+    rooms: dict[str, RoomRunner] = field(default_factory=dict)  # by the room's sub-entry id
+    stops: list[CALLBACK_TYPE] = field(default_factory=list)  # what stops the home's listeners
+
+    def stop(self) -> None:
+        """Stop every room and listener (guideline H3)."""
+        for room in self.rooms.values():
+            room.stop()
+        for stop in self.stops:
+            stop()
+
+
+# Weekheat's config entry; its runtime_data is the running Weekheat.
+type WeekheatConfigEntry = ConfigEntry[WeekheatRuntime]
+
+
+def room_runners(
+    hass: HomeAssistant, entry: ConfigEntry, runtime: WeekheatRuntime
+) -> dict[str, RoomRunner]:
+    """A runner for each room that has a record in the store."""
+    runners = {}
+    for room_id, subentry in entry.subentries.items():
+        if subentry.subentry_type != SUBENTRY_ROOM:
+            continue
+        if runtime.store.record(room_id) is None:
+            _LOGGER.warning("Weekheat has no plans for the room %s", subentry.title)
+            continue
+        config = decode_room(subentry.title, subentry.data)
+        runners[room_id] = RoomRunner(hass, room_id, config, runtime.store, runtime.keeper)
+    return runners
+
+
+async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntime:
+    """Load the store, decide the days and start every room."""
+    store = WeekheatStore(hass)
+    await store.async_load()
+    options = decode_day_options(entry.options) if WORKDAY_SENSOR in entry.options else None
+    runtime = WeekheatRuntime(store, DayKeeper(hass, options))
+    await runtime.keeper.async_refresh()
+    runtime.stops.append(runtime.keeper.start())
+    runtime.rooms = room_runners(hass, entry, runtime)
+    for room in runtime.rooms.values():
+        room.start()
+    return runtime

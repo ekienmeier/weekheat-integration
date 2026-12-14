@@ -1,7 +1,8 @@
 # Weekheat Integration design
 
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
-(*Code → Domain*) and its data stored (*Code → Storage*); the runtime and the entities are next. This document
+(*Code → Domain*), its data stored (*Code → Storage*) and the rooms run (*Code → Runtime*); the rest of
+the runtime and the entities are next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -107,13 +108,20 @@ atomically). `storage/` turns its JSON into the domain's dataclasses and back in
 
 The running Weekheat (`entry.runtime_data`, guideline H2): it reads Home Assistant, asks `domain/`
 and carries out the answer. The only code that writes thermostats (H6). Status: planned
-2026-12-14; the points marked *(T n)* follow round 5 in [decisions.md](decisions.md).
+2026-12-14; the points marked *(T n)* follow round 5 in [decisions.md](decisions.md). Done
+2026-12-14 (tests in `tests/runtime/`, a test home with fake thermostats, Workday and calendars):
+`entry.py`, `days.py`, `day_sources.py` (reading Workday and the calendars; an event that cannot be
+read is left out with a warning), `readings.py` (the states a run reads), `room.py` and
+`writer.py`. Still open: the logbook entry *(T 3)*, a timer for a window that was already open at a
+restart (until then the 15-minute run catches it), the Repairs issue for a missing entity *(T 6)*,
+`exercise.py` and `card_reader.py`.
 
 | Module | What it does |
 |---|---|
 | `runtime/entry.py` | `WeekheatRuntime`: the store, the day keeper and the rooms; set up and torn down with the config entry (H3) |
 | `runtime/days.py` | `DayKeeper`: reads the Workday sensor (`workday.check_date`) and the calendars (`calendar.get_events`), decides the days ahead *(T 1)*, decides again at midnight, every 15 minutes and when the options or an exception change, and tells the rooms |
 | `runtime/room.py` | `RoomRunner`: one per room. Listens to its thermostats, windows (with a timer for the delay, from the window's `last_changed`, so a restart keeps counting), room sensor; wakes at the next change (`schedule.next_change`), at midnight and every 15 minutes (round 3, point 9). Runs one at a time, queued like the room blueprint (`mode: queued`). Stores its memory (round 4, point 2) |
+| `runtime/day_sources.py`, `runtime/readings.py` | Read Workday, the calendars and the room's states for `days.py` and `room.py` |
 | `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)*. Writes the logbook entry with the reason *(T 3)* |
 | `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
 | `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |
@@ -153,9 +161,9 @@ here first.
 
   | weekheat-card test | What it covers | Here |
   |---|---|---|
-  | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime open |
-  | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime open |
-  | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime open |
+  | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime: `tests/runtime/test_room_runs.py` |
+  | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime: windows, changed and unavailable thermostats in `tests/runtime/test_room_runs.py`, the room sensor open |
+  | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime: holiday, exception, keyword in `tests/runtime/test_room_runs.py` |
   | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime open (*Run now*, the waits, giving back) |
 
 - Checks against a running Home Assistant use the test instance in Docker, never the live one

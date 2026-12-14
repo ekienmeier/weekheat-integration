@@ -3,3 +3,4 @@ integration's domain); the heating's own values are in `domain/constants.py` (gu
 """
 
 DOMAIN = "weekheat"  # the integration's domain: its folder, its config entries, its entity ids
+SUBENTRY_ROOM = "room"  # the sub-entry type of a room (*+ Add room*)
