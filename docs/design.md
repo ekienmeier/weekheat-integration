@@ -82,8 +82,8 @@ in; the same scenarios run once more against the runtime in Home Assistant's tes
 
 ### Storage
 
-What Weekheat keeps, and where (status: planned 2026-12-14; the points marked *(R n)* wait for
-round 4 in [decisions.md](decisions.md)):
+What Weekheat keeps, and where (status: planned 2026-12-14; the points marked *(R n)* follow
+round 4 in [decisions.md](decisions.md), all accepted):
 
 | What | Where | Set by |
 |---|---|---|
