@@ -103,6 +103,21 @@ atomically). `storage/` turns its JSON into the domain's dataclasses and back in
 | `storage/settings.py` | The config entry's options ↔ `DayOptions` (the day settings with the Workday sensor; `day_settings` adds its workdays) and `ExerciseSettings`; a sub-entry's title and data ↔ `RoomConfig` |
 | `storage/card_import.py` | weekheat-card's rooms → `ImportedRoom` (a `RoomConfig` and a paused record): the room automation's inputs, its schedule helpers (Monday's blocks, gaps filled, temperatures limited to 5–30 °C), its state helper (by the card's fingerprint), the day script's and the exercise's inputs *(R 6)*; `CardImportError` for a room without a plan found. Pure: the runtime reads Home Assistant and passes what it found |
 
+### Runtime
+
+The running Weekheat (`entry.runtime_data`, guideline H2): it reads Home Assistant, asks `domain/`
+and carries out the answer. The only code that writes thermostats (H6). Status: planned
+2026-12-14; the points marked *(T n)* wait for round 5 in [decisions.md](decisions.md).
+
+| Module | What it does |
+|---|---|
+| `runtime/entry.py` | `WeekheatRuntime`: the store, the day keeper and the rooms; set up and torn down with the config entry (H3) |
+| `runtime/days.py` | `DayKeeper`: reads the Workday sensor (`workday.check_date`) and the calendars (`calendar.get_events`), decides the days ahead *(T 1)*, decides again at midnight, every 15 minutes and when the options or an exception change, and tells the rooms |
+| `runtime/room.py` | `RoomRunner`: one per room. Listens to its thermostats, windows (with a timer for the delay, from the window's `last_changed`, so a restart keeps counting), room sensor; wakes at the next change (`schedule.next_change`), at midnight and every 15 minutes (round 3, point 9). Runs one at a time, queued like the room blueprint (`mode: queued`). Stores its memory (round 4, point 2) |
+| `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)*. Writes the logbook entry with the reason *(T 3)* |
+| `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
+| `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |
+
 ## Terms
 
 The same word for the same thing in code, docs and both languages (guideline N7). New terms are added

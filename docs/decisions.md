@@ -227,4 +227,34 @@ All seven suggestions accepted. The plan is in [design.md](design.md), *Code →
 
 ## Open questions
 
-None at the moment.
+### Round 5: the runtime (asked 2026-12-14)
+
+The plan is in [design.md](design.md), *Code → Runtime*. Each question has a suggestion and its
+reason.
+
+1. **How far ahead the days are decided.** The runtime keeps today and the next 7 days decided
+   (for the rooms, *Heute*/*Morgen* and the next change); the calendar "Weekheat" decides any
+   other range when Home Assistant asks for it. *Suggestion: yes.* Why: one `calendar.get_events`
+   call for 8 days is cheap every 15 minutes, and a calendar card looking at next month still
+   gets an answer.
+2. **Writes within a room one after another**, each waiting up to 30 s for the thermostat to
+   report it (as the room blueprint does); rooms write at the same time. *Suggestion: yes.* Why:
+   it is what runs today without trouble on the Aqara valves over HomeKit; a room has at most a
+   few thermostats, so it costs seconds.
+3. **One logbook entry per run and room**, naming every write and its reason ("Badezimmer:
+   21 °C – Werktag, ab 06:00"; "5 °C – Fenster offen"; "verspätet" after a restart), not one per
+   thermostat. *Suggestion: yes.* Why: the logbook stays readable, and a thermostat that did not
+   report its setpoint is named in the same entry.
+4. **The import is offered twice:** while setting Weekheat up, when the card's room automations
+   are found (a list to tick), and afterwards as *Import from weekheat-card* in *Configure*, as
+   long as some are left. *Suggestion: yes.* Why: the switch-over goes room by room (round 1,
+   point 9), so rooms not imported at first must still be importable later.
+5. **Taking a room over** (switching its *Zeitplan* on the first time, from the frontend or from
+   Home Assistant's own switch) turns the room's automation off. That is a write to the live Home
+   Assistant, done only by this switch. *Suggestion: yes.* Why: two controllers on one thermostat
+   would fight; round 1 point 8 already decided that activating a room takes it over, this only
+   confirms that Home Assistant's switch does it too, not just the frontend's dialog.
+6. **A configured entity that is gone** (a thermostat, window, room sensor or calendar deleted or
+   renamed) raises a Repairs issue once Home Assistant has started; the room keeps running with
+   the rest. *Suggestion: yes.* Why: round 2 point 8 puts such problems in Repairs, and H7 says a
+   missing part must never stop the heating.
