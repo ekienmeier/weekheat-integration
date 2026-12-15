@@ -14,6 +14,12 @@ from homeassistant.util import dt as dt_util
 
 from ..domain.constants import MAX_C, MIN_C, OFF_C, PLAN_STEP_C
 from ..domain.day_label import day_label
+from ..domain.status import (
+    RoomStatus,
+    StatusInput,
+    room_status,
+    thermostat_statuses,
+)
 from ..runtime.entry import WeekheatRuntime
 from ..runtime.ids import BACK_KEY, MAIN_KEY, SCHEDULE_KEY, entity_id_of
 from ..runtime.room import RoomRunner
@@ -27,6 +33,7 @@ from .messages import (
     RoomMessage,
     RoomNow,
     Snapshot,
+    ThermostatMessage,
 )
 
 LIMITS: Final = Limits(min_c=MIN_C, max_c=MAX_C, step_c=PLAN_STEP_C, off_c=OFF_C)  # sent as is
@@ -41,11 +48,37 @@ def room_entities(hass: HomeAssistant, room: RoomRunner) -> RoomEntities:
     )
 
 
-def room_now(room: RoomRunner) -> RoomNow:
-    """What the room shows now: its status, today's plan and its next change."""
+def room_now(hass: HomeAssistant, room: RoomRunner) -> RoomNow:
+    """What the room shows now: its status and its thermostats', the plan's setpoint, today's
+    plan and its next change."""
+    given = room.status_input()
+    status = room_status(given) if given else None
     change = upcoming_change(room)
-    upcoming = NextChange(change.at.isoformat(), change.setpoint_c) if change else None
-    return RoomNow(status=room.status(), plan_today=plan_today(room), next_change=upcoming)
+    return RoomNow(
+        status=status,
+        plan_c=given.wanted_c if given else None,
+        thermostats=thermostat_messages(hass, given, status),
+        plan_today=plan_today(room),
+        next_change=NextChange(change.at.isoformat(), change.setpoint_c) if change else None,
+    )
+
+
+def thermostat_messages(
+    hass: HomeAssistant, given: StatusInput | None, status: RoomStatus | None
+) -> list[ThermostatMessage]:
+    """The room's thermostats with their names; none before anything is known."""
+    if given is None or status is None:
+        return []
+    return [
+        ThermostatMessage(name=entity_name(hass, each.entity_id), status=each)
+        for each in thermostat_statuses(given, status)
+    ]
+
+
+def entity_name(hass: HomeAssistant, entity_id: str) -> str:
+    """An entity's name as Home Assistant shows it; its id while it has no state."""
+    state = hass.states.get(entity_id)
+    return state.name if state else entity_id
 
 
 def room_message(hass: HomeAssistant, room: RoomRunner) -> RoomMessage | None:
@@ -60,7 +93,7 @@ def room_message(hass: HomeAssistant, room: RoomRunner) -> RoomMessage | None:
         imported=room.card_automation is not None,
         heating_on=record.is_heating_on,
         scheduled=record.is_scheduled,
-        now=room_now(room),
+        now=room_now(hass, room),
         plans=encode_plans(record.plans),
         revision=plans_revision(record.plans),
     )

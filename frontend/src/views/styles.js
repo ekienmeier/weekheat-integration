@@ -1,9 +1,10 @@
 // The page's styles: Home Assistant's theme variables, fixed colours only as fallbacks (F11).
 
 import { css } from 'lit';
+import { CONTROL_STYLES } from './control-styles.js';
 
-/** The page's styles. */
-export const STYLES = css`
+/** The page's own styles. */
+const PAGE_STYLES = css`
   :host {
     display: block;
     min-height: 100%;
@@ -14,6 +15,7 @@ export const STYLES = css`
     --wh-manual: var(--warning-color, #ffa000);
     --wh-bad: var(--error-color, #db4437);
     --wh-heat: var(--state-climate-heat-color, #ff8a50);
+    --wh-off: var(--state-climate-off-color, #8a8a8a);
   }
   header {
     display: flex;
@@ -55,6 +57,23 @@ export const STYLES = css`
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
   }
+  .room-button {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .state.heat {
+    color: var(--wh-heat);
+  }
+  .message {
+    background: color-mix(in srgb, var(--wh-bad) 18%, transparent);
+  }
   .room,
   .day {
     padding: 10px 14px;
@@ -85,11 +104,11 @@ export const STYLES = css`
     margin-top: 4px;
     font-size: 0.92em;
   }
-  .state-manual,
-  .state-window {
+  .state.manual,
+  .state.window {
     color: var(--wh-manual);
   }
-  .state-unreachable {
+  .state.bad {
     color: var(--wh-bad);
   }
   .day {
@@ -137,3 +156,6 @@ export const STYLES = css`
     outline-offset: 2px;
   }
 `;
+
+/** The page's styles, an opened room's included. */
+export const STYLES = [PAGE_STYLES, CONTROL_STYLES];

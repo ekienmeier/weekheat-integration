@@ -4,6 +4,9 @@
 
 import { LitElement, html, nothing } from 'lit';
 import { Gateway } from '../api/gateway.js';
+import { flush } from '../state/actions/control.js';
+import { bindActions } from '../state/actions/index.js';
+import { makeContext } from '../state/context.js';
 import { Store } from '../state/store.js';
 import { viewModel } from '../state/view-model.js';
 import { pageView } from '../views/page.js';
@@ -40,6 +43,8 @@ export class WeekheatPanel extends LitElement {
     this.subscription = null;
     /** @type {ReturnType<typeof setInterval> | null} */
     this.timer = null;
+    this.context = makeContext(this.store, this.gateway);
+    this.actions = bindActions(this.context, () => location.reload());
     this.store.subscribe(() => this.requestUpdate());
   }
 
@@ -78,8 +83,10 @@ export class WeekheatPanel extends LitElement {
     this.timer = setInterval(() => this.requestUpdate(), TICK_MS);
   }
 
-  /** End the subscription and the timer. */
+  /** Write what waits, end the subscription and the timers. */
   async stop() {
+    flush(this.context);
+    this.context.timers.cancelAll();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     const subscription = this.subscription;
@@ -94,7 +101,7 @@ export class WeekheatPanel extends LitElement {
   render() {
     if (!this.hass) return nothing;
     const sources = { state: this.store.state, hass: this.hass, now: new Date() };
-    const model = viewModel(sources, { reload: () => location.reload() });
+    const model = viewModel(sources, this.actions);
     const menu = this.narrow
       ? html`<ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>`
       : nothing;

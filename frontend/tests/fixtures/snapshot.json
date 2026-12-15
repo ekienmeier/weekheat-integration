@@ -33,6 +33,33 @@
           "is_manual": false,
           "unreachable": 0
         },
+        "plan_c": 5.0,
+        "thermostats": [
+          {
+            "name": "bad a",
+            "status": {
+              "entity_id": "climate.bad_a",
+              "is_available": true,
+              "is_off": false,
+              "setpoint_c": 5.0,
+              "current_c": 19.0,
+              "is_heating": false,
+              "is_manual": false
+            }
+          },
+          {
+            "name": "bad b",
+            "status": {
+              "entity_id": "climate.bad_b",
+              "is_available": true,
+              "is_off": false,
+              "setpoint_c": 5.0,
+              "current_c": 19.0,
+              "is_heating": false,
+              "is_manual": false
+            }
+          }
+        ],
         "plan_today": "Werktag",
         "next_change": {
           "at": "2026-11-16T06:00:00+01:00",

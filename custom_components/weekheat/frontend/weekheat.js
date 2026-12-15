@@ -588,8 +588,22 @@ var STATUS = shape({
   is_manual: isBoolean,
   unreachable: isNumber
 });
+var THERMOSTAT = shape({
+  name: isString,
+  status: shape({
+    entity_id: isString,
+    is_available: isBoolean,
+    is_off: isBoolean,
+    setpoint_c: orNull(isNumber),
+    current_c: orNull(isNumber),
+    is_heating: isBoolean,
+    is_manual: isBoolean
+  })
+});
 var NOW = shape({
   status: orNull(STATUS),
+  plan_c: orNull(isNumber),
+  thermostats: listOf(THERMOSTAT),
   plan_today: orNull(isString),
   next_change: orNull(shape({ at: isString, setpoint_c: isNumber }))
 });
@@ -598,7 +612,11 @@ var ROOM = shape({
   id: isString,
   name: isString,
   thermostats: listOf(isString),
-  entities: shape({ climate: orNull(isString), schedule: orNull(isString) }),
+  entities: shape({
+    climate: orNull(isString),
+    schedule: orNull(isString),
+    back_to_plan: orNull(isString)
+  }),
   imported: isBoolean,
   heating_on: isBoolean,
   scheduled: isBoolean,
@@ -658,13 +676,288 @@ var Gateway = class {
     };
     return this.hass.connection.subscribeMessage(receive, { type: "weekheat/subscribe" });
   }
+  /**
+   * Call one of Home Assistant's actions on an entity.
+   * @param {string} action "domain.service"
+   * @param {string} entityId
+   * @param {object} [data]
+   * @returns {Promise<unknown>} rejects with Home Assistant's error (its `message` says why)
+   */
+  async act(action, entityId, data = {}) {
+    if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
+    const [domain, service] = action.split(".");
+    return this.hass.callService(domain, service, data, { entity_id: entityId });
+  }
+  /**
+   * Set a climate entity's setpoint: a room's (Weekheat's runtime then sets its thermostats) or
+   * one thermostat's own (a change by hand, as the runtime treats it).
+   * @param {string} entityId
+   * @param {number} setpoint in °C
+   * @returns {Promise<unknown>}
+   */
+  setTemperature(entityId, setpoint) {
+    return this.act("climate.set_temperature", entityId, { temperature: setpoint });
+  }
+  /**
+   * Switch a room's heating on or off (its climate entity's HVAC mode).
+   * @param {string} entityId the room's climate entity
+   * @param {boolean} on
+   * @returns {Promise<unknown>}
+   */
+  setHeating(entityId, on) {
+    return this.act("climate.set_hvac_mode", entityId, { hvac_mode: on ? "heat" : "off" });
+  }
+  /**
+   * Switch a room's *Zeitplan* on or off.
+   * @param {string} entityId the room's switch
+   * @param {boolean} on
+   * @returns {Promise<unknown>}
+   */
+  setScheduled(entityId, on) {
+    return this.act(on ? "switch.turn_on" : "switch.turn_off", entityId);
+  }
+  /**
+   * Press a room's *Zurück zum Plan*.
+   * @param {string} entityId the room's button
+   * @returns {Promise<unknown>}
+   */
+  backToPlan(entityId) {
+    return this.act("button.press", entityId);
+  }
 };
+
+// frontend/src/domain/dial.js
+var DIAL = { cx: 100, cy: 100, radius: 80, start: 135, sweep: 270 };
+function clamp(value, low, high) {
+  return Math.max(low, Math.min(high, value));
+}
+function snap(value, { low, high, step }) {
+  return clamp(Math.round(value / step) * step, low, high);
+}
+function dialAngle(value, low, high) {
+  return DIAL.start + clamp((value - low) / (high - low), 0, 1) * DIAL.sweep;
+}
+function dialPoint(angle, radius = DIAL.radius) {
+  const rad = angle * Math.PI / 180;
+  return [DIAL.cx + radius * Math.cos(rad), DIAL.cy + radius * Math.sin(rad)];
+}
+function dialArc(from, to, radius = DIAL.radius) {
+  const [x1, y1] = dialPoint(from, radius).map((value) => value.toFixed(2));
+  const [x2, y22] = dialPoint(to, radius).map((value) => value.toFixed(2));
+  const large = to - from > 180 ? 1 : 0;
+  return `M${x1} ${y1}A${radius} ${radius} 0 ${large} 1 ${x2} ${y22}`;
+}
+function dialValue(x2, y3, scale) {
+  const degrees = Math.atan2(y3 - DIAL.cy, x2 - DIAL.cx) * 180 / Math.PI;
+  let along = ((degrees - DIAL.start) % 360 + 360) % 360;
+  if (along > DIAL.sweep) along = along > DIAL.sweep + (360 - DIAL.sweep) / 2 ? 0 : DIAL.sweep;
+  return snap(scale.low + along / DIAL.sweep * (scale.high - scale.low), scale);
+}
+
+// frontend/src/state/selectors.js
+function scaleOf(state) {
+  const limits = state.snapshot?.limits ?? { min_c: 5, max_c: 30, step_c: 0.5, off_c: 5 };
+  return { low: limits.min_c, high: limits.max_c, step: limits.step_c, off: limits.off_c };
+}
+function snapped(state, value) {
+  return snap(value, scaleOf(state));
+}
+function findRoom(state, id) {
+  return state.snapshot?.rooms.find((room) => room.id === id);
+}
+function selectedOf(state, room) {
+  const chosen = state.ui.selected[room.id] ?? "";
+  return room.thermostats.includes(chosen) ? chosen : "";
+}
+function settingOf(state, { room, th }) {
+  const same = (item) => item != null && item.room === room && item.th === th;
+  if (same(state.drag)) return state.drag?.value ?? null;
+  return same(state.pending) ? state.pending?.value ?? null : null;
+}
+function shownValue(state, room, th) {
+  const setting = settingOf(state, { room: room.id, th });
+  if (setting != null) return setting;
+  if (!th) return room.now.status?.setpoint_c ?? null;
+  const own = room.now.thermostats.find((each) => each.status.entity_id === th);
+  return own?.status.setpoint_c ?? null;
+}
+function differingValues(state, room) {
+  if (settingOf(state, { room: room.id, th: "" }) != null) return null;
+  const values = room.now.thermostats.map((each) => each.status.setpoint_c).filter((value) => typeof value === "number");
+  const rounded = new Set(values.map((value) => value.toFixed(1)));
+  return rounded.size > 1 ? values : null;
+}
+function canSet(room, th) {
+  return room.heating_on && (room.scheduled || th !== "");
+}
+
+// frontend/src/state/actions/attempt.js
+async function attempt(ctx, action) {
+  try {
+    await action();
+    ctx.store.update({ message: null });
+    return true;
+  } catch (error) {
+    console.warn("Weekheat:", error);
+    ctx.store.update({ message: messageOf(error) });
+    return false;
+  }
+}
+function messageOf(error) {
+  const message = (
+    /** @type {{message?: unknown}} */
+    (error ?? {}).message
+  );
+  return typeof message === "string" && message ? message : String(error);
+}
+function dismiss(ctx) {
+  ctx.store.update({ message: null });
+}
+
+// frontend/src/state/actions/control.js
+var WRITE_DELAY = { drag: 300, step: 700 };
+var HOLD_MS = 4e3;
+function entityOf(ctx, setting) {
+  if (setting.th) return setting.th;
+  return findRoom(ctx.store.state, setting.room)?.entities.climate ?? null;
+}
+async function writePending(ctx) {
+  ctx.timers.cancel("pending");
+  const pending = ctx.store.state.pending;
+  const entity = pending && entityOf(ctx, pending);
+  if (!pending || !entity) return;
+  const written = await attempt(ctx, () => ctx.gateway.setTemperature(entity, pending.value));
+  const release = () => ctx.store.state.pending === pending && ctx.store.update({ pending: null });
+  if (!written) release();
+  else ctx.timers.later("hold", release, HOLD_MS);
+}
+function setTarget(ctx, setting, delay) {
+  const { state } = ctx.store;
+  const other = state.pending;
+  if (other && (other.room !== setting.room || other.th !== setting.th)) writePending(ctx);
+  ctx.store.update({ pending: { ...setting, value: snapped(state, setting.value) } });
+  ctx.timers.later("pending", () => writePending(ctx), delay);
+}
+function stepTarget(ctx, control, steps) {
+  const { state } = ctx.store;
+  const room = findRoom(state, control.room);
+  if (!room) return;
+  const scale = scaleOf(state);
+  const base = shownValue(state, room, control.th) ?? room.now.plan_c ?? scale.low;
+  setTarget(ctx, { ...control, value: base + steps * scale.step }, WRITE_DELAY.step);
+}
+function dragTo(ctx, drag) {
+  const shown = ctx.store.state.drag;
+  if (shown?.value === drag.value && shown.room === drag.room && shown.th === drag.th) return;
+  ctx.store.update({ drag });
+}
+function endDrag(ctx, cancelled) {
+  const drag = ctx.store.state.drag;
+  ctx.store.update({ drag: null });
+  if (drag && !cancelled) setTarget(ctx, drag, WRITE_DELAY.drag);
+}
+function flush(ctx) {
+  if (ctx.timers.running.has("pending")) writePending(ctx);
+}
+
+// frontend/src/state/actions/rooms.js
+function toggleRoom(ctx, id) {
+  const { ui } = ctx.store.state;
+  ctx.store.updateUi({ open: ui.open === id ? null : id, confirming: null });
+}
+function selectThermostat(ctx, room, th) {
+  const { selected } = ctx.store.state.ui;
+  ctx.store.updateUi({ selected: { ...selected, [room]: th } });
+}
+async function toggleHeating(ctx, id) {
+  const room = findRoom(ctx.store.state, id);
+  const entity = room?.entities.climate;
+  if (!room || !entity) return false;
+  return attempt(ctx, () => ctx.gateway.setHeating(entity, !room.heating_on));
+}
+async function toggleScheduled(ctx, id) {
+  const room = findRoom(ctx.store.state, id);
+  const entity = room?.entities.schedule;
+  if (!room || !entity) return false;
+  const asking = `schedule:${id}`;
+  const takesOver = room.imported && !room.scheduled;
+  if (takesOver && ctx.store.state.ui.confirming !== asking) {
+    ctx.store.updateUi({ confirming: asking });
+    return false;
+  }
+  ctx.store.updateUi({ confirming: null });
+  return attempt(ctx, () => ctx.gateway.setScheduled(entity, !room.scheduled));
+}
+async function backToPlan(ctx, id) {
+  const room = findRoom(ctx.store.state, id);
+  const entity = room?.entities.back_to_plan;
+  if (!room || !entity) return false;
+  ctx.store.update({ pending: null, drag: null });
+  return attempt(ctx, () => ctx.gateway.backToPlan(entity));
+}
+
+// frontend/src/state/actions/index.js
+function bindActions(ctx, reload) {
+  return {
+    reload,
+    dismiss: () => dismiss(ctx),
+    toggleRoom: (id) => toggleRoom(ctx, id),
+    select: (room, th) => selectThermostat(ctx, room, th),
+    step: (control, steps) => stepTarget(ctx, control, steps),
+    setTo: (setting) => setTarget(ctx, setting, WRITE_DELAY.step),
+    drag: (setting) => dragTo(ctx, setting),
+    endDrag: (cancelled) => endDrag(ctx, cancelled),
+    toggleHeating: (id) => void toggleHeating(ctx, id),
+    toggleScheduled: (id) => void toggleScheduled(ctx, id),
+    backToPlan: (id) => void backToPlan(ctx, id)
+  };
+}
+
+// frontend/src/state/context.js
+var Timers = class {
+  /** No timers yet. */
+  constructor() {
+    this.running = /* @__PURE__ */ new Map();
+  }
+  /**
+   * Run `action` after `delay` ms, instead of what was waiting under `name`.
+   * @param {string} name
+   * @param {() => void} action
+   * @param {number} delay
+   */
+  later(name, action, delay) {
+    this.cancel(name);
+    this.running.set(name, setTimeout(action, delay));
+  }
+  /**
+   * Cancel what waits under `name`.
+   * @param {string} name
+   */
+  cancel(name) {
+    clearTimeout(this.running.get(name));
+    this.running.delete(name);
+  }
+  /** Cancel every timer (the page left). */
+  cancelAll() {
+    [...this.running.keys()].forEach((name) => this.cancel(name));
+  }
+};
+function makeContext(store, gateway) {
+  return { store, gateway, timers: new Timers() };
+}
 
 // frontend/src/state/store.js
 var Store = class {
   /** An empty state. */
   constructor() {
-    this.state = { snapshot: null, error: null };
+    this.state = {
+      snapshot: null,
+      error: null,
+      ui: { open: null, selected: {}, confirming: null },
+      pending: null,
+      drag: null,
+      message: null
+    };
     this.listeners = /* @__PURE__ */ new Set();
   }
   /**
@@ -685,8 +978,15 @@ var Store = class {
     this.listeners.forEach((listener) => listener());
   }
   /**
+   * Change what the page shows.
+   * @param {Partial<Ui>} changes
+   */
+  updateUi(changes) {
+    this.update({ ui: { ...this.state.ui, ...changes } });
+  }
+  /**
    * A new snapshot: it replaces the last one and clears an error.
-   * @param {import('../api/messages.js').Snapshot} snapshot
+   * @param {Snapshot} snapshot
    */
   received(snapshot) {
     this.update({ snapshot, error: null });
@@ -786,7 +1086,20 @@ var de_default = {
   no_rooms: "Noch keine R\xE4ume. F\xFCge einen unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat hinzu.",
   outdated: "Weekheat wurde aktualisiert. Lade die Seite neu, um die neue Version zu verwenden.",
   reload: "Neu laden",
-  failed: "Weekheat kann gerade nicht gelesen werden; das Gezeigte ist vielleicht nicht aktuell."
+  failed: "Weekheat kann gerade nicht gelesen werden; das Gezeigte ist vielleicht nicht aktuell.",
+  heating: "Heizt",
+  colder: "K\xE4lter",
+  warmer: "W\xE4rmer",
+  plan: "Plan",
+  all_thermostats: "Alle",
+  pick_thermostat: "Thermostat, das der Regler stellt",
+  to_plan: "Zur\xFCck zum Plan",
+  heating_switch: "Heizung",
+  schedule: "Zeitplan",
+  take_over: "Weekheat \xFCbernimmt diesen Raum von weekheat-card und schaltet dessen Automation ab. Zum Best\xE4tigen noch einmal dr\xFCcken.",
+  take_over_yes: "\xDCbernehmen?",
+  action_failed: "Das hat nicht geklappt: {message}",
+  dismiss: "OK"
 };
 
 // frontend/src/i18n/en.js
@@ -822,7 +1135,20 @@ var en_default = {
   no_rooms: "No rooms yet. Add one under Settings \u2192 Devices & services \u2192 Weekheat.",
   outdated: "Weekheat was updated. Reload the page to use the new version.",
   reload: "Reload",
-  failed: "Weekheat cannot be read right now; what is shown may be out of date."
+  failed: "Weekheat cannot be read right now; what is shown may be out of date.",
+  heating: "Heating",
+  colder: "Colder",
+  warmer: "Warmer",
+  plan: "Plan",
+  all_thermostats: "All",
+  pick_thermostat: "Thermostat the dial sets",
+  to_plan: "Back to plan",
+  heating_switch: "Heating",
+  schedule: "Schedule",
+  take_over: "Weekheat takes this room over from weekheat-card and switches its automation off. Press again to confirm.",
+  take_over_yes: "Take over?",
+  action_failed: "That did not work: {message}",
+  dismiss: "OK"
 };
 
 // frontend/src/i18n/text.js
@@ -885,6 +1211,253 @@ function daysView(model, days) {
   return b2`<ul class="days">${days.map((day) => dayView(model, day))}</ul>`;
 }
 
+// frontend/src/views/pointer.js
+var RING = { inside: 28, outside: 22 };
+var KEY_STEPS = {
+  ArrowUp: 1,
+  ArrowRight: 1,
+  ArrowDown: -1,
+  ArrowLeft: -1,
+  PageUp: 4,
+  PageDown: -4
+};
+function inDial(event) {
+  const box = (
+    /** @type {Element} */
+    event.currentTarget.getBoundingClientRect()
+  );
+  const x2 = (event.clientX - box.left) / box.width * 200;
+  return [x2, (event.clientY - box.top) / box.height * 200];
+}
+function onRing(x2, y3) {
+  const distance = Math.hypot(x2 - DIAL.cx, y3 - DIAL.cy);
+  return distance >= DIAL.radius - RING.inside && distance <= DIAL.radius + RING.outside;
+}
+function keyHandler(model, control, scale) {
+  const ends = { Home: scale.low, End: scale.high };
+  return (event) => {
+    if (!(event.key in KEY_STEPS) && !(event.key in ends)) return;
+    event.preventDefault();
+    if (event.key in ends) model.actions.setTo({ ...control, value: ends[event.key] });
+    else model.actions.step(control, KEY_STEPS[event.key]);
+  };
+}
+function downHandler(model, control, scale) {
+  return (event) => {
+    const [x2, y3] = inDial(event);
+    if (event.button > 0 || !onRing(x2, y3)) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    model.actions.drag({ ...control, value: dialValue(x2, y3, scale) });
+  };
+}
+function dialHandlers(model, control, scale) {
+  const { actions } = model;
+  const at2 = (event) => dialValue(...inDial(event), scale);
+  const down = downHandler(model, control, scale);
+  const move = (event) => model.state.drag && actions.drag({ ...control, value: at2(event) });
+  const up = () => actions.endDrag(false);
+  const cancel = () => actions.endDrag(true);
+  return { down, move, up, cancel, key: keyHandler(model, control, scale) };
+}
+
+// frontend/src/views/dial.js
+function at(angle, radius) {
+  return dialPoint(angle, radius).map((value) => value.toFixed(2));
+}
+function angleOf(model, value) {
+  const { low, high } = scaleOf(model.state);
+  return dialAngle(value, low, high);
+}
+function fillAndHandle(model, value) {
+  if (value == null) return A;
+  const angle = angleOf(model, value);
+  const off = value <= scaleOf(model.state).off ? " off" : "";
+  const [x2, y3] = at(angle, DIAL.radius);
+  const fill2 = angle > DIAL.start + 0.5 ? w`<path d=${dialArc(DIAL.start, angle)} class="dial-fill${off}"/>` : A;
+  return w`${fill2}<circle cx=${x2} cy=${y3} r="9" class="dial-handle${off}"/>`;
+}
+function marks(model, { current, plan }) {
+  const tick = (angle) => {
+    const [[x1, y1], [x2, y22]] = [at(angle, DIAL.radius - 9), at(angle, DIAL.radius + 9)];
+    return w`<line x1=${x1} y1=${y1} x2=${x2} y2=${y22} class="dial-room"/>`;
+  };
+  const dot = (angle) => {
+    const [x2, y3] = at(angle, DIAL.radius - 17);
+    return w`<circle cx=${x2} cy=${y3} r="3" class="dial-plan"/>`;
+  };
+  return w`${current == null ? A : tick(angleOf(model, current))}
+    ${plan == null ? A : dot(angleOf(model, plan))}`;
+}
+function valueText(model, { value, mixed }) {
+  if (value == null) return mixed || "\u2013";
+  return value <= scaleOf(model.state).off ? model.text.off : formatTemp(value, model.format);
+}
+function bigValue(model, shown) {
+  const { value, mixed } = shown;
+  if (value == null) {
+    const [y3, look] = mixed ? [110, "mixed"] : [116, ""];
+    return w`<text x="100" y=${y3} class="dial-value ${look}">${mixed || "\u2013"}</text>`;
+  }
+  if (value <= scaleOf(model.state).off)
+    return w`<text x="100" y="112" class="dial-value off">${model.text.off}</text>`;
+  const unit = w`<tspan class="dial-unit" dy="-17">°C</tspan>`;
+  const number = formatNumber(value, model.format);
+  return w`<text x="100" y="116" class="dial-value">${number}${unit}</text>`;
+}
+function middle(model, shown) {
+  const { text, format } = model;
+  const { word, look } = shown.status;
+  const room = shown.current == null ? "" : `${text.current} ${formatTemp(shown.current, format)}`;
+  const plan = shown.plan == null ? "" : `${text.plan} ${formatTemp(shown.plan, format)}`;
+  return w`<text x="100" y="72" class="dial-status ${look}">${word}</text>
+    ${bigValue(model, shown)}
+    <text x="100" y="140" class="dial-small">${room}</text>
+    <text x="100" y="156" class="dial-small">${plan}</text>`;
+}
+function dialSvg(model, shown) {
+  const scale = scaleOf(model.state);
+  const on = dialHandlers(model, shown.control, scale);
+  const ring = w`<path d=${dialArc(DIAL.start, DIAL.start + DIAL.sweep)} class="dial-track"/>`;
+  const live = shown.enabled ? on : null;
+  return b2`<svg viewBox="0 0 200 200" tabindex=${shown.enabled ? 0 : -1} role="slider"
+    aria-label=${shown.label} aria-disabled=${!shown.enabled}
+    aria-valuemin=${scale.low} aria-valuemax=${scale.high}
+    aria-valuenow=${shown.value ?? A} aria-valuetext=${valueText(model, shown)}
+    @pointerdown=${live?.down} @pointermove=${live?.move} @pointerup=${live?.up}
+    @pointercancel=${live?.cancel} @keydown=${live?.key}>
+    ${ring}${fillAndHandle(model, shown.value)}${marks(model, shown)}${middle(model, shown)}
+  </svg>`;
+}
+function dialView(model, shown) {
+  const { text, actions } = model;
+  const step = (steps) => () => actions.step(shown.control, steps);
+  const disabled = !shown.enabled;
+  return b2`<div class="dial-box ${disabled ? "disabled" : ""}">${dialSvg(model, shown)}
+    <div class="dial-buttons">
+      <button class="round" aria-label=${text.colder} ?disabled=${disabled} @click=${step(-1)}>
+        −
+      </button>
+      <button class="round" aria-label=${text.warmer} ?disabled=${disabled} @click=${step(1)}>
+        +
+      </button>
+    </div>
+  </div>`;
+}
+
+// frontend/src/views/status.js
+var LOOKS = {
+  paused: "dim",
+  exercise: "window",
+  off: "dim",
+  window: "window",
+  warm_enough: "ok",
+  unreachable: "bad",
+  manual: "manual",
+  plan: "dim"
+};
+function roomLook(model, status) {
+  const { text } = model;
+  if (!status) return { word: text.loading, look: "dim" };
+  if (status.state === "plan" && status.is_heating) return { word: text.heating, look: "heat" };
+  return { word: text[`state_${status.state}`], look: LOOKS[status.state] };
+}
+function thermostatLook(model, status) {
+  const { text } = model;
+  if (!status.is_available) return { word: text.state_unreachable, look: "bad" };
+  if (status.is_off) return { word: text.off, look: "dim" };
+  if (status.is_manual) return { word: text.state_manual, look: "manual" };
+  if (status.is_heating) return { word: text.heating, look: "heat" };
+  return { word: "", look: "dim" };
+}
+
+// frontend/src/views/control.js
+function roomDial(model, room) {
+  const { state, format } = model;
+  const status = room.now.status;
+  const values = differingValues(state, room);
+  return {
+    control: { room: room.id, th: "" },
+    label: room.name,
+    value: values ? null : shownValue(state, room, ""),
+    mixed: values ? `${values.map((value) => formatNumber(value, format)).join(" / ")} \xB0C` : "",
+    current: status?.current_c ?? null,
+    plan: status?.is_manual ? room.now.plan_c : null,
+    status: roomLook(model, status),
+    enabled: canSet(room, "")
+  };
+}
+function thermostatDial(model, room, thermostat) {
+  const own = thermostat.status;
+  return {
+    control: { room: room.id, th: own.entity_id },
+    label: thermostat.name,
+    value: shownValue(model.state, room, own.entity_id),
+    current: own.current_c,
+    plan: own.is_manual ? room.now.plan_c : null,
+    status: thermostatLook(model, own),
+    enabled: canSet(room, own.entity_id) && own.is_available
+  };
+}
+function chooser(model, room, selected) {
+  const { text, format, actions } = model;
+  const choice = (each) => {
+    const th = each?.status.entity_id ?? "";
+    const value = each?.status.setpoint_c;
+    const look = each?.status.is_manual ? "manual" : "dim";
+    const shown = value == null ? A : b2`<span class=${look}>${formatNumber(value, format)}°</span>`;
+    return b2`<button class=${th === selected ? "on" : ""} aria-pressed=${th === selected}
+      @click=${() => actions.select(room.id, th)}>
+      <span class="name">${each?.name ?? text.all_thermostats}</span>${shown}</button>`;
+  };
+  return b2`<div class="thermostats" role="group" aria-label=${text.pick_thermostat}>
+    ${[null, ...room.now.thermostats].map(choice)}</div>`;
+}
+function thermostatList(model, room) {
+  const { format } = model;
+  return room.now.thermostats.map(({ name, status }) => {
+    const look = thermostatLook(model, status);
+    const setpoint = status.is_available ? formatTemp(status.setpoint_c, format) : look.word;
+    return b2`<div class="thermostat"><span>${name}</span>
+      <span class="dim">${formatTemp(status.current_c, format)} →
+        <span class=${look.look}>${setpoint}</span></span></div>`;
+  });
+}
+function toggle(label, on, press) {
+  return b2`<button class="toggle-button ${on ? "on" : ""}" aria-pressed=${on} @click=${press}>
+    <span class="toggle-dot" aria-hidden="true"></span>${label}</button>`;
+}
+function backButton(model, room) {
+  if (!room.now.status?.is_manual) return A;
+  const back = () => model.actions.backToPlan(room.id);
+  return b2`<button class="btn" @click=${back}>${model.text.to_plan}</button>`;
+}
+function switches(model, room) {
+  const { text, actions, state } = model;
+  const asking = state.ui.confirming === `schedule:${room.id}`;
+  const question = asking ? b2`<p class="ask" role="alert">${text.take_over}</p>` : A;
+  return b2`<div class="switches">
+      ${toggle(text.heating_switch, room.heating_on, () => actions.toggleHeating(room.id))}
+      ${toggle(
+    asking ? text.take_over_yes : text.schedule,
+    room.scheduled,
+    () => actions.toggleScheduled(room.id)
+  )}
+      <span class="grow"></span>${backButton(model, room)}
+    </div>
+    ${question}`;
+}
+function controlView(model, room) {
+  const several = room.now.thermostats.length > 1;
+  const selected = selectedOf(model.state, room);
+  const chosen = room.now.thermostats.find((each) => each.status.entity_id === selected);
+  const dial = chosen ? thermostatDial(model, room, chosen) : roomDial(model, room);
+  return b2`<div class="control">
+    ${several ? chooser(model, room, selected) : A}${dialView(model, dial)}
+    ${several ? thermostatList(model, room) : A}${switches(model, room)}
+  </div>`;
+}
+
 // frontend/src/views/rooms.js
 function nextChange(model, room) {
   const change = room.now.next_change;
@@ -897,25 +1470,33 @@ function nextChange(model, room) {
 }
 function statusLine(model, room) {
   const { text } = model;
-  const state = room.now.status?.state;
-  const words = state ? text[`state_${state}`] : text.loading;
+  const { word, look } = roomLook(model, room.now.status);
   const plan = room.now.plan_today ? fill(text.plan_today, { plan: room.now.plan_today }) : "";
-  return b2`<span class="state state-${state ?? "none"}">${words}</span>
+  return b2`<span class="state ${look}">${word}</span>
     ${plan ? b2`<span class="dim">${plan}</span>` : A}`;
 }
-function roomView(model, room) {
+function roomHead(model, room) {
   const { text, format } = model;
   const status = room.now.status;
   const setpoint = formatTemp(status?.setpoint_c, format);
+  return b2`<div class="room-head">
+    <h3>${room.name}</h3>
+    <span class="temps">
+      <span title=${text.current}>${formatTemp(status?.current_c, format)}</span>
+      <span class="setpoint" title=${text.setpoint}>${setpoint}</span>
+    </span>
+  </div>`;
+}
+function roomView(model, room) {
+  const open = model.state.ui.open === room.id;
+  const control = `control-${room.id}`;
   return b2`<li class="room">
-    <div class="room-head">
-      <h3>${room.name}</h3>
-      <span class="temps">
-        <span title=${text.current}>${formatTemp(status?.current_c, format)}</span>
-        <span class="setpoint" title=${text.setpoint}>${setpoint}</span>
-      </span>
-    </div>
-    <div class="room-lines">${statusLine(model, room)} ${nextChange(model, room)}</div>
+    <button class="room-button" aria-expanded=${open} aria-controls=${control}
+      @click=${() => model.actions.toggleRoom(room.id)}>
+      ${roomHead(model, room)}
+      <div class="room-lines">${statusLine(model, room)} ${nextChange(model, room)}</div>
+    </button>
+    <div id=${control}>${open ? controlView(model, room) : A}</div>
   </li>`;
 }
 function roomsView(model, rooms) {
@@ -932,6 +1513,11 @@ function notice(model) {
       <button class="btn" @click=${model.actions.reload}>${text.reload}</button>
     </div>`;
   if (model.state.error) return b2`<div class="notice" role="alert">${text.failed}</div>`;
+  if (model.state.message)
+    return b2`<div class="notice message" role="alert">
+      <span>${fill(text.action_failed, { message: model.state.message })}</span>
+      <button class="btn" @click=${model.actions.dismiss}>${text.dismiss}</button>
+    </div>`;
   return A;
 }
 function content(model) {
@@ -953,8 +1539,232 @@ function pageView(model, menu) {
     <main>${notice(model)}${content(model)}</main>`;
 }
 
+// frontend/src/views/control-styles.js
+var CONTROL_STYLES = i`
+  .control {
+    padding: 4px 0 6px;
+  }
+  .thermostats {
+    display: flex;
+    gap: 6px;
+    margin: 10px 0 0;
+  }
+  .thermostats button {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 40px;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    background: none;
+    color: inherit;
+    font: inherit;
+    border-radius: 20px;
+    font-size: 0.92em;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+  .thermostats button.on {
+    border: 2px solid var(--primary-color);
+    font-weight: 500;
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  }
+  .thermostats .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .thermostats .name + span {
+    flex: none;
+  }
+  .dial-box {
+    position: relative;
+    max-width: 280px;
+    margin: 4px auto 0;
+  }
+  .dial-box svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dial-box.disabled svg {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .dial-box svg:focus-visible .dial-handle {
+    stroke-width: 5;
+  }
+  .dial-buttons {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4%;
+    pointer-events: none;
+  }
+  .round {
+    pointer-events: auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font-size: 1.3em;
+    cursor: pointer;
+  }
+  .round[disabled] {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .dial-track {
+    fill: none;
+    stroke: var(--secondary-background-color, #e5e5e5);
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .dial-fill {
+    fill: none;
+    stroke: var(--wh-heat);
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .dial-handle {
+    fill: var(--card-background-color, #fff);
+    stroke: var(--wh-heat);
+    stroke-width: 4;
+  }
+  .dial-fill.off,
+  .dial-handle.off {
+    stroke: var(--wh-off);
+  }
+  .dial-room {
+    stroke: var(--primary-text-color);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .dial-plan {
+    fill: var(--wh-manual);
+  }
+  .dial-box text {
+    text-anchor: middle;
+    fill: var(--primary-text-color);
+    font-family: inherit;
+  }
+  .dial-status {
+    font-size: 11px;
+  }
+  .dial-box .dim,
+  .dial-box .dial-small {
+    fill: var(--secondary-text-color);
+  }
+  .dial-box .heat {
+    fill: var(--wh-heat);
+  }
+  .dial-box .manual,
+  .dial-box .window {
+    fill: var(--wh-manual);
+  }
+  .dial-box .ok {
+    fill: var(--wh-free);
+  }
+  .dial-box .bad {
+    fill: var(--wh-bad);
+  }
+  .dial-value {
+    font-size: 46px;
+    font-weight: 300;
+  }
+  .dial-value.off {
+    font-size: 34px;
+  }
+  .dial-value.mixed {
+    font-size: 30px;
+  }
+  .dial-unit {
+    font-size: 15px;
+  }
+  .dial-small {
+    font-size: 10.5px;
+  }
+  .thermostat {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.9em;
+    padding: 1px 0;
+  }
+  .switches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 10px;
+  }
+  .grow {
+    flex: 1;
+  }
+  .toggle-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.92em;
+    min-height: 36px;
+    cursor: pointer;
+    padding: 0;
+  }
+  .toggle-dot {
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    position: relative;
+    background: var(--disabled-color, #bdbdbd);
+  }
+  .toggle-dot::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s;
+  }
+  .toggle-button.on .toggle-dot {
+    background: var(--wh-heat);
+  }
+  .toggle-button.on .toggle-dot::after {
+    left: 21px;
+  }
+  .ask {
+    margin: 8px 0 0;
+    color: var(--wh-bad);
+    font-size: 0.92em;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toggle-dot::after {
+      transition: none;
+    }
+  }
+`;
+
 // frontend/src/views/styles.js
-var STYLES = i`
+var PAGE_STYLES = i`
   :host {
     display: block;
     min-height: 100%;
@@ -965,6 +1775,7 @@ var STYLES = i`
     --wh-manual: var(--warning-color, #ffa000);
     --wh-bad: var(--error-color, #db4437);
     --wh-heat: var(--state-climate-heat-color, #ff8a50);
+    --wh-off: var(--state-climate-off-color, #8a8a8a);
   }
   header {
     display: flex;
@@ -1006,6 +1817,23 @@ var STYLES = i`
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
   }
+  .room-button {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .state.heat {
+    color: var(--wh-heat);
+  }
+  .message {
+    background: color-mix(in srgb, var(--wh-bad) 18%, transparent);
+  }
   .room,
   .day {
     padding: 10px 14px;
@@ -1036,11 +1864,11 @@ var STYLES = i`
     margin-top: 4px;
     font-size: 0.92em;
   }
-  .state-manual,
-  .state-window {
+  .state.manual,
+  .state.window {
     color: var(--wh-manual);
   }
-  .state-unreachable {
+  .state.bad {
     color: var(--wh-bad);
   }
   .day {
@@ -1088,6 +1916,7 @@ var STYLES = i`
     outline-offset: 2px;
   }
 `;
+var STYLES = [PAGE_STYLES, CONTROL_STYLES];
 
 // frontend/src/elements/panel.js
 var TICK_MS = 60 * 1e3;
@@ -1110,6 +1939,8 @@ var WeekheatPanel = class extends i4 {
     this.gateway = new Gateway();
     this.subscription = null;
     this.timer = null;
+    this.context = makeContext(this.store, this.gateway);
+    this.actions = bindActions(this.context, () => location.reload());
     this.store.subscribe(() => this.requestUpdate());
   }
   /**
@@ -1141,8 +1972,10 @@ var WeekheatPanel = class extends i4 {
     this.subscription.catch(failed);
     this.timer = setInterval(() => this.requestUpdate(), TICK_MS);
   }
-  /** End the subscription and the timer. */
+  /** Write what waits, end the subscription and the timers. */
   async stop() {
+    flush(this.context);
+    this.context.timers.cancelAll();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     const subscription = this.subscription;
@@ -1156,7 +1989,7 @@ var WeekheatPanel = class extends i4 {
   render() {
     if (!this.hass) return A;
     const sources = { state: this.store.state, hass: this.hass, now: /* @__PURE__ */ new Date() };
-    const model = viewModel(sources, { reload: () => location.reload() });
+    const model = viewModel(sources, this.actions);
     const menu = this.narrow ? b2`<ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>` : A;
     return pageView(model, menu);
   }

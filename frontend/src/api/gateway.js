@@ -20,6 +20,8 @@ import { readSnapshot } from './messages.js';
  * @property {{language?: string, number_format?: string, time_format?: string}} [locale]
  * @property {string} [language] the user's language
  * @property {{time_zone: string}} config Home Assistant's configuration
+ * @property {(domain: string, service: string, data?: object, target?: object) => Promise<unknown>}
+ *   callService call an action of Home Assistant
  */
 
 /** Calls to Home Assistant, through the current `hass` object. */
@@ -56,5 +58,58 @@ export class Gateway {
       }
     };
     return this.hass.connection.subscribeMessage(receive, { type: 'weekheat/subscribe' });
+  }
+
+  /**
+   * Call one of Home Assistant's actions on an entity.
+   * @param {string} action "domain.service"
+   * @param {string} entityId
+   * @param {object} [data]
+   * @returns {Promise<unknown>} rejects with Home Assistant's error (its `message` says why)
+   */
+  async act(action, entityId, data = {}) {
+    if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
+    const [domain, service] = action.split('.');
+    return this.hass.callService(domain, service, data, { entity_id: entityId });
+  }
+
+  /**
+   * Set a climate entity's setpoint: a room's (Weekheat's runtime then sets its thermostats) or
+   * one thermostat's own (a change by hand, as the runtime treats it).
+   * @param {string} entityId
+   * @param {number} setpoint in °C
+   * @returns {Promise<unknown>}
+   */
+  setTemperature(entityId, setpoint) {
+    return this.act('climate.set_temperature', entityId, { temperature: setpoint });
+  }
+
+  /**
+   * Switch a room's heating on or off (its climate entity's HVAC mode).
+   * @param {string} entityId the room's climate entity
+   * @param {boolean} on
+   * @returns {Promise<unknown>}
+   */
+  setHeating(entityId, on) {
+    return this.act('climate.set_hvac_mode', entityId, { hvac_mode: on ? 'heat' : 'off' });
+  }
+
+  /**
+   * Switch a room's *Zeitplan* on or off.
+   * @param {string} entityId the room's switch
+   * @param {boolean} on
+   * @returns {Promise<unknown>}
+   */
+  setScheduled(entityId, on) {
+    return this.act(on ? 'switch.turn_on' : 'switch.turn_off', entityId);
+  }
+
+  /**
+   * Press a room's *Zurück zum Plan*.
+   * @param {string} entityId the room's button
+   * @returns {Promise<unknown>}
+   */
+  backToPlan(entityId) {
+    return this.act('button.press', entityId);
   }
 }

@@ -3,7 +3,8 @@ JSDoc typedefs in the frontend's `api/`, and checked against each other through 
 `tests/api/` writes to `frontend/tests/fixtures/`.
 
 A message is a dataclass, sent as `dataclasses.asdict` of it; a room's status and a day's label
-are the domain's own dataclasses (`domain/status.py`, `domain/day_label.py`), and its plans are
+are the domain's own dataclasses (`domain/status.py`, `domain/day_label.py`), and so is a
+thermostat's status, and its plans are
 the store's JSON (`PlansJson`, `storage/codec.py`). What the frontend sends is checked by the
 schemas in `commands.py`.
 """
@@ -11,7 +12,7 @@ schemas in `commands.py`.
 from dataclasses import dataclass
 
 from ..domain.day_label import DayLabel
-from ..domain.status import RoomStatus
+from ..domain.status import RoomStatus, ThermostatStatus
 from ..storage.codec import PlansJson
 
 
@@ -43,10 +44,20 @@ class NextChange:
 
 
 @dataclass(frozen=True)
+class ThermostatMessage:
+    """One of a room's thermostats: its name and what it shows (`ThermostatStatus`)."""
+
+    name: str  # its name in Home Assistant, else its entity id
+    status: ThermostatStatus  # what it shows
+
+
+@dataclass(frozen=True)
 class RoomNow:
     """What a room shows now."""
 
     status: RoomStatus | None  # its status; None: nothing known yet
+    plan_c: float | None  # the setpoint its plan wants now, in °C; None: nothing known yet
+    thermostats: list[ThermostatMessage]  # its thermostats, in the room's order
     plan_today: str | None  # the name of today's plan; None: none
     next_change: NextChange | None  # its next change; None: none within the decided days
 

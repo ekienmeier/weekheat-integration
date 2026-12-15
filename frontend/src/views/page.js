@@ -1,13 +1,14 @@
 // The sidebar page: its title, a notice when something is wrong, the rooms and the next days.
 
 import { html, nothing } from 'lit';
+import { fill } from '../i18n/text.js';
 import { daysView } from './days.js';
 import { roomsView } from './rooms.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 
 /**
- * The notice above the content: an old bundle (F10), or a failed subscription.
+ * The notice above the content: an old bundle (F10), a failed subscription, or a failed action.
  * @param {ViewModel} model
  * @returns {unknown}
  */
@@ -19,6 +20,11 @@ function notice(model) {
       <button class="btn" @click=${model.actions.reload}>${text.reload}</button>
     </div>`;
   if (model.state.error) return html`<div class="notice" role="alert">${text.failed}</div>`;
+  if (model.state.message)
+    return html`<div class="notice message" role="alert">
+      <span>${fill(text.action_failed, { message: model.state.message })}</span>
+      <button class="btn" @click=${model.actions.dismiss}>${text.dismiss}</button>
+    </div>`;
   return nothing;
 }
 

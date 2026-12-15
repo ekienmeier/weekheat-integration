@@ -34,4 +34,18 @@ export default {
   outdated: 'Weekheat wurde aktualisiert. Lade die Seite neu, um die neue Version zu verwenden.',
   reload: 'Neu laden',
   failed: 'Weekheat kann gerade nicht gelesen werden; das Gezeigte ist vielleicht nicht aktuell.',
+  heating: 'Heizt',
+  colder: 'Kälter',
+  warmer: 'Wärmer',
+  plan: 'Plan',
+  all_thermostats: 'Alle',
+  pick_thermostat: 'Thermostat, das der Regler stellt',
+  to_plan: 'Zurück zum Plan',
+  heating_switch: 'Heizung',
+  schedule: 'Zeitplan',
+  take_over:
+    'Weekheat übernimmt diesen Raum von weekheat-card und schaltet dessen Automation ab. Zum Bestätigen noch einmal drücken.',
+  take_over_yes: 'Übernehmen?',
+  action_failed: 'Das hat nicht geklappt: {message}',
+  dismiss: 'OK',
 };

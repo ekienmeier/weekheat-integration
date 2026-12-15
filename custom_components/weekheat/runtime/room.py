@@ -138,15 +138,19 @@ class RoomRunner:
 
     def status(self) -> RoomStatus | None:
         """What the room shows now; None without a record."""
+        given = self.status_input()
+        return room_status(given) if given else None
+
+    def status_input(self) -> StatusInput | None:
+        """What the room's status is made from now (its thermostats' too); None without a
+        record."""
         record = self.record()
         if record is None:
             return None
         now = dt_util.now()
         readings = room_readings(self.hass, self.config, now, is_heating_on=record.is_heating_on)
         wanted_c = self._wanted(record, now)
-        return room_status(
-            StatusInput(self.config, record.memory, readings, wanted_c, self._activity(record))
-        )
+        return StatusInput(self.config, record.memory, readings, wanted_c, self._activity(record))
 
     def _activity(self, record: RoomRecord) -> Activity:
         """What Weekheat is doing with the room besides its runs."""

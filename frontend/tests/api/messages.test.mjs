@@ -32,7 +32,13 @@ test('a missing or mistyped field is refused, naming it', () => {
 
 test('nulls where the contract allows them, and extra fields, are accepted', () => {
   const snapshot = example();
-  snapshot.rooms[0].now = { status: null, plan_today: null, next_change: null };
+  snapshot.rooms[0].now = {
+    status: null,
+    plan_c: null,
+    thermostats: [],
+    plan_today: null,
+    next_change: null,
+  };
   snapshot.newer = 'from a newer Weekheat';
   assert.equal(readSnapshot(snapshot).rooms[0].now.status, null);
 });

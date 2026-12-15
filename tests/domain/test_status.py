@@ -11,8 +11,10 @@ from custom_components.weekheat.domain.status import (
     RoomState,
     RoomStatus,
     StatusInput,
+    ThermostatStatus,
     is_heating,
     room_status,
+    thermostat_statuses,
 )
 
 from .room_sim import A, B, SimRoom
@@ -139,3 +141,34 @@ def test_a_paused_room_is_never_manual() -> None:
     room = room_at_eight()
     room.set_thermostat(A, 23)
     assert status(room, Activity.PAUSED).is_manual is False
+
+
+def thermostats(room: SimRoom, wanted_c: float = 17.0) -> list[ThermostatStatus]:
+    """What each thermostat of a simulated room shows, its plan wanting `wanted_c`."""
+    given = StatusInput(room.config, room.memory, room.readings(), wanted_c, Activity.RUNNING)
+    return thermostat_statuses(given, room_status(given))
+
+
+def test_only_the_thermostat_changed_by_hand_is_manual() -> None:
+    """A at 21 °C by hand: A manual, B (at the plan's 17 °C) not; each with its own setpoint."""
+    room = room_at_eight()
+    room.set_thermostat(A, 21)
+    found = {each.entity_id: each for each in thermostats(room)}
+    assert (found[A].is_manual, found[A].setpoint_c) == (True, 21)
+    assert (found[B].is_manual, found[B].setpoint_c) == (False, 17.0)
+
+
+def test_an_unreachable_thermostat_is_neither_manual_nor_heating() -> None:
+    """B unreachable, A by hand: B shows nothing it cannot know."""
+    room = room_at_eight()
+    room.set_thermostat(A, 21)
+    room.unavailable(B)
+    b = thermostats(room)[1]
+    assert (b.entity_id, b.is_available, b.is_manual, b.is_heating) == (B, False, False, False)
+
+
+def test_an_open_window_makes_no_thermostat_manual() -> None:
+    """While a window holds the room at Off, no thermostat is manual."""
+    room = room_at_eight()
+    open_window(room)
+    assert not any(each.is_manual for each in thermostats(room))

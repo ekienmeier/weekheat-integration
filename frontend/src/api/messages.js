@@ -40,8 +40,27 @@
  */
 
 /**
+ * @typedef {object} ThermostatStatus What one of a room's thermostats shows (domain/status.py).
+ * @property {string} entity_id the thermostat
+ * @property {boolean} is_available it can be reached
+ * @property {boolean} is_off its HVAC mode is off
+ * @property {number | null} setpoint_c its own setpoint in °C
+ * @property {number | null} current_c its own temperature in °C
+ * @property {boolean} is_heating it heats
+ * @property {boolean} is_manual the room was changed by hand and it is not at the plan's setpoint
+ */
+
+/**
+ * @typedef {object} ThermostatMessage One of a room's thermostats.
+ * @property {string} name its name in Home Assistant
+ * @property {ThermostatStatus} status what it shows
+ */
+
+/**
  * @typedef {object} RoomNow What a room shows now.
  * @property {RoomStatus | null} status its status; null: nothing known yet
+ * @property {number | null} plan_c the setpoint its plan wants now, in °C
+ * @property {ThermostatMessage[]} thermostats its thermostats, in the room's order
  * @property {string | null} plan_today the name of today's plan
  * @property {NextChange | null} next_change its next change within the decided days
  */
@@ -163,9 +182,25 @@ const STATUS = shape({
   unreachable: isNumber,
 });
 
+/** The checks of a thermostat. */
+const THERMOSTAT = shape({
+  name: isString,
+  status: shape({
+    entity_id: isString,
+    is_available: isBoolean,
+    is_off: isBoolean,
+    setpoint_c: orNull(isNumber),
+    current_c: orNull(isNumber),
+    is_heating: isBoolean,
+    is_manual: isBoolean,
+  }),
+});
+
 /** The checks of what a room shows now. */
 const NOW = shape({
   status: orNull(STATUS),
+  plan_c: orNull(isNumber),
+  thermostats: listOf(THERMOSTAT),
   plan_today: orNull(isString),
   next_change: orNull(shape({ at: isString, setpoint_c: isNumber })),
 });
@@ -178,7 +213,11 @@ const ROOM = shape({
   id: isString,
   name: isString,
   thermostats: listOf(isString),
-  entities: shape({ climate: orNull(isString), schedule: orNull(isString) }),
+  entities: shape({
+    climate: orNull(isString),
+    schedule: orNull(isString),
+    back_to_plan: orNull(isString),
+  }),
   imported: isBoolean,
   heating_on: isBoolean,
   scheduled: isBoolean,

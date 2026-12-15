@@ -9,7 +9,20 @@ import { VERSION } from '../version.js';
 /**
  * @typedef {object} Actions What the views may do on an event.
  * @property {() => void} reload load the page again (after an update of Weekheat)
+ * @property {() => void} dismiss hide the message of a failed action
+ * @property {(id: string) => void} toggleRoom open a room, or close it
+ * @property {(room: string, th: string) => void} select choose the thermostat a dial sets
+ * @property {(control: Control, steps: number) => void} step move a setpoint by some steps
+ * @property {(setting: Setting) => void} setTo set a setpoint
+ * @property {(setting: Setting) => void} drag show where the dial is dragged to
+ * @property {(cancelled: boolean) => void} endDrag let go of the dial
+ * @property {(id: string) => void} toggleHeating switch a room's heating on or off
+ * @property {(id: string) => void} toggleScheduled switch a room's Zeitplan on or off
+ * @property {(id: string) => void} backToPlan put a room back to its plan
  */
+
+/** @typedef {{room: string, th: string}} Control a room's dial: room and thermostat ('' all) */
+/** @typedef {import('./store.js').Setting} Setting */
 
 /**
  * @typedef {object} ViewModel

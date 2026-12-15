@@ -242,7 +242,9 @@ Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `
 step 2, the tooling and a first page, done 2026-12-15 (the page's registration in
 `api/panel.py`; the tools as in section 7 of the guidelines; the page shows the rooms with their
 status, temperatures, today's plan and next change, and the next 14 days, live from the snapshot;
-tried in the test instance, also at a phone's width); the points marked *(W n)* follow round 7 in
+tried in the test instance, also at a phone's width); step 3, the room control, done 2026-12-15
+(a room's row opens its control, *The page* below; tried in the test instance: steps written,
+*Zurück zum Plan* back to the plan's setpoint); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -274,7 +276,8 @@ the user (round 1, point 7):
 As built (`api/`): `__init__.py` registers the commands in `async_setup` (the one place a surface
 imports another, decisions.md *`__init__.py` wires the frontend's API*). `messages.py` holds the
 shapes the frontend reads (guideline F9: `Snapshot` with `Limits`, `RoomMessage` with
-`RoomEntities` and `RoomNow` (status, today's plan, `NextChange`), `DayMessage` with the domain's `DayLabel`; a room's status is the
+`RoomEntities` and `RoomNow` (status, the plan's setpoint now, the thermostats as
+`ThermostatMessage` with the domain's `ThermostatStatus`, today's plan, `NextChange`), `DayMessage` with the domain's `DayLabel`; a room's status is the
 domain's `RoomStatus`, its plans the store's `PlansJson`); `snapshot.py` builds the snapshot;
 `subscription.py` follows the rooms, the days and the config entry and sends a new snapshot
 0.2 s after a change, gathering what changes meanwhile (also while Weekheat reloads: without rooms
@@ -304,7 +307,19 @@ setup and settings views, their banners); `ha/` becomes one gateway over the com
 **The page** *(W 5, W 6, W 8)*: the rooms as collapsible rows as on the card (control, *Plan*,
 *Woche*), in an order Weekheat stores and that can be changed (round 8, point 1), then the next 14
 days (the runtime decides 14 instead of 8). A room's *Einstellungen* link opens its device in
-Devices & services.
+Devices & services. As built (step 3): a room's row is a button (`aria-expanded`) that opens its
+control (`views/control.js`): with several thermostats a chooser (*Alle* and each with its own
+setpoint), the dial copied from the card (`views/dial.js`, `views/pointer.js`: ring, handle,
+temperature tick, the plan's dot while it differs; drag, − and +, the keyboard as a WAI-ARIA
+slider), each thermostat's temperature and setpoint, the switches *Heizung* and *Zeitplan* (an
+imported room asks before it is taken over: the first press asks, the second takes over) and
+*Zurück zum Plan* while the room was changed by hand. A value shows at once and is written after a
+short wait (0.7 s after a step, 0.3 s after a drag), so several steps make one
+`climate.set_temperature`; it keeps showing 4 s until the snapshot has it, and a value still waiting
+is written when the page is left. A failed action shows Home Assistant's message above the rooms
+until it is dismissed. The actions (`state/actions/`) work on a context (store, gateway, timers)
+and are bound once for the views (`state/actions/index.js`); `state/selectors.js` reads the
+state; `views/status.js` gives the status words and colours for the room list and the dial alike.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.
@@ -312,10 +327,10 @@ card editor from Weekheat's rooms.
 **The sources** (`frontend/src/`): `index.js` defines the elements; `elements/` holds them
 (`panel.js`: Home Assistant's interface and the wiring, `define.js`: `defineElement`); `api/` talks
 to Home Assistant (`gateway.js`) and mirrors `api/messages.py` (`messages.js`: the typedefs and
-`readSnapshot`, which refuses a snapshot that does not fit); `state/` holds the store and builds the
-view model (texts, formats, today in Home Assistant's time zone, an outdated bundle); `views/` are
+`readSnapshot`, which refuses a snapshot that does not fit); `state/` holds the store, the
+actions and selectors, and builds the view model (texts, formats, today in Home Assistant's time zone, an outdated bundle); `views/` are
 pure functions from the view model to Lit templates; `domain/` formats numbers, temperatures, times
-and dates; `i18n/` has the texts. `version.js` names the integration's version
+and dates, and has the dial's geometry (`dial.js`, from the card); `i18n/` has the texts. `version.js` names the integration's version
 (`tests/test_frontend.py` checks it), so a snapshot of another version shows "reload".
 
 **Build and tests** *(W 9)*: pnpm, esbuild and Lit as in the card; `node --test` for the frontend's

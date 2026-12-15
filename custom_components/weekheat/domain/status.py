@@ -60,6 +60,40 @@ class RoomStatus:
     unreachable: int  # how many of its thermostats cannot be reached
 
 
+@dataclass(frozen=True)
+class ThermostatStatus:
+    """What one of a room's thermostats shows."""
+
+    entity_id: str  # the thermostat
+    is_available: bool  # it can be reached
+    is_off: bool  # its HVAC mode is off
+    setpoint_c: float | None  # its own setpoint in °C; None: it reports none
+    current_c: float | None  # its own temperature in °C; None: it reports none
+    is_heating: bool  # it heats (see `is_heating`)
+    is_manual: bool  # the room was changed by hand and this thermostat is not at the plan's
+
+
+def thermostat_statuses(given: StatusInput, room: RoomStatus) -> list[ThermostatStatus]:
+    """What each of the room's thermostats shows, in the room's order."""
+    return [thermostat_status(given, room, entity_id) for entity_id in given.config.thermostats]
+
+
+def thermostat_status(given: StatusInput, room: RoomStatus, entity_id: str) -> ThermostatStatus:
+    """What one thermostat shows: its own readings, and whether it is one the room's change by
+    hand left off the plan."""
+    reading = given.readings.thermostat(entity_id)
+    available = reading.is_available
+    return ThermostatStatus(
+        entity_id=entity_id,
+        is_available=available,
+        is_off=reading.is_off,
+        setpoint_c=reading.setpoint_c,
+        current_c=reading.current_c,
+        is_heating=available and is_heating(reading, reading.setpoint_c),
+        is_manual=room.is_manual and available and differs(reading, given.wanted_c),
+    )
+
+
 def average(values: Iterable[float | None]) -> float | None:
     """The average of some values, ignoring None; None if there is none."""
     numbers = [value for value in values if value is not None]
