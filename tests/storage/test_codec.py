@@ -1,5 +1,6 @@
 """The store's JSON (storage/codec.py): every record reads back as it was written."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from custom_components.weekheat.domain.constants import OFF_C
@@ -16,9 +17,13 @@ from custom_components.weekheat.storage.codec import (
     RoomRecord,
     clock_minute,
     clock_text,
+    decode_plans,
     decode_store,
     encode_period,
+    encode_plans,
     encode_store,
+    migrate_store,
+    plans_revision,
 )
 
 WORKING = Plan("01JF0000000000000000000001", "Werktag", STARTER_WORKING_DAY)  # a plan
@@ -40,7 +45,7 @@ HELD = RoomRecord(
 def test_a_record_reads_back_as_it_was() -> None:
     """Encoding and decoding keep every field; a new room's record too."""
     records = {"held": HELD, "new": RoomRecord(HELD.plans)}
-    assert decode_store(encode_store(records)) == records
+    assert decode_store(encode_store(records, list(records))) == records
 
 
 def test_periods_are_stored_readably() -> None:
@@ -59,7 +64,22 @@ def test_clock_texts() -> None:
 
 def test_a_stored_period_without_a_temperature_is_off() -> None:
     """A period stored without a temperature (edited by hand) does not heat."""
-    stored = encode_store({"r": RoomRecord(HELD.plans)})
+    stored = encode_store({"r": RoomRecord(HELD.plans)}, ["r"])
     stored["rooms"]["r"]["plans"][0]["periods"][1] = {"start": "06:00"}
     record = decode_store(stored)["r"]
     assert record.plans.plans[0].periods[1].setpoint_c == OFF_C
+
+
+def test_a_plans_revision_follows_the_plans() -> None:
+    """The same plans give the same revision; a renamed plan another one."""
+    renamed = replace(HELD.plans.plans[0], name="Anders")
+    other = replace(HELD.plans, plans=(renamed, *HELD.plans.plans[1:]))
+    assert plans_revision(HELD.plans) == plans_revision(decode_plans(encode_plans(HELD.plans)))
+    assert plans_revision(other) != plans_revision(HELD.plans)
+
+
+def test_a_store_without_an_order_keeps_its_rooms_order() -> None:
+    """1.1 had no order: the rooms as stored; 1.2 stays as it is."""
+    old = {"rooms": {"b": {}, "a": {}}}
+    assert migrate_store(1, old) == {"rooms": {"b": {}, "a": {}}, "order": ["b", "a"]}
+    assert migrate_store(2, {"rooms": {}, "order": []}) == {"rooms": {}, "order": []}

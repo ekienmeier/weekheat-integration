@@ -15,7 +15,8 @@ In development; nothing to install yet. Weekheat can be set up, rooms can be add
 from weekheat-card, and they follow their plans. Each room has its climate entity, its sensors
 (status, today's plan, next change), *Fenster*, *Zurück zum Plan* and *Zeitplan*; the home shows
 today and tomorrow and has a calendar of the days ahead. Once every card room is taken over,
-Repairs lists what weekheat-card left to delete. The frontend is still missing.
+Repairs lists what weekheat-card left to delete. The frontend's WebSocket API is done; its
+page and room card are still missing.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 

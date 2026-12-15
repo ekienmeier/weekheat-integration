@@ -2,7 +2,7 @@
 events ("Freier Tag · Christtag", "Werktag · Homeoffice"), read-only, on the home device.
 
 Home Assistant's calendar page and calendar card then show the day list; exceptions are still
-entered in the exceptions calendar. Only the decided days are shown (today and the next 7).
+entered in the exceptions calendar. Only the decided days are shown (today and the next 13).
 """
 
 from datetime import datetime, timedelta

@@ -36,12 +36,13 @@ from ..domain.control.run import decide_run
 from ..domain.exercise import ExercisePlan, ExerciseSettings, exercise_plan
 from ..domain.manual import HeatingOffError, ManualChange, back_to_plan, set_room_setpoint
 from ..domain.periods import minute_of_day
-from ..domain.plans import plan_for_day
+from ..domain.plan_check import PlansProblem, plans_problems
+from ..domain.plans import RoomPlans, plan_for_day
 from ..domain.report import run_report
 from ..domain.room import RoomConfig, RoomReadings
 from ..domain.schedule import next_change, wanted_setpoint
 from ..domain.status import Activity, RoomStatus, StatusInput, room_status
-from ..storage.codec import RoomRecord
+from ..storage.codec import RoomRecord, plans_revision
 from ..storage.store import WeekheatStore
 from .card_reader import async_take_over
 from .days import REFRESH_MINUTES, DayKeeper
@@ -73,6 +74,19 @@ def thermostat_cause(entity_id: str, old: State | None, new: State | None) -> Ru
 
 class RoomPausedError(Exception):
     """A setpoint was set on a room whose *Zeitplan* is off."""
+
+
+class PlansChangedError(Exception):
+    """Plans were saved from an older state: someone saved the room's plans meanwhile."""
+
+
+class PlansInvalidError(Exception):
+    """Plans were saved that `plans_problems` finds fault with."""
+
+    def __init__(self, problems: set[PlansProblem]) -> None:
+        """The error for these problems."""
+        super().__init__(sorted(problems))
+        self.problems = problems  # what is wrong with the plans
 
 
 @dataclass(frozen=True)
@@ -364,6 +378,20 @@ class RoomRunner:
         self.notify()
         if is_on:
             await self.async_run(RunCause())
+
+    async def async_save_plans(self, plans: RoomPlans, revision: str) -> str:
+        """An administrator's plans and week (decisions.md, round 7, point 3), stored at once;
+        then the room runs; their new revision. Raises PlansChangedError if they changed since
+        `revision` (a `plans_revision`), PlansInvalidError if `plans_problems` finds anything."""
+        record = self.record()
+        if record is None or plans_revision(record.plans) != revision:
+            raise PlansChangedError(self.config.name)
+        if problems := plans_problems(plans):
+            raise PlansInvalidError(problems)
+        await self.store.async_save_now(self.room_id, replace(record, plans=plans))
+        self.notify()
+        await self.async_run(RunCause())
+        return plans_revision(plans)
 
     def _decide(self, record: RoomRecord, cause: RunCause, now: datetime) -> RoomRun:
         """What the room does now."""

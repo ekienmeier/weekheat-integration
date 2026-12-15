@@ -1,22 +1,44 @@
-"""Weekheat's store: the rooms' records in `.storage/weekheat`, loaded once and saved on change.
+"""Weekheat's store: the rooms' records and their order in `.storage/weekheat`, loaded once and
+saved on change.
 
 An edit (a plan, the week, a switch, a hold starting or ending) is saved at once; a run's other
 changes to a room's memory at most SAVE_DELAY_SECONDS later, so a busy room does not write the
 file on every run (decisions.md, round 4, point 2). Records are the codec's dataclasses; this
-module does not know what is in them.
+module does not know what is in them. The order lists every room once: a room it misses comes
+last, an id without a room is dropped.
 """
 
 from collections.abc import Mapping
+from typing import Any, override
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN
-from .codec import RoomRecord, StoreJson, decode_store, encode_store
+from .codec import (
+    ORDER_MINOR_VERSION,
+    RoomRecord,
+    StoreJson,
+    decode_store,
+    encode_store,
+    migrate_store,
+)
 
 STORE_VERSION = 1  # the store's major version; a change of its shape needs a migration (H9)
+STORE_MINOR_VERSION = ORDER_MINOR_VERSION  # the store's minor version: 1.2 has the order
 STORE_KEY = DOMAIN  # the file in Home Assistant's `.storage/`
 SAVE_DELAY_SECONDS = 10  # the longest a run's change to a memory waits before it is saved
+
+
+class MigratingStore(Store[StoreJson]):
+    """Home Assistant's store, bringing an older minor version up to date when it is read."""
+
+    @override
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The stored JSON in the current version."""
+        return migrate_store(old_minor_version, old_data)
 
 
 class WeekheatStore:
@@ -25,22 +47,35 @@ class WeekheatStore:
     def __init__(self, hass: HomeAssistant) -> None:
         """A store for `hass`; nothing is read until `async_load`."""
         # Home Assistant's file of the store, written atomically.
-        self._store: Store[StoreJson] = Store(hass, STORE_VERSION, STORE_KEY, atomic_writes=True)
+        self._store = MigratingStore(
+            hass, STORE_VERSION, STORE_KEY, atomic_writes=True, minor_version=STORE_MINOR_VERSION
+        )
         self._records: dict[str, RoomRecord] = {}  # the records, by the room's sub-entry id
+        self._order: list[str] = []  # the rooms' sub-entry ids, in the order they are shown
         self._is_pending = False  # a delayed save has not been written yet
 
     async def async_load(self) -> None:
         """Read the records; an empty store when there is no file yet."""
         stored = await self._store.async_load()
         self._records = decode_store(stored) if stored is not None else {}
+        self._order = list(stored["order"]) if stored is not None else []
 
     def record(self, room_id: str) -> RoomRecord | None:
         """A room's record; None if the store has none for it."""
         return self._records.get(room_id)
 
     def room_ids(self) -> list[str]:
-        """The rooms the store has records for."""
-        return list(self._records)
+        """The rooms the store has records for, in their order."""
+        ordered = [room_id for room_id in self._order if room_id in self._records]
+        return ordered + [room_id for room_id in self._records if room_id not in ordered]
+
+    async def async_set_order(self, room_ids: list[str]) -> None:
+        """Show the rooms in this order and write the store now; it must name every room once
+        (ValueError otherwise)."""
+        if sorted(room_ids) != sorted(self._records):
+            raise ValueError(room_ids)
+        self._order = list(room_ids)
+        await self.async_flush()
 
     async def async_save_now(self, room_id: str, record: RoomRecord) -> None:
         """Keep a room's record and write the store now."""
@@ -82,15 +117,18 @@ class WeekheatStore:
             if (record := self._records.get(room_id) or self._records.get(unique_id or ""))
             is not None
         }
-        if kept != self._records:
-            self._records = kept
+        renamed = {unique_id: room_id for room_id, unique_id in room_ids.items() if unique_id}
+        order = [renamed.get(room_id, room_id) for room_id in self.room_ids()]
+        order = [room_id for room_id in order if room_id in kept]
+        if kept != self._records or order != self._order:
+            self._records, self._order = kept, order
             await self.async_flush()
 
     async def async_remove_file(self) -> None:
         """Delete the store's file: Weekheat itself was removed."""
-        self._records = {}
+        self._records, self._order = {}, []
         await self._store.async_remove()
 
     def _encoded(self) -> StoreJson:
         """All records as the store's JSON."""
-        return encode_store(self._records)
+        return encode_store(self._records, self.room_ids())

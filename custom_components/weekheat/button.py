@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .runtime.entities import RoomEntity, async_add_room_entities, refusal
 from .runtime.entry import WeekheatConfigEntry
+from .runtime.ids import BACK_KEY
 from .runtime.room import RoomPausedError
 
 
@@ -25,7 +26,7 @@ async def async_setup_entry(
 class BackToPlan(RoomEntity, ButtonEntity):
     """Ends the room's manual change."""
 
-    key = "back_to_plan"  # its unique id's end and translation key
+    key = BACK_KEY  # its unique id's end and translation key
     _attr_translation_key = key  # named *Zurück zum Plan* (in German)
 
     async def async_press(self) -> None:

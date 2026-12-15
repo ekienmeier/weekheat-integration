@@ -97,14 +97,15 @@ marked *(R n)* follow round 4 in [decisions.md](decisions.md)):
 | A room's plans, week and free-day plan | Weekheat's store, by the room's sub-entry id *(R 1, R 4, R 5)* | the frontend |
 | A room's memory (`RoomMemory`), its heating switch and its switch *Zeitplan* | the same store *(R 2, R 3)* | the runtime |
 
-The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1, written
-atomically). `storage/` turns its JSON into the domain's dataclasses and back in one place
+The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1.2, written
+atomically; 1.2 added the rooms' order, round 8, point 1, which a 1.1 store gets from its rooms as
+they were stored). `storage/` turns its JSON into the domain's dataclasses and back in one place
 (guideline A5) and migrates older versions (H9):
 
 | Module | What it holds |
 |---|---|
-| `storage/codec.py` | JSON ↔ `Period`, `Plan`, `Week`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*) |
-| `storage/store.py` | `WeekheatStore`: load (with migrations), the records by room, save (at once after an edit, delayed after a run *(R 2)*), remove a room's record with its sub-entry *(R 7)* |
+| `storage/codec.py` | JSON ↔ `Period`, `Plan`, `Week`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*); `plans_revision` (a hash of a room's plans, so a save from an old copy is noticed); the migration from 1.1 |
+| `storage/store.py` | `WeekheatStore`: load (with migrations), the records by room in their order (`async_set_order`), save (at once after an edit, delayed after a run *(R 2)*), remove a room's record with its sub-entry *(R 7)* |
 | `storage/settings.py` | The config entry's options ↔ `DayOptions` (the day settings with the Workday sensor; `day_settings` adds its workdays) and `ExerciseSettings`; a sub-entry's title and data ↔ `RoomConfig` |
 | `storage/card_import.py` | weekheat-card's rooms → `ImportedRoom` (a `RoomConfig` and a paused record): the room automation's inputs, its schedule helpers (Monday's blocks, gaps filled, temperatures limited to 5–30 °C), its state helper (by the card's fingerprint), the day script's and the exercise's inputs *(R 6)*; `CardImportError` for a room without a plan found. Pure: the runtime reads Home Assistant and passes what it found |
 
@@ -132,6 +133,7 @@ Still open: `card_reader.py`.
 | `runtime/repairs.py` | A Repairs issue for each entity of the day settings or a room that Home Assistant does not know once it runs *(T 6)*; checked every 15 minutes, withdrawn when the entity is back and on unload |
 | `runtime/writer.py` | Carries out a run's writes: switches an off thermostat to heat, sets the setpoint, waits up to the settle time for the thermostat to report it, then `confirm_write` *(T 2)* |
 | `runtime/exercise.py` | The valve exercise at its time and on *Run now*: marks the room, moves the valves, gives everything back, then runs the room |
+| `runtime/exception_writer.py` | Sets or removes a date's exception from the frontend: deletes the date's exception events, writes the new all-day event (`exception_title`, in Home Assistant's language) and decides the days again; refuses a missing or read-only calendar and an exception over several days |
 | `runtime/card_reader.py` | Finds weekheat-card's room automations, schedule helpers, state helpers and day script in Home Assistant for the import *(T 4)*, and turns an automation off when its room is taken over *(T 5)* |
 
 ### Surfaces: flows and entities
@@ -182,7 +184,7 @@ The home device "Weekheat" (a service device on the entry itself, no sub-entry) 
   ***Grund morgen***: the holiday's name, an exception's note or the title of the event a keyword
   was found in; without such words, the rule's text ("Wochentag", "Wochenende", "Feiertag",
   "Ausnahme"). `domain/day_label.py` picks what is shown, `runtime/texts.py` words it.
-- **The calendar "Weekheat"** (`calendar.weekheat`): the decided days (today and the next 7) as
+- **The calendar "Weekheat"** (`calendar.weekheat`): the decided days (today and the next 13) as
   all-day events, "Freier Tag · Christtag", "Werktag · Homeoffice" (a keyword's plan), "Werktag"
   for an ordinary weekday. Read-only.
 
@@ -234,7 +236,7 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 
 ### Frontend (planned)
 
-Status: planned 2026-12-15; the points marked *(W n)* follow round 7 in
+Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `tests/api/`); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -256,6 +258,23 @@ the user (round 1, point 7):
 | `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), whether the user is an administrator |
 | `weekheat/plans/save` | administrators | A room's plans and week as a whole, with the revision it was edited from; refused if the room was saved meanwhile, or if a plan breaks `period_problems` |
 | `weekheat/exception/set` | everyone | Sets or removes the exception of a date (working day, free day, a plan name, with a note); Weekheat writes the event in the exceptions calendar (`exception_title`) and decides the days again |
+| `weekheat/rooms/order` | administrators | The rooms' order, naming every room once (round 8, point 1) |
+
+As built (`api/`): `__init__.py` registers the commands in `async_setup` (the one place a surface
+imports another, decisions.md *`__init__.py` wires the frontend's API*). `messages.py` holds the
+shapes the frontend reads (guideline F9: `Snapshot` with `Limits`, `RoomMessage` with
+`RoomEntities` and `RoomNow` (status, today's plan, `NextChange`), `DayMessage` with the domain's `DayLabel`; a room's status is the
+domain's `RoomStatus`, its plans the store's `PlansJson`); `snapshot.py` builds the snapshot;
+`subscription.py` follows the rooms, the days and the config entry and sends a new snapshot
+0.2 s after a change, gathering what changes meanwhile (also while Weekheat reloads: without rooms
+while it is unloaded); `commands.py` checks each message (`probatio` schemas) and answers with an
+error code the frontend translates: `not_running`, `unknown_room`, `plans_changed`, `plans_invalid`
+(the message lists `plan_check.py`'s problems: no plan, a plan without a name, two plans with the
+same name or id, invalid periods, a week or free-day plan naming no plan), `invalid_order`,
+`no_calendar`, `read_only`, `several_days`, and Home Assistant's `unauthorized` for a user who is
+no administrator (H8). `tests/api/test_snapshot.py` writes an example snapshot to
+`frontend/tests/fixtures/snapshot.json` and fails when it changed, so a changed shape is committed
+with the frontend's typedefs.
 
 Everything else goes through Home Assistant's own actions on Weekheat's entities, which every user
 may call: the room's setpoint and heat/off (`climate.*` on `climate.<room>`), one thermostat on its

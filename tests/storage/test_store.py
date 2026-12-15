@@ -3,6 +3,7 @@
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -25,7 +26,7 @@ async def test_records_survive_a_restart(hass: HomeAssistant, hass_storage: dict
     store = WeekheatStore(hass)
     await store.async_load()
     await store.async_save_now("room", HELD)
-    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD})
+    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"])
     again = WeekheatStore(hass)
     await again.async_load()
     assert again.record("room") == HELD
@@ -42,7 +43,7 @@ async def test_a_runs_change_is_saved_a_little_later(
     assert STORE_KEY not in hass_storage
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=SAVE_DELAY_SECONDS + 1))
     await hass.async_block_till_done()
-    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD})
+    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"])
 
 
 async def test_a_removed_room_is_gone_from_the_file(
@@ -56,3 +57,48 @@ async def test_a_removed_room_is_gone_from_the_file(
     await store.async_remove("room")
     await store.async_remove("never")
     assert list(hass_storage[STORE_KEY]["data"]["rooms"]) == ["other"]
+
+
+async def test_rooms_keep_the_order_they_are_given(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Round 8, point 1: an order naming every room once is kept, a new room comes last; an
+    order that misses a room is refused."""
+    store = WeekheatStore(hass)
+    await store.async_load()
+    for room_id in ("a", "b"):
+        await store.async_save_now(room_id, HELD)
+    await store.async_set_order(["b", "a"])
+    await store.async_save_now("c", HELD)
+    assert store.room_ids() == ["b", "a", "c"]
+    assert hass_storage[STORE_KEY]["data"]["order"] == ["b", "a", "c"]
+    with pytest.raises(ValueError, match="b"):
+        await store.async_set_order(["b"])
+
+
+async def test_adopting_renames_the_order(hass: HomeAssistant) -> None:
+    """A record stored under a unique id keeps its place under its sub-entry id; a removed room
+    leaves the order."""
+    store = WeekheatStore(hass)
+    await store.async_load()
+    for room_id in ("ulid-new", "gone", "old"):
+        await store.async_save_now(room_id, HELD)
+    await store.async_set_order(["ulid-new", "gone", "old"])
+    await store.async_adopt({"sub-new": "ulid-new", "old": None})
+    assert store.room_ids() == ["sub-new", "old"]
+
+
+async def test_a_store_of_version_1_1_is_read(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """The file before the order existed: its rooms in their stored order."""
+    rooms = encode_store({"b": HELD, "a": HELD}, [])["rooms"]
+    hass_storage[STORE_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORE_KEY,
+        "data": {"rooms": rooms},
+    }
+    store = WeekheatStore(hass)
+    await store.async_load()
+    assert store.room_ids() == ["b", "a"]

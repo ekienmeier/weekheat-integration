@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .runtime.entities import RoomEntity, async_add_room_entities
 from .runtime.entry import WeekheatConfigEntry
+from .runtime.ids import SCHEDULE_KEY
 
 
 async def async_setup_entry(
@@ -28,7 +29,7 @@ async def async_setup_entry(
 class ScheduleSwitch(RoomEntity, SwitchEntity):
     """Whether Weekheat runs the room."""
 
-    key = "schedule"  # its unique id's end and translation key
+    key = SCHEDULE_KEY  # its unique id's end and translation key
     _attr_translation_key = key  # named *Zeitplan* (in German)
     _attr_entity_category = EntityCategory.CONFIG  # a setting of the room, not a control
 

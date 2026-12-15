@@ -6,7 +6,11 @@ entry; it holds no logic. The running parts are in `runtime/`.
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
+from .api import async_setup_api
+from .const import DOMAIN
 from .runtime.entry import WeekheatConfigEntry, async_start
 from .storage.store import WeekheatStore
 
@@ -18,6 +22,14 @@ PLATFORMS = [  # the entities' platforms, one module each
     Platform.SENSOR,
     Platform.SWITCH,
 ]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # Weekheat has no YAML
+
+
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    """Set up what serves every config entry: the frontend's WebSocket commands."""
+    async_setup_api(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:

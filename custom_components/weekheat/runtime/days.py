@@ -19,7 +19,7 @@ from ..domain.days import Day, DaySettings, DaySources, decide_day
 from ..storage.settings import DayOptions
 from .day_sources import calendars, is_workday, read_events, workdays
 
-DAYS_AHEAD: Final = 8  # today and the next 7 days (round 5, point 1)
+DAYS_AHEAD: Final = 14  # today and the next 13 days (round 5, point 1; round 7, point 8)
 REFRESH_MINUTES: Final = (0, 15, 30, 45)  # the minutes of every hour at which the days are decided
 REFRESH_SECOND: Final = 5  # the second of those minutes, after the calendars' own updates
 
@@ -33,6 +33,11 @@ class DayKeeper:
         self._options = options  # the day settings; None: the weekday alone decides
         self._days: tuple[Day, ...] = ()  # the days decided last, from today on
         self._listeners: list[Callable[[], None]] = []  # told when a decision changed
+
+    @property
+    def exceptions_calendar(self) -> str | None:
+        """The calendar with the exceptions; None if there is none."""
+        return self._options.exceptions_calendar if self._options else None
 
     def settings(self) -> DaySettings:
         """The day decision's settings now (the weekday alone without options)."""

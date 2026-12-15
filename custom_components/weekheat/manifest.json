@@ -3,6 +3,7 @@
   "name": "Weekheat",
   "after_dependencies": [
     "automation",
+    "calendar",
     "schedule",
     "script"
   ],
@@ -10,6 +11,9 @@
     "@ekienmeier"
   ],
   "config_flow": true,
+  "dependencies": [
+    "websocket_api"
+  ],
   "documentation": "https://github.com/ekienmeier/weekheat-integration",
   "integration_type": "hub",
   "iot_class": "calculated",

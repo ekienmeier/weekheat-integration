@@ -1,0 +1,239 @@
+{
+  "version": "example",
+  "running": true,
+  "is_admin": true,
+  "limits": {
+    "min_c": 5.0,
+    "max_c": 30.0,
+    "step_c": 0.5,
+    "off_c": 5.0
+  },
+  "rooms": [
+    {
+      "id": "bad",
+      "name": "Bad",
+      "thermostats": [
+        "climate.bad_a",
+        "climate.bad_b"
+      ],
+      "entities": {
+        "climate": "climate.bad",
+        "schedule": "switch.bad_schedule",
+        "back_to_plan": "button.bad_back_to_plan"
+      },
+      "imported": false,
+      "heating_on": true,
+      "scheduled": true,
+      "now": {
+        "status": {
+          "state": "plan",
+          "setpoint_c": 5.0,
+          "current_c": 19.0,
+          "is_heating": false,
+          "is_manual": false,
+          "unreachable": 0
+        },
+        "plan_today": "Werktag",
+        "next_change": {
+          "at": "2026-11-16T06:00:00+01:00",
+          "setpoint_c": 21.0
+        }
+      },
+      "plans": {
+        "plans": [
+          {
+            "id": "werktag",
+            "name": "Werktag",
+            "periods": [
+              {
+                "start": "00:00",
+                "off": true
+              },
+              {
+                "start": "06:00",
+                "temperature": 21.0
+              },
+              {
+                "start": "07:00",
+                "temperature": 17.0
+              },
+              {
+                "start": "17:00",
+                "temperature": 21.0
+              },
+              {
+                "start": "21:00",
+                "temperature": 18.0
+              },
+              {
+                "start": "22:00",
+                "off": true
+              }
+            ]
+          },
+          {
+            "id": "frei",
+            "name": "Freier Tag",
+            "periods": [
+              {
+                "start": "00:00",
+                "off": true
+              },
+              {
+                "start": "07:30",
+                "temperature": 21.0
+              },
+              {
+                "start": "08:30",
+                "temperature": 19.0
+              },
+              {
+                "start": "17:00",
+                "temperature": 21.0
+              },
+              {
+                "start": "21:30",
+                "temperature": 18.0
+              },
+              {
+                "start": "22:30",
+                "off": true
+              }
+            ]
+          }
+        ],
+        "week": {},
+        "free_day": "frei"
+      },
+      "revision": "99c88f0918552431"
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-11-16",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-17",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-18",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-19",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-20",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-21",
+      "label": {
+        "day_type": "free_day",
+        "reason": "reason_weekend",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-22",
+      "label": {
+        "day_type": "free_day",
+        "reason": "reason_weekend",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-23",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-24",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-25",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-26",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-27",
+      "label": {
+        "day_type": "working_day",
+        "reason": "reason_weekday",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-28",
+      "label": {
+        "day_type": "free_day",
+        "reason": "reason_weekend",
+        "words": null,
+        "plan_name": null
+      }
+    },
+    {
+      "date": "2026-11-29",
+      "label": {
+        "day_type": "free_day",
+        "reason": "reason_weekend",
+        "words": null,
+        "plan_name": null
+      }
+    }
+  ]
+}

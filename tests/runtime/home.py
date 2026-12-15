@@ -34,7 +34,7 @@ from custom_components.weekheat.domain.exercise import ExerciseSettings
 from custom_components.weekheat.domain.room import RoomConfig
 from custom_components.weekheat.storage.codec import RoomRecord, encode_store
 from custom_components.weekheat.storage.settings import DayOptions, encode_options, encode_room
-from custom_components.weekheat.storage.store import STORE_KEY, STORE_VERSION
+from custom_components.weekheat.storage.store import STORE_KEY, STORE_MINOR_VERSION, STORE_VERSION
 
 from ..domain.room_sim import STARTER
 from .thermostats import Behaviour, FakeThermostat, async_install
@@ -181,8 +181,13 @@ class Home:
 
     def store(self, rooms: dict[str, RoomRecord]) -> None:
         """Put records into Weekheat's store, before Weekheat starts."""
-        data = encode_store(rooms)
-        self.hass_storage[STORE_KEY] = {"version": STORE_VERSION, "key": STORE_KEY, "data": data}
+        data = encode_store(rooms, list(rooms))
+        self.hass_storage[STORE_KEY] = {
+            "version": STORE_VERSION,
+            "minor_version": STORE_MINOR_VERSION,
+            "key": STORE_KEY,
+            "data": data,
+        }
 
     async def settle(self) -> None:
         """Let every run and write finish that does not wait for the clock.

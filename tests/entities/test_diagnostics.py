@@ -16,12 +16,12 @@ from ..runtime.home import A, Home
 async def test_the_entry_has_the_days_and_every_room(
     home: Home, hass_client: ClientSessionGenerator
 ) -> None:
-    """The options, eight days and Bad with its plans, status and last run."""
+    """The options, 14 days and Bad with its plans, status and last run."""
     entry = await home.start()  # its first run writes Off
     found = await get_diagnostics_for_config_entry(home.hass, hass_client, entry)
     assert found["options"] == dict(entry.options)
     assert isinstance(found["days"], list)
-    assert len(found["days"]) == 8
+    assert len(found["days"]) == 14
     assert isinstance(found["rooms"], dict)
     bad = found["rooms"]["bad"]
     assert isinstance(bad, dict)
