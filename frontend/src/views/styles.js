@@ -1,6 +1,8 @@
-// The page's styles: Home Assistant's theme variables, fixed colours only as fallbacks (F11).
+// The page's styles: its header, sections, rooms and days, with the shared ones and an opened
+// room's.
 
 import { css } from 'lit';
+import { BASE_STYLES } from './base-styles.js';
 import { CONTROL_STYLES } from './control-styles.js';
 import { PLAN_STYLES } from './plan-styles.js';
 
@@ -10,13 +12,6 @@ const PAGE_STYLES = css`
     display: block;
     min-height: 100%;
     background: var(--primary-background-color);
-    color: var(--primary-text-color);
-    font-family: var(--ha-font-family-body, Roboto, sans-serif);
-    --wh-free: var(--success-color, #43a047);
-    --wh-manual: var(--warning-color, #ffa000);
-    --wh-bad: var(--error-color, #db4437);
-    --wh-heat: var(--state-climate-heat-color, #ff8a50);
-    --wh-off: var(--state-climate-off-color, #8a8a8a);
   }
   header {
     display: flex;
@@ -41,16 +36,6 @@ const PAGE_STYLES = css`
     font-size: 1.05rem;
     font-weight: 500;
     margin: 20px 0 8px;
-  }
-  h3 {
-    font-size: 1rem;
-    font-weight: 500;
-    margin: 0;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
   .rooms,
   .days {
@@ -80,12 +65,6 @@ const PAGE_STYLES = css`
     text-align: start;
     cursor: pointer;
   }
-  .state.heat {
-    color: var(--wh-heat);
-  }
-  .message {
-    background: color-mix(in srgb, var(--wh-bad) 18%, transparent);
-  }
   .room,
   .day {
     padding: 10px 14px;
@@ -105,23 +84,12 @@ const PAGE_STYLES = css`
     display: flex;
     gap: 12px;
   }
-  .setpoint {
-    color: var(--wh-heat);
-    font-weight: 500;
-  }
   .room-lines {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
     margin-top: 4px;
     font-size: 0.92em;
-  }
-  .state.manual,
-  .state.window {
-    color: var(--wh-manual);
-  }
-  .state.bad {
-    color: var(--wh-bad);
   }
   .day-button {
     width: 100%;
@@ -151,35 +119,7 @@ const PAGE_STYLES = css`
     grid-column: 3;
     font-size: 0.9em;
   }
-  .dim,
-  .note {
-    color: var(--secondary-text-color);
-  }
-  .notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 12px 0;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--wh-manual) 20%, transparent);
-  }
-  .btn {
-    border: 0;
-    border-radius: 16px;
-    padding: 8px 14px;
-    min-height: 36px;
-    font: inherit;
-    cursor: pointer;
-    background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
-  }
-  :where(button):focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
 `;
 
 /** The page's styles, an opened room's views included. */
-export const STYLES = [PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];
+export const STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];

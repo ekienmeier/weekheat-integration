@@ -123,7 +123,7 @@ read is left out with a warning), `readings.py` (the states a run reads), `room.
 translation files' `common` section; the entry has no entity until the room's entities exist) ,
 `repairs.py` and `exercise.py` (each room in its runner, so its runs wait; Weekheat's own events of
 the exercise's setpoints are not changes by hand; stopped midway, it still gives everything back).
-Still open: `card_reader.py`.
+`card_reader.py` came with the flows (the card import).
 
 | Module | What it does |
 |---|---|
@@ -236,7 +236,7 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 `script.weekheat_day` and `script.weekheat_exercise`. Its thermostats are
 `climate.radiatorthermostat_*`, so the rooms' `climate.<room>` do not clash.
 
-### Frontend (planned)
+### Frontend
 
 Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `tests/api/`);
 step 2, the tooling and a first page, done 2026-12-15 (the page's registration in
@@ -249,7 +249,7 @@ tried in the test instance, also at a phone's width); step 3, the room control, 
 created and deleted, the week read as the runtime reads it); step 5, exceptions on the day list,
 done 2026-12-15 (*The page* below; tried in the test instance: a free day with a note set and
 removed); step 6, *Anordnen*, done 2026-12-15 (*The page* below; tried in the test instance, also
-with the keyboard); the points marked *(W n)* follow round 7 in
+with the keyboard); step 7, the room card, done 2026-12-15 (*The room card* below); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -359,6 +359,24 @@ keyboard can keep moving the same room.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.
+
+As built (step 7): two options, `room` (a room id) and `layout` (`dial`, the default, or
+`sliders`); `config.js` fills the defaults and throws a message Home Assistant shows for anything
+else (guideline F8). The card (`elements/room-card.js`, `views/card.js`) shows the room's name,
+temperature and status, its control, today's plan with a line at the time now, and a link
+*Pläne und Woche* that opens the page at the room's *Plan* (`/weekheat?room=<id>`, through Home
+Assistant's own navigation, `api/navigate.js`). The control is the page's (`views/control.js`):
+with `dial` the dial and the chooser for several thermostats; with `sliders` one slider for a
+room with one thermostat, else a slider *Alle* and one per thermostat (`views/slider.js`, the
+card's slider: − and +, a drag on the bar, the keyboard as a WAI-ARIA slider, the plan's mark).
+Without a room the card asks for one, and it says so when Weekheat is not running or the room is
+gone. The card editor (`elements/room-card-editor.js`, `views/card-editor.js`) offers the rooms
+in their order and the two layouts. The page and every card each follow the snapshot with their
+own subscription (`state/live.js`: store, gateway, bound actions, the minute tick; it ends when
+the element leaves the page); `set hass` renders again only when the language or time zone
+changed, so the card stays cheap. The card is in the card picker (`window.customCards`, in the
+page's language) with a preview. Tried in the test instance: both layouts, a slider step written
+to one thermostat, *Zurück zum Plan*, the link, the editor, a phone's width.
 
 **The sources** (`frontend/src/`): `index.js` defines the elements; `elements/` holds them
 (`panel.js`: Home Assistant's interface and the wiring, `define.js`: `defineElement`); `api/` talks

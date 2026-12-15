@@ -38,6 +38,7 @@ import { VERSION } from '../version.js';
 /**
  * @typedef {object} BaseActions What the views may do on an event.
  * @property {() => void} reload load the page again (after an update of Weekheat)
+ * @property {(id: string) => void} openPage open the page /weekheat at a room's plans
  * @property {() => void} dismiss hide the message of a failed action
  * @property {(id: string) => void} toggleRoom open a room, or close it
  * @property {(room: string, th: string) => void} select choose the thermostat a dial sets

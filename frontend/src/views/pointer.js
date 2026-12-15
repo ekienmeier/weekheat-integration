@@ -1,8 +1,8 @@
-// Dragging the dial, and setting it with the keyboard (WAI-ARIA slider pattern: arrows one step,
-// Page Up and Page Down four, Home and End the ends of the scale). Dragging is never needed:
-// − and + do the same (WCAG 2.2, 2.5.7). Copied from weekheat-card and adapted.
+// Dragging the dial or a slider, and setting them with the keyboard (WAI-ARIA slider pattern:
+// arrows one step, Page Up and Page Down four, Home and End the ends of the scale). Dragging is
+// never needed: − and + do the same (WCAG 2.2, 2.5.7). Copied from weekheat-card and adapted.
 
-import { DIAL, dialValue } from '../domain/dial.js';
+import { DIAL, dialValue, sliderValue } from '../domain/dial.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../state/selectors.js').Scale} Scale */
@@ -78,12 +78,16 @@ function downHandler(model, control, scale) {
 }
 
 /**
+ * @typedef {{down: (e: PointerEvent) => void, move: (e: PointerEvent) => void,
+ *   up: () => void, cancel: () => void, key: (e: KeyboardEvent) => void}} Handlers
+ */
+
+/**
  * The handlers of a dial: grab the ring and drag, let go to write; the keyboard.
  * @param {ViewModel} model
  * @param {{room: string, th: string}} control
  * @param {Scale} scale
- * @returns {{down: (e: PointerEvent) => void, move: (e: PointerEvent) => void,
- *   up: () => void, cancel: () => void, key: (e: KeyboardEvent) => void}}
+ * @returns {Handlers}
  */
 export function dialHandlers(model, control, scale) {
   const { actions } = model;
@@ -94,4 +98,38 @@ export function dialHandlers(model, control, scale) {
   const up = () => actions.endDrag(false);
   const cancel = () => actions.endDrag(true);
   return { down, move, up, cancel, key: keyHandler(model, control, scale) };
+}
+
+/**
+ * The setpoint under a pointer on a slider's bar.
+ * @param {PointerEvent} event
+ * @param {Scale} scale
+ * @returns {number}
+ */
+function onBar(event, scale) {
+  const slider = /** @type {Element} */ (event.currentTarget);
+  const box = /** @type {Element} */ (slider.querySelector('.slider-bar')).getBoundingClientRect();
+  return sliderValue((event.clientX - box.left) / box.width, scale);
+}
+
+/**
+ * The handlers of a slider: press or drag the bar, let go to write; the keyboard.
+ * @param {ViewModel} model
+ * @param {{room: string, th: string}} control
+ * @param {Scale} scale
+ * @returns {Handlers}
+ */
+export function sliderHandlers(model, control, scale) {
+  const { actions } = model;
+  const down = (/** @type {PointerEvent} */ event) => {
+    const target = /** @type {Element} */ (event.target);
+    if (event.button > 0 || !target.closest('.slider-bar')) return;
+    event.preventDefault();
+    /** @type {Element} */ (event.currentTarget).setPointerCapture(event.pointerId);
+    actions.drag({ ...control, value: onBar(event, scale) });
+  };
+  const move = (/** @type {PointerEvent} */ event) =>
+    model.state.drag && actions.drag({ ...control, value: onBar(event, scale) });
+  const ends = { up: () => actions.endDrag(false), cancel: () => actions.endDrag(true) };
+  return { down, move, ...ends, key: keyHandler(model, control, scale) };
 }

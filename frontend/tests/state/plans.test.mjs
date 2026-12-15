@@ -7,6 +7,7 @@ import { addPlan, removePlan, save, templatesOf } from '../../src/state/actions/
 import { isDirty, limitsOf, plansOf, problemsOf, shownPlan } from '../../src/state/drafts.js';
 import { Store } from '../../src/state/store.js';
 import { contextWith, roomIn, SNAPSHOT } from './helpers.mjs';
+import { SHELL } from './helpers.mjs';
 
 /** @typedef {import('../../src/state/view-model.js').Actions} Actions */
 
@@ -19,7 +20,7 @@ const [WORKING, FREE] = SNAPSHOT.rooms[0].plans.plans;
  */
 function setUp() {
   const { ctx, gateway } = contextWith();
-  return { ctx, gateway, actions: bindActions(ctx, () => {}) };
+  return { ctx, gateway, actions: bindActions(ctx, SHELL) };
 }
 
 /** The first period after 00:00 of the example's Werktag. */

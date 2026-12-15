@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { exceptionOf, saveDay } from '../../src/state/actions/days.js';
 import { bindActions } from '../../src/state/actions/index.js';
 import { contextWith, SNAPSHOT } from './helpers.mjs';
+import { SHELL } from './helpers.mjs';
 
 /** @typedef {import('../../src/state/view-model.js').Actions} Actions */
 
@@ -19,7 +20,7 @@ const [FIRST] = SNAPSHOT.days;
 function setUp(days) {
   const { ctx, gateway } = contextWith();
   if (days) ctx.store.received({ ...SNAPSHOT, days });
-  return { ctx, gateway, actions: bindActions(ctx, () => {}) };
+  return { ctx, gateway, actions: bindActions(ctx, SHELL) };
 }
 
 /**

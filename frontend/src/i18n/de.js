@@ -98,4 +98,13 @@ export default {
   move_up: '{room} nach oben',
   move_down: '{room} nach unten',
   error_invalid_order: 'Die Räume haben sich inzwischen geändert; bitte noch einmal.',
+  open_plans: 'Pläne und Woche',
+  pick_room: 'Wähle im Karteneditor einen Raum.',
+  room_gone: 'Diesen Raum gibt es nicht mehr. Wähle im Karteneditor einen anderen.',
+  card_name: 'Weekheat-Raum',
+  card_description: 'Ein Raum von Weekheat: Steuerung, Status und der Plan von heute.',
+  card_room: 'Raum',
+  card_layout: 'Darstellung',
+  layout_dial: 'Regler',
+  layout_sliders: 'Schieberegler',
 };

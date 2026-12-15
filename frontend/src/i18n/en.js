@@ -99,4 +99,13 @@ export default {
   move_up: 'Move {room} up',
   move_down: 'Move {room} down',
   error_invalid_order: 'The rooms changed meanwhile; try again.',
+  open_plans: 'Plans and week',
+  pick_room: 'Choose a room in the card editor.',
+  room_gone: 'This room no longer exists. Choose another in the card editor.',
+  card_name: 'Weekheat room',
+  card_description: 'A Weekheat room: its control, status and today’s plan.',
+  card_room: 'Room',
+  card_layout: 'Layout',
+  layout_dial: 'Dial',
+  layout_sliders: 'Sliders',
 };

@@ -1,5 +1,5 @@
 // Copied from weekheat-card (src/domain/dial.js).
-// Geometry of the dial (a 270° arc): from a setpoint to a position and back.
+// Geometry of the dial (a 270° arc) and of the slider: from a setpoint to a position and back.
 
 /**
  * The dial: a 270° arc in a 200 × 200 box, from bottom left (135°, 0 is right, clockwise) to
@@ -77,4 +77,24 @@ export function dialValue(x, y, scale) {
   let along = (((degrees - DIAL.start) % 360) + 360) % 360;
   if (along > DIAL.sweep) along = along > DIAL.sweep + (360 - DIAL.sweep) / 2 ? 0 : DIAL.sweep;
   return snap(scale.low + (along / DIAL.sweep) * (scale.high - scale.low), scale);
+}
+
+/**
+ * The setpoint at a fraction of the slider's bar (0 left end, 1 right end), rounded to the step.
+ * @param {number} fraction
+ * @param {{low: number, high: number, step: number}} scale
+ * @returns {number}
+ */
+export function sliderValue(fraction, scale) {
+  return snap(scale.low + clamp(fraction, 0, 1) * (scale.high - scale.low), scale);
+}
+
+/**
+ * The position of a setpoint on the slider's bar, in percent.
+ * @param {number} value
+ * @param {{low: number, high: number}} scale
+ * @returns {string} with two decimals, e.g. "48.00"
+ */
+export function sliderPercent(value, { low, high }) {
+  return clamp(((value - low) / (high - low)) * 100, 0, 100).toFixed(2);
 }

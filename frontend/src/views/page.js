@@ -26,7 +26,7 @@ function messageText(model, { code, words }) {
  * @param {ViewModel} model
  * @returns {unknown}
  */
-function notice(model) {
+export function noticeView(model) {
   const { text } = model;
   if (model.outdated)
     return html`<div class="notice" role="alert">
@@ -95,5 +95,5 @@ function content(model) {
  */
 export function pageView(model, menu) {
   return html`<header>${menu}<h1>${model.text.title}</h1></header>
-    <main>${notice(model)}${content(model)}</main>`;
+    <main>${noticeView(model)}${content(model)}</main>`;
 }

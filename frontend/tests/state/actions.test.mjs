@@ -22,7 +22,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 function setUp(room = {}) {
   const { ctx, gateway } = contextWith({ room });
   let reloaded = 0;
-  const actions = bindActions(ctx, () => (reloaded += 1));
+  const actions = bindActions(ctx, { reload: () => (reloaded += 1), navigate: () => {} });
   return { ctx, gateway, actions, reloaded: () => reloaded };
 }
 

@@ -3,17 +3,12 @@
 // Home Assistant's menu button.
 
 import { LitElement, html, nothing } from 'lit';
-import { Gateway } from '../api/gateway.js';
-import { flush } from '../state/actions/control.js';
-import { bindActions } from '../state/actions/index.js';
-import { makeContext } from '../state/context.js';
-import { Store } from '../state/store.js';
+import { showRoom } from '../state/actions/rooms.js';
+import { Live } from '../state/live.js';
 import { viewModel } from '../state/view-model.js';
 import { pageView } from '../views/page.js';
 import { STYLES } from '../views/styles.js';
-
-/** How often the page renders again for the time (today, the next change), in ms. */
-const TICK_MS = 60 * 1000;
+import { navigate } from '../api/navigate.js';
 
 /** The page /weekheat. */
 export class WeekheatPanel extends LitElement {
@@ -37,15 +32,7 @@ export class WeekheatPanel extends LitElement {
     this.route = undefined;
     /** @type {unknown} Home Assistant's panel configuration; unused */
     this.panel = undefined;
-    this.store = new Store();
-    this.gateway = new Gateway();
-    /** @type {Promise<() => Promise<void>> | null} the running subscription */
-    this.subscription = null;
-    /** @type {ReturnType<typeof setInterval> | null} */
-    this.timer = null;
-    this.context = makeContext(this.store, this.gateway);
-    this.actions = bindActions(this.context, () => location.reload());
-    this.store.subscribe(() => this.requestUpdate());
+    this.live = new Live({ reload: () => location.reload(), navigate }, () => this.requestUpdate());
   }
 
   /**
@@ -56,42 +43,24 @@ export class WeekheatPanel extends LitElement {
     if (changed.has('hass')) this.start();
   }
 
-  /** On the page: subscribe and tick. */
+  /** On the page: subscribe and tick; a room card's link opens its room's plans. */
   connectedCallback() {
     super.connectedCallback();
+    const room = new URLSearchParams(location.search).get('room');
+    if (room) showRoom(this.live.context, room, 'plan');
     this.start();
   }
 
   /** Off the page: end the subscription and the timer. */
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.stop();
+    // Not awaited: the element is gone; a failed unsubscribe only logs in Home Assistant.
+    this.live.stop().catch((error) => console.warn('Weekheat:', error));
   }
 
-  /** Subscribe and start the timer, once on the page and given Home Assistant. */
+  /** Subscribe once on the page and given Home Assistant. */
   start() {
-    if (this.hass) this.gateway.use(this.hass);
-    if (!this.isConnected || !this.hass || this.subscription) return;
-    /** @param {unknown} error */
-    const failed = (error) => {
-      console.warn('Weekheat:', error);
-      this.store.failed(error);
-    };
-    this.subscription = this.gateway.subscribe((snapshot) => this.store.received(snapshot), failed);
-    // Refused: the page shows it, and subscribes again when it is next attached.
-    this.subscription.catch(failed);
-    this.timer = setInterval(() => this.requestUpdate(), TICK_MS);
-  }
-
-  /** Write what waits, end the subscription and the timers. */
-  async stop() {
-    flush(this.context);
-    this.context.timers.cancelAll();
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    const subscription = this.subscription;
-    this.subscription = null;
-    if (subscription) await (await subscription)();
+    if (this.isConnected && this.hass) this.live.start(this.hass);
   }
 
   /**
@@ -100,8 +69,8 @@ export class WeekheatPanel extends LitElement {
    */
   render() {
     if (!this.hass) return nothing;
-    const sources = { state: this.store.state, hass: this.hass, now: new Date() };
-    const model = viewModel(sources, this.actions);
+    const sources = { state: this.live.store.state, hass: this.hass, now: new Date() };
+    const model = viewModel(sources, this.live.actions);
     const menu = this.narrow
       ? html`<ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>`
       : nothing;

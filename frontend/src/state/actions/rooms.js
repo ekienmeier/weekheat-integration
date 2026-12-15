@@ -75,3 +75,14 @@ export async function backToPlan(ctx, id) {
   ctx.store.update({ pending: null, drag: null });
   return attempt(ctx, () => ctx.gateway.backToPlan(entity));
 }
+
+/**
+ * Open a room at one of its views (the page opened from a room card's link).
+ * @param {Context} ctx
+ * @param {string} id
+ * @param {import('../store.js').Tab} tab
+ */
+export function showRoom(ctx, id, tab) {
+  const { ui } = ctx.store.state;
+  ctx.store.updateUi({ open: id, tab: { ...ui.tab, [id]: tab }, arranging: false });
+}

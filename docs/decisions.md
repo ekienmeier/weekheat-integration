@@ -310,7 +310,7 @@ All ten suggestions accepted. The plan is in [design.md](design.md), *Code → S
 ## 2026-12-15: The frontend (round 7)
 
 All ten suggestions accepted, point 6 changed: rooms can be reordered from the start. The plan is
-in [design.md](design.md), *Code → Frontend (planned)*.
+in [design.md](design.md), *Code → Frontend*.
 
 1. **Loading.** One bundle in the integration, served by it: the sidebar page "Weekheat"
    (`/weekheat`, icon `mdi:radiator`, for every user) and, loaded on every page, the room card, so

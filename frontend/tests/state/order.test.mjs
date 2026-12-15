@@ -5,6 +5,7 @@ import { bindActions } from '../../src/state/actions/index.js';
 import { moved, moveRoom } from '../../src/state/actions/order.js';
 import { roomsInOrder } from '../../src/state/selectors.js';
 import { contextWith, SNAPSHOT } from './helpers.mjs';
+import { SHELL } from './helpers.mjs';
 
 /** The example snapshot with three rooms: a, b and c. */
 const THREE = {
@@ -41,7 +42,7 @@ test('a room moves up or down, never past an end', () => {
 
 test('arranging closes the opened room, and Done ends it', () => {
   const { ctx } = setUp();
-  const actions = bindActions(ctx, () => {});
+  const actions = bindActions(ctx, SHELL);
   actions.toggleRoom('a');
   actions.toggleArranging();
   assert.deepEqual([ctx.store.state.ui.arranging, ctx.store.state.ui.open], [true, null]);

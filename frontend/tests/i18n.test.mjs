@@ -8,9 +8,9 @@ import { fill, languageOf, textsFor } from '../src/i18n/text.js';
 
 /**
  * Keys used through a computed name: `state_${state}`, the days' reasons, a room's tabs, the
- * plans' problems and Weekheat's error codes.
+ * plans' problems, Weekheat's error codes and the card's layouts.
  */
-const COMPUTED = /^(state_|reason_|tab_|problem_|error_)/;
+const COMPUTED = /^(state_|reason_|tab_|problem_|error_|layout_)/;
 
 /**
  * Every source file's text, joined.

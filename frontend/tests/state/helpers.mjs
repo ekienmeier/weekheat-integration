@@ -138,3 +138,6 @@ export function roomIn(ctx) {
 }
 
 /** @typedef {import('../../src/api/gateway.js').Gateway} Gateway */
+
+/** A shell that does nothing: no reload, no navigation. */
+export const SHELL = { reload: () => {}, navigate: () => {} };

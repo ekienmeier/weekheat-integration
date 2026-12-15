@@ -27,14 +27,21 @@ import {
 } from './rooms.js';
 
 /**
- * The actions of a context; `reload` loads the page again.
+ * @typedef {object} Shell What the actions ask of the element that shows them.
+ * @property {() => void} reload load the page again (after an update of Weekheat)
+ * @property {(path: string) => void} navigate go to another page of Home Assistant
+ */
+
+/**
+ * The actions of a context.
  * @param {import('../context.js').Context} ctx
- * @param {() => void} reload
+ * @param {Shell} shell
  * @returns {import('../view-model.js').Actions}
  */
-export function bindActions(ctx, reload) {
+export function bindActions(ctx, shell) {
   return {
-    reload,
+    reload: shell.reload,
+    openPage: (id) => shell.navigate(`/weekheat?room=${encodeURIComponent(id)}`),
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
@@ -50,7 +57,7 @@ export function bindActions(ctx, reload) {
 /**
  * The control's actions of a context.
  * @param {import('../context.js').Context} ctx
- * @returns {Omit<import('../view-model.js').BaseActions, 'reload' | 'dismiss'>}
+ * @returns {Omit<import('../view-model.js').BaseActions, 'reload' | 'dismiss' | 'openPage'>}
  */
 function controlActions(ctx) {
   return {

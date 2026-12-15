@@ -1,10 +1,13 @@
-// An opened room: the thermostat chooser (several thermostats), the dial for the room or the one
-// chosen, each thermostat's values, and the room's switches: heating, Zeitplan, Zurück zum Plan.
+// A room's control, on the page and the room card: in the dial layout the thermostat chooser
+// (several thermostats), the dial for the room or the one chosen and each thermostat's values; in
+// the sliders layout one slider for the room and one per thermostat; then the room's switches:
+// heating, Zeitplan, Zurück zum Plan.
 
 import { html, nothing } from 'lit';
 import { formatNumber, formatTemp } from '../domain/format.js';
 import { canSet, differingValues, selectedOf, shownValue } from '../state/selectors.js';
 import { dialView } from './dial.js';
+import { sliderView } from './slider.js';
 import { roomLook, thermostatLook } from './status.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
@@ -12,12 +15,13 @@ import { roomLook, thermostatLook } from './status.js';
 /** @typedef {import('../api/messages.js').ThermostatMessage} ThermostatMessage */
 
 /**
- * The dial of the whole room: its status, its setpoint or the thermostats' differing ones.
+ * What the whole room's dial or slider shows: its status, its setpoint or the thermostats'
+ * differing ones.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {import('./dial.js').DialShown}
  */
-function roomDial(model, room) {
+function roomShown(model, room) {
   const { state, format } = model;
   const status = room.now.status;
   const values = differingValues(state, room);
@@ -34,13 +38,13 @@ function roomDial(model, room) {
 }
 
 /**
- * The dial of one thermostat: its own setpoint and temperature.
+ * What one thermostat's dial or slider shows: its own setpoint and temperature.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @param {ThermostatMessage} thermostat
  * @returns {import('./dial.js').DialShown}
  */
-function thermostatDial(model, room, thermostat) {
+function thermostatShown(model, room, thermostat) {
   const own = thermostat.status;
   return {
     control: { room: room.id, th: own.entity_id },
@@ -54,6 +58,27 @@ function thermostatDial(model, room, thermostat) {
 }
 
 /**
+ * One choice of the chooser: a thermostat with its setpoint, or All (null).
+ * @param {ViewModel} model
+ * @param {{room: string, selected: string}} at the room, and the thermostat chosen ('' All)
+ * @param {ThermostatMessage | null} each
+ * @returns {unknown}
+ */
+function choiceButton(model, { room, selected }, each) {
+  const th = each?.status.entity_id ?? '';
+  const value = each?.status.setpoint_c;
+  const look = each?.status.is_manual ? 'manual' : 'dim';
+  const shown =
+    value == null
+      ? nothing
+      : html`<span class=${look}>${formatNumber(value, model.format)}°</span>`;
+  const name = each?.name ?? model.text.all_thermostats;
+  return html`<button class=${th === selected ? 'on' : ''} aria-pressed=${th === selected}
+    title=${name} @click=${() => model.actions.select(room, th)}>
+    <span class="name">${name}</span>${shown}</button>`;
+}
+
+/**
  * The chooser above the dial: All, then each thermostat with its setpoint.
  * @param {ViewModel} model
  * @param {RoomMessage} room
@@ -61,18 +86,9 @@ function thermostatDial(model, room, thermostat) {
  * @returns {unknown}
  */
 function chooser(model, room, selected) {
-  const { text, format, actions } = model;
-  const choice = (/** @type {ThermostatMessage | null} */ each) => {
-    const th = each?.status.entity_id ?? '';
-    const value = each?.status.setpoint_c;
-    const look = each?.status.is_manual ? 'manual' : 'dim';
-    const shown =
-      value == null ? nothing : html`<span class=${look}>${formatNumber(value, format)}°</span>`;
-    return html`<button class=${th === selected ? 'on' : ''} aria-pressed=${th === selected}
-      @click=${() => actions.select(room.id, th)}>
-      <span class="name">${each?.name ?? text.all_thermostats}</span>${shown}</button>`;
-  };
-  return html`<div class="thermostats" role="group" aria-label=${text.pick_thermostat}>
+  const at = { room: room.id, selected };
+  const choice = (/** @type {ThermostatMessage | null} */ each) => choiceButton(model, at, each);
+  return html`<div class="thermostats" role="group" aria-label=${model.text.pick_thermostat}>
     ${[null, ...room.now.thermostats].map(choice)}</div>`;
 }
 
@@ -139,18 +155,45 @@ function switches(model, room) {
 }
 
 /**
- * An opened room's control.
+ * The dial layout: the chooser, the dial for the room or the thermostat chosen, the thermostats.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
  */
-export function controlView(model, room) {
+function dialLayout(model, room) {
   const several = room.now.thermostats.length > 1;
   const selected = selectedOf(model.state, room);
   const chosen = room.now.thermostats.find((each) => each.status.entity_id === selected);
-  const dial = chosen ? thermostatDial(model, room, chosen) : roomDial(model, room);
-  return html`<div class="control">
-    ${several ? chooser(model, room, selected) : nothing}${dialView(model, dial)}
-    ${several ? thermostatList(model, room) : nothing}${switches(model, room)}
-  </div>`;
+  const dial = chosen ? thermostatShown(model, room, chosen) : roomShown(model, room);
+  return html`${several ? chooser(model, room, selected) : nothing}${dialView(model, dial)}
+    ${several ? thermostatList(model, room) : nothing}`;
+}
+
+/**
+ * The sliders layout: one slider for the room, and one per thermostat when there are several.
+ * @param {ViewModel} model
+ * @param {RoomMessage} room
+ * @returns {unknown}
+ */
+function slidersLayout(model, room) {
+  const { thermostats } = room.now;
+  const all = { ...roomShown(model, room), label: model.text.all_thermostats };
+  if (thermostats.length < 2) return sliderView(model, roomShown(model, room), false);
+  const own = (/** @type {ThermostatMessage} */ each) =>
+    sliderView(model, thermostatShown(model, room, each), true);
+  return html`${sliderView(model, all, true)}${thermostats.map(own)}`;
+}
+
+/** @typedef {'dial' | 'sliders'} Layout how a control shows: one dial, or sliders */
+
+/**
+ * A room's control.
+ * @param {ViewModel} model
+ * @param {RoomMessage} room
+ * @param {Layout} [layout]
+ * @returns {unknown}
+ */
+export function controlView(model, room, layout = 'dial') {
+  const shown = layout === 'sliders' ? slidersLayout(model, room) : dialLayout(model, room);
+  return html`<div class="control">${shown}${switches(model, room)}</div>`;
 }
