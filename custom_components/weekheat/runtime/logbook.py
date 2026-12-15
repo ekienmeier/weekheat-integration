@@ -1,16 +1,17 @@
 """The logbook entry of a run: its setpoints and why (decisions.md, round 5, point 3).
 
 One entry per run and room that wrote something, e.g. "Bad: 21 °C – Werktag, ab 06:00", in Home
-Assistant's language; a thermostat that did not report its setpoint is named in the same entry.
+Assistant's language, attached to the room's climate entity (round 2, point 9); a thermostat that
+did not report its setpoint is named in the same entry.
 The texts are in the translation files' `common` section (guideline C7); `domain/report.py` picks
 the reason. The entry is Home Assistant's `logbook_entry` event, which the logbook records.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, NamedTuple
 
-from homeassistant.const import ATTR_DOMAIN, ATTR_NAME, EVENT_LOGBOOK_ENTRY
+from homeassistant.const import ATTR_DOMAIN, ATTR_ENTITY_ID, ATTR_NAME, EVENT_LOGBOOK_ENTRY
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.translation import async_get_translations
 
@@ -26,6 +27,13 @@ DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decima
 LOG_EXERCISE: Final = "log_exercise"  # the text of a room's valve exercise
 PLAN_WORKING_DAY: Final = "plan_working_day"  # a new room's working-day plan's name
 PLAN_FREE_DAY: Final = "plan_free_day"  # a new room's free-day plan's name
+
+
+class Subject(NamedTuple):
+    """Whom a logbook entry is about."""
+
+    name: str  # the room's name
+    entity_id: str | None  # the room's climate entity; None before it is registered
 
 
 @dataclass(frozen=True)
@@ -81,7 +89,7 @@ def run_message(
 
 async def async_log_run(
     hass: HomeAssistant,
-    room_name: str,
+    subject: Subject,
     report: RunReport,
     writes: Sequence[Write],
     not_reported: Sequence[str],
@@ -92,15 +100,17 @@ async def async_log_run(
     if not_reported:
         thermostats = names(hass, not_reported)
         message = texts.text(NOT_REPORTED).format(message=message, thermostats=thermostats)
-    log_entry(hass, room_name, message)
+    log_entry(hass, subject, message)
 
 
-def log_entry(hass: HomeAssistant, room_name: str, message: str) -> None:
+def log_entry(hass: HomeAssistant, subject: Subject, message: str) -> None:
     """Add a logbook entry for a room."""
-    data = {ATTR_NAME: room_name, LOGBOOK_MESSAGE: message, ATTR_DOMAIN: DOMAIN}
+    data = {ATTR_NAME: subject.name, LOGBOOK_MESSAGE: message, ATTR_DOMAIN: DOMAIN}
+    if subject.entity_id is not None:
+        data[ATTR_ENTITY_ID] = subject.entity_id
     hass.bus.async_fire(EVENT_LOGBOOK_ENTRY, data)
 
 
-async def async_log_text(hass: HomeAssistant, room_name: str, key: str) -> None:
+async def async_log_text(hass: HomeAssistant, subject: Subject, key: str) -> None:
     """Add a logbook entry for a room with one of Weekheat's texts."""
-    log_entry(hass, room_name, (await async_texts(hass)).text(key))
+    log_entry(hass, subject, (await async_texts(hass)).text(key))

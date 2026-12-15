@@ -40,7 +40,7 @@ from .thermostats import Behaviour, FakeThermostat, async_install
 
 A, B = "climate.bad_a", "climate.bad_b"  # the room's thermostats
 KUECHE = "climate.kueche"  # a thermostat in no room yet
-WINDOW = "binary_sensor.bad_window"  # its window
+WINDOW = "binary_sensor.bad_window_contact"  # its window
 WORKDAY = "binary_sensor.workday_sensor"  # the Workday sensor
 EXCEPTIONS = "calendar.weekheat_ausnahmen"  # the exceptions calendar
 FAMILY = "calendar.familie"  # a keyword calendar

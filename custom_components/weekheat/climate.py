@@ -13,17 +13,14 @@ from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import ClimateEntityFeature, HVACAction, HVACMode
 from homeassistant.const import ATTR_TEMPERATURE, Platform, UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
 from .domain.constants import MAX_C, MIN_C, PLAN_STEP_C
 from .domain.manual import HeatingOffError
-from .runtime.entities import RoomEntity, async_entity_id
+from .runtime.entities import RoomEntity, async_add_room_entities, refusal
 from .runtime.entry import WeekheatConfigEntry
-from .runtime.room import RoomPausedError, RoomRunner
-
-KEY = "room"  # the entity's key: the room itself
+from .runtime.ids import MAIN_KEY
+from .runtime.room import RoomPausedError
 
 
 async def async_setup_entry(
@@ -32,14 +29,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """A climate entity for each room."""
-    for room_id, room in entry.runtime_data.rooms.items():
-        entity_id = await async_entity_id(hass, room, Platform.CLIMATE, KEY)
-        async_add_entities([RoomClimate(room, entity_id)], config_subentry_id=room_id)
+    await async_add_room_entities(hass, entry, async_add_entities, Platform.CLIMATE, [RoomClimate])
 
 
 class RoomClimate(RoomEntity, ClimateEntity):
     """A room as one thermostat."""
 
+    key = MAIN_KEY  # its unique id's end: the room itself
     _attr_name = None  # named like the room
     _attr_temperature_unit = UnitOfTemperature.CELSIUS  # setpoints and readings in °C
     _attr_min_temp = MIN_C  # the lowest setpoint a manual change sets
@@ -52,10 +48,6 @@ class RoomClimate(RoomEntity, ClimateEntity):
         | ClimateEntityFeature.TURN_ON
         | ClimateEntityFeature.TURN_OFF
     )
-
-    def __init__(self, room: RoomRunner, entity_id: str) -> None:
-        """The climate entity of a room."""
-        super().__init__(room, KEY, entity_id)
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -90,13 +82,9 @@ class RoomClimate(RoomEntity, ClimateEntity):
         try:
             self.room.set_setpoint(float(kwargs[ATTR_TEMPERATURE]))
         except HeatingOffError as error:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="heating_off"
-            ) from error
+            raise refusal("heating_off") from error
         except RoomPausedError as error:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="paused"
-            ) from error
+            raise refusal("paused") from error
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Heat or off: the room's heating switch."""

@@ -167,6 +167,40 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "window": {
+        "name": "Fenster"
+      }
+    },
+    "button": {
+      "back_to_plan": {
+        "name": "Zurück zum Plan"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "paused": "Pausiert",
+          "exercise": "Ventilpflege",
+          "off": "Aus",
+          "window": "Fenster offen",
+          "warm_enough": "Warm genug",
+          "unreachable": "Nicht erreichbar",
+          "manual": "Von Hand geändert",
+          "plan": "Nach Plan"
+        }
+      },
+      "plan_today": {
+        "name": "Plan heute"
+      },
+      "next_change": {
+        "name": "Nächste Änderung"
+      },
+      "next_temperature": {
+        "name": "Nächste Temperatur"
+      }
+    },
     "switch": {
       "schedule": {
         "name": "Zeitplan"
@@ -178,7 +212,7 @@
       "message": "Die Heizung des Raums ist ausgeschaltet. Schalte sie ein, um eine Temperatur einzustellen."
     },
     "paused": {
-      "message": "Weekheat steuert diesen Raum nicht: sein Zeitplan ist aus. Schalte ihn ein, um hier eine Temperatur einzustellen."
+      "message": "Weekheat steuert diesen Raum nicht: sein Zeitplan ist aus. Schalte ihn zuerst ein."
     }
   }
 }

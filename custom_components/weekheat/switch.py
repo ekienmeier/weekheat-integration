@@ -10,11 +10,8 @@ from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .runtime.entities import RoomEntity, async_entity_id
+from .runtime.entities import RoomEntity, async_add_room_entities
 from .runtime.entry import WeekheatConfigEntry
-from .runtime.room import RoomRunner
-
-KEY = "schedule"  # the entity's key and translation key
 
 
 async def async_setup_entry(
@@ -23,20 +20,17 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """A switch *Zeitplan* for each room."""
-    for room_id, room in entry.runtime_data.rooms.items():
-        entity_id = await async_entity_id(hass, room, Platform.SWITCH, KEY)
-        async_add_entities([ScheduleSwitch(room, entity_id)], config_subentry_id=room_id)
+    await async_add_room_entities(
+        hass, entry, async_add_entities, Platform.SWITCH, [ScheduleSwitch]
+    )
 
 
 class ScheduleSwitch(RoomEntity, SwitchEntity):
     """Whether Weekheat runs the room."""
 
-    _attr_translation_key = KEY  # named *Zeitplan* (in German)
+    key = "schedule"  # its unique id's end and translation key
+    _attr_translation_key = key  # named *Zeitplan* (in German)
     _attr_entity_category = EntityCategory.CONFIG  # a setting of the room, not a control
-
-    def __init__(self, room: RoomRunner, entity_id: str) -> None:
-        """The switch of a room."""
-        super().__init__(room, KEY, entity_id)
 
     @property
     def is_on(self) -> bool:

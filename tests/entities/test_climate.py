@@ -2,7 +2,7 @@
 
 import pytest
 from homeassistant.components.climate.const import HVACAction, HVACMode
-from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE, EVENT_LOGBOOK_ENTRY
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
@@ -105,3 +105,15 @@ async def test_the_room_is_a_device_in_its_area(home: Home) -> None:
     assert device is not None
     assert (device.name, device.area_id, device.identifiers) == ("Bad", area.id, {(DOMAIN, "bad")})
     assert device.config_entry_id == entry.entry_id
+
+
+async def test_the_logbook_entries_belong_to_the_room(home: Home) -> None:
+    """A run's entry is attached to the room's climate entity."""
+    attached: list[str | None] = []
+    home.hass.bus.async_listen(
+        EVENT_LOGBOOK_ENTRY, lambda event: attached.append(event.data.get(ATTR_ENTITY_ID))
+    )
+    await home.start()
+    attached.clear()
+    await home.at("06:00")
+    assert attached == [ROOM]

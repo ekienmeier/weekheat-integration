@@ -10,7 +10,13 @@ from homeassistant.core import HomeAssistant
 from .runtime.entry import WeekheatConfigEntry, async_start
 from .storage.store import WeekheatStore
 
-PLATFORMS = [Platform.CLIMATE, Platform.SWITCH]  # the entities' platforms, one module each
+PLATFORMS = [  # the entities' platforms, one module each
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CLIMATE,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> bool:

@@ -167,6 +167,40 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "window": {
+        "name": "Window"
+      }
+    },
+    "button": {
+      "back_to_plan": {
+        "name": "Back to plan"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "paused": "Paused",
+          "exercise": "Valve exercise",
+          "off": "Off",
+          "window": "Window open",
+          "warm_enough": "Warm enough",
+          "unreachable": "Unreachable",
+          "manual": "Changed by hand",
+          "plan": "As planned"
+        }
+      },
+      "plan_today": {
+        "name": "Plan today"
+      },
+      "next_change": {
+        "name": "Next change"
+      },
+      "next_temperature": {
+        "name": "Next temperature"
+      }
+    },
     "switch": {
       "schedule": {
         "name": "Schedule"
@@ -178,7 +212,7 @@
       "message": "The room's heating is switched off. Switch it on to set a temperature."
     },
     "paused": {
-      "message": "Weekheat does not run this room: its Zeitplan is off. Switch it on to set a temperature here."
+      "message": "Weekheat does not run this room: its Schedule is off. Switch it on first."
     }
   }
 }

@@ -3,7 +3,7 @@
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
 (*Code → Domain*), its data stored (*Code → Storage*), the rooms run (*Code → Runtime*), and Weekheat
 and its rooms are set up through Devices & services, with the import from weekheat-card (*Code →
-Surfaces*), each room with its climate entity and its switch *Zeitplan*; the other entities are
+Surfaces*), each room with its entities; the home device, its calendar and the frontend are
 next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
@@ -142,7 +142,10 @@ same place the reader looks): the card reader, the setup, *Configure* and the ro
 (`flows/forms.py` has the fields, `flows/importing.py` the import both use). The import was tried in
 the test instance *(F 9)*, see *Testing*. Done 2026-12-14 (tests in `tests/entities/`, the test
 home's thermostats are climate entities on a test platform): the room's climate entity and its
-switch *Zeitplan*. Open: the leftovers' Repairs issue *(F 10)* and the other entities.
+switch *Zeitplan*; 2026-12-15 its sensors, *Fenster* and *Zurück zum Plan*, and the logbook
+entries attached to the climate entity. Open: the home device "Weekheat" with its sensors and
+calendar (round 2, points 6 and 7), diagnostics (point 10) and the leftovers' Repairs issue
+*(F 10)*.
 
 Each room is a device named like the room, in the area of the same name if there is one (none is
 created); its entities' unique ids are the room's sub-entry id and the entity's key
@@ -160,6 +163,20 @@ room changed (`RoomRunner.add_listener`), so none of them polls.
   the room at once. Switching it on while the card automation the room was imported from is on
   turns that automation off first, which is the "first time" of round 5, point 5: once it is off,
   nothing more happens.
+- **Sensors:** *Status* (an enum sensor: `domain/status.py`'s state, its states translated),
+  *Plan heute* (the name of today's plan), *Nächste Änderung* (a timestamp) and *Nächste
+  Temperatur* (°C): the plans' next change within the decided days, also while the room is paused
+  or off; unknown if they do not change within them.
+- ***Fenster*** (a window binary sensor, only for a room with windows): on once a window has been
+  open for the room's delay, as the runs count it.
+- ***Zurück zum Plan*** (a button): the plan's setpoint for every thermostat now, written in the
+  background like a setpoint on the climate entity; refused while *Zeitplan* is off, nothing while
+  the heating is off.
+- **Logbook:** a room's entries carry its climate entity, so they show in its logbook.
+
+The entities are thin: `runtime/room_view.py` reads today's plan, the next change and the
+windows from the runner; `runtime/entities.py` adds each platform's entities to every room
+(`RoomEntity.is_for` leaves *Fenster* out of a room without windows).
 
 A flow cannot know a new sub-entry's id, so it stores the room's record under the sub-entry's
 unique id (the card automation's entity id for an imported room, a new ULID otherwise); when
@@ -176,8 +193,9 @@ change of the options or a room reloads Weekheat) reads every change.
 | `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
 | `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |
 | `runtime/entities.py` | What a room's entities share: the device, unique and entity ids, being told of changes |
-| `climate.py`, `switch.py` | The room's climate entity and its switch *Zeitplan* |
-| `sensor.py`, `binary_sensor.py`, `button.py`, `calendar.py` | The other entities of round 2, still open |
+| `runtime/ids.py`, `runtime/room_view.py` | The entities' unique ids (and the climate entity's id for the logbook); what the sensors read |
+| `climate.py`, `switch.py`, `sensor.py`, `binary_sensor.py`, `button.py` | The room's climate entity, *Zeitplan*, sensors, *Fenster* and *Zurück zum Plan* |
+| `calendar.py` and the home device | Still open (round 2, points 6 and 7) |
 
 What live Home Assistant has (read 2026-12-14): four room automations (`automation.weekheat_<room>`,
 blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state helpers, the day script
