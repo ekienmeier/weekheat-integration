@@ -396,6 +396,14 @@ All five suggestions accepted; section 7 of [coding-guidelines.md](coding-guidel
    `custom_components/weekheat/frontend/weekheat.js` (committed). *Accepted.* Why: the
    integration folder holds only what Home Assistant loads; one `tools/check.sh` runs both sides.
 
+## 2026-12-15: `__init__.py` wires the frontend's API
+
+Guideline A2 is amended: `__init__.py` may import `api/`, only to set it up (the WebSocket
+commands and the sidebar page); every other surface still never imports another, and the layer
+test allows exactly this pair. *Why:* Home Assistant calls only `__init__.py` when Weekheat starts,
+so it is the one place that can register them; moving the API into `runtime/` instead would mix
+the frontend's message formats into the layer that runs the heating. Chosen by the owner.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

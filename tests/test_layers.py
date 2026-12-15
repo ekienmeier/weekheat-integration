@@ -4,7 +4,8 @@ Each module of the integration belongs to a layer: `const.py` to "base"; `domain
 `runtime/` each to their own; everything else is a surface: `config_flow.py` together with `flows/`,
 `api/`, and every other top-level module (`__init__.py`, the platforms, repairs, diagnostics) on its
 own. A module imports only from its own layer and the layers below it; surfaces never import each
-other, and nobody imports another module's private (`_name`) names. `domain/` imports nothing from
+other, except that `__init__.py` wires `api/` (decisions.md, *`__init__.py` wires the frontend's
+API*), and nobody imports another module's private (`_name`) names. `domain/` imports nothing from
 Home Assistant and reads no clock (A3).
 """
 
@@ -22,6 +23,7 @@ BELOW = {  # the layers each lower layer may import, besides its own
 }
 SURFACE_BELOW = {"runtime", "storage", "domain", "base"}  # what every surface may import
 GROUP = {"const": "base", "config_flow": "flows"}  # top-level modules that belong to another layer
+WIRED = {("__init__", "api")}  # (surface, surface) pairs where the first sets the second up
 CLOCK = {"now", "utcnow", "today", "time", "monotonic"}  # calls that read the clock (A3)
 
 
@@ -34,7 +36,8 @@ def layer(module: str) -> str:
 
 def is_allowed(importer: str, target: str) -> bool:
     """Whether a module of layer `importer` may import from layer `target`."""
-    return target == importer or target in BELOW.get(importer, SURFACE_BELOW)
+    is_wired = (importer, target) in WIRED
+    return is_wired or target == importer or target in BELOW.get(importer, SURFACE_BELOW)
 
 
 def module_name(path: Path) -> str:
@@ -132,6 +135,14 @@ def test_surfaces_may_not_import_each_other() -> None:
     """The check itself works: a platform importing the config flow is reported."""
     found = violations([(INTEGRATION / "climate.py", "from .config_flow import TITLE\n")])
     assert found == {"climate imports config_flow"}
+
+
+def test_only_init_may_wire_the_api() -> None:
+    """`__init__.py` may import `api/`; a platform may not."""
+    wired = violations([(INTEGRATION / "__init__.py", "from .api import async_setup_api\n")])
+    assert wired == set()
+    found = violations([(INTEGRATION / "sensor.py", "from .api import async_setup_api\n")])
+    assert found == {"sensor imports api"}
 
 
 def test_the_domain_stays_pure() -> None:
