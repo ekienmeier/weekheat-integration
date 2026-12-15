@@ -415,4 +415,30 @@ the frontend's message formats into the layer that runs the heating. Chosen by t
 
 ## Open questions
 
-None at the moment.
+### Round 9: the icon (asked 2026-12-15)
+
+The owner noticed that Weekheat has no icon yet (Devices & services shows a placeholder); it must
+have one before the first release. Suggestions:
+
+1. **Where the icon lives.** In the integration itself: `custom_components/weekheat/brand/`
+   with `icon.png` (256 × 256) and `icon@2x.png` (512 × 512). Home Assistant 2026.10's `brands`
+   integration serves a custom integration's own `brand/` folder (checked in its code:
+   `Integration.has_branding`, `_serve_from_custom_integration`; `logo.png` and the dark variants
+   fall back to `icon.png`). *Suggestion:* this, and no pull request to home-assistant/brands.
+   Why: the minimum version is 2026.10 anyway, the icon ships with each release, and nothing
+   depends on someone else's review. (Whether HACS's store listing shows it is not checked yet.)
+2. **The motif.** A radiator whose seven fins have different heights, like a week's bars: one fin
+   per day, the weekend's two lower. *Suggestion:* this. Why: it says both halves of the name
+   (heat, week), matches the sidebar's `mdi:radiator`, and stays readable at 32 px. Others
+   considered: a flame over seven day marks (flames suggest gas, not radiators); the card's dial
+   with week ticks (too fine at small sizes).
+3. **Colours.** Warm orange to red fins on a transparent background, no text, one version for light
+   and dark themes (only if it reads badly on dark, a `dark_icon.png`). *Suggestion:* this. Why:
+   heating's usual colours, and Home Assistant shows icons on both backgrounds.
+4. **How it is made.** A small script (`tools/brand.py`) draws the icon from a few numbers (the
+   fins' heights, the colours) with Pillow, which the project's `.venv` already has, and writes
+   both PNGs; a test checks that `brand/` holds them in the right sizes. I show you a preview
+   before it is committed. *Suggestion:* this. Why: the
+   icon can be changed and rebuilt by anyone, and nothing new is installed on the Pi.
+5. **A logo too?** No separate `logo.png` for now; it falls back to the icon. *Suggestion:* this.
+   Why: Home Assistant shows the logo only in a few places, and a wordmark can follow later.
