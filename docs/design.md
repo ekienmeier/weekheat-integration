@@ -246,7 +246,9 @@ tried in the test instance, also at a phone's width); step 3, the room control, 
 (a room's row opens its control, *The page* below; tried in the test instance: steps written,
 *Zurück zum Plan* back to the plan's setpoint); step 4, the plan and week editors, done
 2026-12-15 (*The page* below; tried in the test instance: a period changed and saved, a plan
-created and deleted, the week read as the runtime reads it); the points marked *(W n)* follow round 7 in
+created and deleted, the week read as the runtime reads it); step 5, exceptions on the day list,
+done 2026-12-15 (*The page* below; tried in the test instance: a free day with a note set and
+removed); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -338,6 +340,14 @@ uses the room's first plan, as `domain/plans.py` decides. A room's plans and wee
 being saved (`domain/plans.js`, the same problems as `plan_check.py`, which checks again), a save
 refused because the room was saved meanwhile keeps the draft and says so, and a saved draft keeps
 showing until the snapshot has its revision. Weekheat's error codes have the page's own words.
+
+As built (step 5): each day of the day list is a button that opens its exception form
+(`views/day-form.js`, `state/actions/days.js`), filled in with the day's exception: *Wie die Regeln
+entscheiden* (no exception), *Werktag*, *Freier Tag*, or *Plan: <name>* for every room's plan names
+(each once, compared as names are), and a note. Saving sends `weekheat/exception/set` (every user);
+Weekheat writes the calendar event and decides the days again, and the next snapshot shows the day
+marked ✎. A missing or read-only exceptions calendar and an exception over several days are
+refused with the page's own words.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.

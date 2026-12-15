@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   dayPlanOf,
   nameKey,
+  planNames,
   periodProblems,
   plansProblems,
   samePlans,
@@ -138,4 +139,16 @@ test('new plan ids are ULIDs: 26 characters of base 32, ordered by time', () => 
   const id = newPlanId(Date.UTC(2026, 11, 15), zeros);
   assert.match(id, /^[0-9A-HJKMNP-TV-Z]{26}$/);
   assert.ok(newPlanId(Date.UTC(2026, 11, 16), zeros) > id);
+});
+
+test('an exception can name every room’s plans, each name once', () => {
+  const other = {
+    ...ROOM,
+    plans: [
+      { ...PLAN, name: 'werk-tag' },
+      { ...PLAN, name: 'Homeoffice' },
+    ],
+  };
+  assert.deepEqual(planNames([ROOM, other]), ['Werktag', 'Frei', 'Homeoffice']);
+  assert.deepEqual(planNames([{ ...ROOM, plans: [{ ...PLAN, name: ' ' }] }]), []);
 });

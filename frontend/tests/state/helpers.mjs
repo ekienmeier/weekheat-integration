@@ -67,6 +67,15 @@ export class FakeGateway {
   }
 
   /**
+   * @param {string} date
+   * @param {unknown} exception
+   * @returns {Promise<void>}
+   */
+  setException(date, exception) {
+    return this.keep(['exception', date, exception]);
+  }
+
+  /**
    * @param {string} entity
    * @returns {Promise<void>}
    */

@@ -22,7 +22,16 @@
  * @property {{room: string, plan: string, index: number} | null} period the period being edited
  * @property {string | null} renaming the plan whose name is being edited
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
+ * @property {DayForm | null} day the exception form of a day
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
+ */
+
+/**
+ * @typedef {object} DayForm The exception form of a day.
+ * @property {string} date the day, ISO 8601
+ * @property {string} pick what it is made: 'auto' (as the rules decide), 'working', 'free', or
+ *   'plan:<name>' (a working day with that plan)
+ * @property {string} note the exception's note
  */
 
 /**
@@ -60,7 +69,7 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, confirming: null },
+    ui: { ...ui, adding: null, day: null, confirming: null },
     pending: null,
     drag: null,
     drafts: {},

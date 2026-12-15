@@ -740,6 +740,16 @@ var Gateway = class {
     );
     return answer.revision;
   }
+  /**
+   * Make an exception a day's, or remove the day's exception (null): every user may.
+   * @param {string} date ISO 8601
+   * @param {{is_free: boolean, plan_name?: string, note?: string} | null} exception
+   * @returns {Promise<void>}
+   */
+  async setException(date, exception) {
+    if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
+    await this.hass.callWS({ type: "weekheat/exception/set", date, exception });
+  }
 };
 
 // frontend/src/domain/dial.js
@@ -819,7 +829,16 @@ async function attempt(ctx, action) {
     return false;
   }
 }
-var CODES = ["not_running", "unknown_room", "plans_changed", "plans_invalid", "unauthorized"];
+var CODES = [
+  "not_running",
+  "unknown_room",
+  "plans_changed",
+  "plans_invalid",
+  "no_calendar",
+  "read_only",
+  "several_days",
+  "unauthorized"
+];
 function messageOf(error) {
   const { message, code } = (
     /** @type {{message?: unknown, code?: unknown}} */
@@ -876,6 +895,42 @@ function endDrag(ctx, cancelled) {
 }
 function flush(ctx) {
   if (ctx.timers.running.has("pending")) writePending(ctx);
+}
+
+// frontend/src/state/actions/days.js
+function formOf(ctx, date) {
+  const day = ctx.store.state.snapshot?.days.find((each) => each.date === date);
+  const label = day?.label;
+  if (label?.reason !== "reason_exception") return { date, pick: "auto", note: "" };
+  const kind = label.day_type === "free_day" ? "free" : "working";
+  return {
+    date,
+    pick: label.plan_name ? `plan:${label.plan_name}` : kind,
+    note: label.words ?? ""
+  };
+}
+function toggleDay(ctx, date) {
+  const open = ctx.store.state.ui.day;
+  ctx.store.updateUi({ day: open?.date === date ? null : formOf(ctx, date) });
+}
+function editDay(ctx, change) {
+  const open = ctx.store.state.ui.day;
+  if (open) ctx.store.updateUi({ day: { ...open, ...change } });
+}
+function exceptionOf({ pick, note }) {
+  if (pick === "auto") return null;
+  const named = pick.startsWith("plan:") ? { plan_name: pick.slice(5) } : {};
+  const said = note.trim() ? { note: note.trim() } : {};
+  return { is_free: pick === "free", ...named, ...said };
+}
+async function saveDay(ctx) {
+  const form = ctx.store.state.ui.day;
+  if (!form || ctx.store.state.saving) return false;
+  ctx.store.update({ saving: form.date });
+  const saved = await attempt(ctx, () => ctx.gateway.setException(form.date, exceptionOf(form)));
+  ctx.store.update({ saving: null });
+  if (saved) ctx.store.updateUi({ day: null });
+  return saved;
 }
 
 // frontend/src/domain/time.js
@@ -979,6 +1034,12 @@ function plansProblems(room, limits) {
   if (!room.plans.length) return ["no_plan"];
   const periods = room.plans.some((plan) => periodProblems(plan.periods, limits).length);
   return [...nameProblems(room), ...weekProblems(room), ...periods ? ["periods"] : []];
+}
+function planNames(rooms) {
+  const names = rooms.flatMap((room) => room.plans.map((plan) => plan.name));
+  return names.filter(
+    (name, i5) => nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i5
+  );
 }
 function dayPlanOf(room, day) {
   return room.week[day] ?? room.plans[0]?.id;
@@ -1189,7 +1250,10 @@ function bindActions(ctx, reload) {
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
-    ...periodActions(ctx)
+    ...periodActions(ctx),
+    toggleDay: (date) => toggleDay(ctx, date),
+    editDay: (change) => editDay(ctx, change),
+    saveDay: () => void saveDay(ctx)
   };
 }
 function controlActions(ctx) {
@@ -1270,7 +1334,7 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, confirming: null },
+    ui: { ...ui, adding: null, day: null, confirming: null },
     pending: null,
     drag: null,
     drafts: {},
@@ -1474,7 +1538,13 @@ var de_default = {
   error_plans_invalid: "Weekheat hat die Pl\xE4ne nicht gespeichert: sie passen nicht.",
   error_unknown_room: "Diesen Raum gibt es nicht mehr.",
   error_not_running: "Weekheat l\xE4uft nicht.",
-  error_unauthorized: "Das d\xFCrfen nur Administratoren."
+  error_unauthorized: "Das d\xFCrfen nur Administratoren.",
+  as_decided: "Wie die Regeln entscheiden",
+  day_is: "Der Tag ist",
+  note: "Notiz",
+  error_no_calendar: "Es gibt keinen Ausnahmen-Kalender. W\xE4hle einen unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat \u2192 Konfigurieren.",
+  error_read_only: "In den Ausnahmen-Kalender kann nicht geschrieben werden. W\xE4hle unter Weekheat \u2192 Konfigurieren einen lokalen Kalender.",
+  error_several_days: "Dieser Tag geh\xF6rt zu einer mehrt\xE4gigen Ausnahme; \xE4ndere sie im Kalender."
 };
 
 // frontend/src/i18n/en.js
@@ -1558,7 +1628,13 @@ var en_default = {
   error_plans_invalid: "Weekheat did not save the plans: they do not fit.",
   error_unknown_room: "This room no longer exists.",
   error_not_running: "Weekheat is not running.",
-  error_unauthorized: "Only administrators can do that."
+  error_unauthorized: "Only administrators can do that.",
+  as_decided: "As the rules decide",
+  day_is: "The day is",
+  note: "Note",
+  error_no_calendar: "There is no exceptions calendar. Choose one under Settings \u2192 Devices & services \u2192 Weekheat \u2192 Configure.",
+  error_read_only: "The exceptions calendar cannot be written. Choose a Local Calendar under Weekheat \u2192 Configure.",
+  error_several_days: "This day is part of an exception over several days; change it in the calendar."
 };
 
 // frontend/src/i18n/text.js
@@ -1594,6 +1670,58 @@ function viewModel({ state, hass, now }, actions) {
   };
 }
 
+// frontend/src/views/events.js
+function onValue(use) {
+  return (event) => use(
+    /** @type {HTMLInputElement} */
+    event.target.value
+  );
+}
+function onChecked(use) {
+  return (event) => use(
+    /** @type {HTMLInputElement} */
+    event.target.checked
+  );
+}
+
+// frontend/src/views/day-form.js
+function choices(model) {
+  const { text, state } = model;
+  const rooms = (state.snapshot?.rooms ?? []).map((room) => room.plans);
+  const plans = planNames(rooms).map((name) => [`plan:${name}`, `${text.plan}: ${name}`]);
+  return [
+    ["auto", text.as_decided],
+    ["working", text.working_day],
+    ["free", text.free_day],
+    ...plans
+  ];
+}
+function pickButtons(model, form) {
+  const button = ([value, label]) => {
+    const on = form.pick === value;
+    return b2`<button class="pick ${on ? "on" : ""}" aria-pressed=${on}
+      @click=${() => model.actions.editDay({ pick: value })}>${label}</button>`;
+  };
+  return b2`<div class="picks" role="group" aria-label=${model.text.day_is}>
+    ${choices(model).map(button)}</div>`;
+}
+function noteField(model, form) {
+  if (form.pick === "auto") return A;
+  const note = onValue((value) => model.actions.editDay({ note: value }));
+  return b2`<label class="field">${model.text.note}
+    <input type="text" .value=${form.note} @input=${note} /></label>`;
+}
+function dayForm(model, form) {
+  const { text, actions, state } = model;
+  const saving = state.saving === form.date;
+  return b2`<div class="panel">${pickButtons(model, form)}${noteField(model, form)}
+    <div class="actions"><span class="grow"></span>
+      <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
+      <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>
+        ${saving ? text.saving : text.save}</button></div>
+  </div>`;
+}
+
 // frontend/src/views/days.js
 var DAY_MS = 24 * 60 * 60 * 1e3;
 function dayName(model, date) {
@@ -1607,15 +1735,24 @@ function reasonOf(model, day) {
   const { reason, words, plan_name: plan } = day.label;
   return [model.text[reason], words, plan].filter(Boolean).join(" \xB7 ");
 }
-function dayView(model, day) {
+function dayRow(model, day) {
   const { text, format } = model;
   const free = day.label.day_type === "free_day";
   const reason = reasonOf(model, day);
-  return b2`<li class="day ${free ? "free" : ""}">
-    <span class="day-name">${dayName(model, day.date)}</span>
+  const exception = day.label.reason === "reason_exception" ? "exception" : "";
+  return b2`<span class="day-name">${dayName(model, day.date)}</span>
     <span class="dim">${formatDayMonth(day.date, format)}</span>
-    <span class="day-type">${free ? text.free_day : text.working_day}</span>
-    ${reason ? b2`<span class="dim day-reason">${reason}</span>` : A}
+    <span class="day-type ${exception}">${free ? text.free_day : text.working_day}</span>
+    ${reason ? b2`<span class="dim day-reason">${reason}</span>` : A}`;
+}
+function dayView(model, day) {
+  const form = model.state.ui.day;
+  const open = form?.date === day.date;
+  const free = day.label.day_type === "free_day";
+  return b2`<li class="day ${free ? "free" : ""}">
+    <button class="day-button" aria-expanded=${open}
+      @click=${() => model.actions.toggleDay(day.date)}>${dayRow(model, day)}</button>
+    ${open && form ? dayForm(model, form) : A}
   </li>`;
 }
 function daysView(model, days) {
@@ -1867,20 +2004,6 @@ function controlView(model, room) {
     ${several ? chooser(model, room, selected) : A}${dialView(model, dial)}
     ${several ? thermostatList(model, room) : A}${switches(model, room)}
   </div>`;
-}
-
-// frontend/src/views/events.js
-function onValue(use) {
-  return (event) => use(
-    /** @type {HTMLInputElement} */
-    event.target.value
-  );
-}
-function onChecked(use) {
-  return (event) => use(
-    /** @type {HTMLInputElement} */
-    event.target.checked
-  );
 }
 
 // frontend/src/views/chart.js
@@ -2797,7 +2920,15 @@ var PAGE_STYLES = i`
   .state.bad {
     color: var(--wh-bad);
   }
-  .day {
+  .day-button {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
     display: grid;
     grid-template-columns: 5.5em 4em 1fr;
     gap: 2px 8px;
@@ -2808,6 +2939,10 @@ var PAGE_STYLES = i`
   }
   .day.free .day-type {
     color: var(--wh-free);
+  }
+  .day-type.exception::after {
+    content: ' ✎';
+    color: var(--wh-manual);
   }
   .day-reason {
     grid-column: 3;

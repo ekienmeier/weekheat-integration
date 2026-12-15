@@ -112,7 +112,15 @@ const PAGE_STYLES = css`
   .state.bad {
     color: var(--wh-bad);
   }
-  .day {
+  .day-button {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
     display: grid;
     grid-template-columns: 5.5em 4em 1fr;
     gap: 2px 8px;
@@ -123,6 +131,10 @@ const PAGE_STYLES = css`
   }
   .day.free .day-type {
     color: var(--wh-free);
+  }
+  .day-type.exception::after {
+    content: ' ✎';
+    color: var(--wh-manual);
   }
   .day-reason {
     grid-column: 3;

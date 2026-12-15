@@ -1,6 +1,7 @@
 // The actions bound to a context: what the views call on an event (guideline F7).
 
 import { dismiss } from './attempt.js';
+import { editDay, saveDay, toggleDay } from './days.js';
 import { dragTo, endDrag, setTarget, stepTarget, WRITE_DELAY } from './control.js';
 import { addPeriod, deletePeriod, setName, setOff, setStart, stepPeriod } from './periods.js';
 import {
@@ -37,6 +38,9 @@ export function bindActions(ctx, reload) {
     ...controlActions(ctx),
     ...planActions(ctx),
     ...periodActions(ctx),
+    toggleDay: (date) => toggleDay(ctx, date),
+    editDay: (change) => editDay(ctx, change),
+    saveDay: () => void saveDay(ctx),
   };
 }
 

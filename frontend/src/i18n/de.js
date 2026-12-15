@@ -86,4 +86,12 @@ export default {
   error_unknown_room: 'Diesen Raum gibt es nicht mehr.',
   error_not_running: 'Weekheat läuft nicht.',
   error_unauthorized: 'Das dürfen nur Administratoren.',
+  as_decided: 'Wie die Regeln entscheiden',
+  day_is: 'Der Tag ist',
+  note: 'Notiz',
+  error_no_calendar:
+    'Es gibt keinen Ausnahmen-Kalender. Wähle einen unter Einstellungen → Geräte & Dienste → Weekheat → Konfigurieren.',
+  error_read_only:
+    'In den Ausnahmen-Kalender kann nicht geschrieben werden. Wähle unter Weekheat → Konfigurieren einen lokalen Kalender.',
+  error_several_days: 'Dieser Tag gehört zu einer mehrtägigen Ausnahme; ändere sie im Kalender.',
 };

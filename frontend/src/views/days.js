@@ -1,8 +1,9 @@
 // The next days: each with its name (today, tomorrow or the weekday), its date, whether it is a
-// working day or a free day, and why.
+// working day or a free day, and why. A day is a button that opens its exception form.
 
 import { html, nothing } from 'lit';
 import { formatDayMonth, weekdayOf } from '../domain/format.js';
+import { dayForm } from './day-form.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../api/messages.js').DayMessage} DayMessage */
@@ -36,20 +37,36 @@ function reasonOf(model, day) {
 }
 
 /**
- * One day.
+ * A day's row: its name, date, what it is and why.
+ * @param {ViewModel} model
+ * @param {DayMessage} day
+ * @returns {unknown}
+ */
+function dayRow(model, day) {
+  const { text, format } = model;
+  const free = day.label.day_type === 'free_day';
+  const reason = reasonOf(model, day);
+  const exception = day.label.reason === 'reason_exception' ? 'exception' : '';
+  return html`<span class="day-name">${dayName(model, day.date)}</span>
+    <span class="dim">${formatDayMonth(day.date, format)}</span>
+    <span class="day-type ${exception}">${free ? text.free_day : text.working_day}</span>
+    ${reason ? html`<span class="dim day-reason">${reason}</span>` : nothing}`;
+}
+
+/**
+ * One day: a button that opens its exception form, and the form while it is open.
  * @param {ViewModel} model
  * @param {DayMessage} day
  * @returns {unknown}
  */
 function dayView(model, day) {
-  const { text, format } = model;
+  const form = model.state.ui.day;
+  const open = form?.date === day.date;
   const free = day.label.day_type === 'free_day';
-  const reason = reasonOf(model, day);
   return html`<li class="day ${free ? 'free' : ''}">
-    <span class="day-name">${dayName(model, day.date)}</span>
-    <span class="dim">${formatDayMonth(day.date, format)}</span>
-    <span class="day-type">${free ? text.free_day : text.working_day}</span>
-    ${reason ? html`<span class="dim day-reason">${reason}</span>` : nothing}
+    <button class="day-button" aria-expanded=${open}
+      @click=${() => model.actions.toggleDay(day.date)}>${dayRow(model, day)}</button>
+    ${open && form ? dayForm(model, form) : nothing}
   </li>`;
 }
 

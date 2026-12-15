@@ -50,7 +50,14 @@ import { VERSION } from '../version.js';
  * @property {(id: string) => void} backToPlan put a room back to its plan
  */
 
-/** @typedef {BaseActions & PlanActions & PeriodActions} Actions */
+/**
+ * @typedef {object} DayActions What the day list may do.
+ * @property {(date: string) => void} toggleDay open a day's exception form, or close it
+ * @property {(change: {pick?: string, note?: string}) => void} editDay change the form
+ * @property {() => void} saveDay set the form's exception
+ */
+
+/** @typedef {BaseActions & PlanActions & PeriodActions & DayActions} Actions */
 
 /** @typedef {{room: string, th: string}} Control a room's dial: room and thermostat ('' all) */
 /** @typedef {import('./store.js').Setting} Setting */

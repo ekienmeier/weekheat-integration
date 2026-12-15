@@ -20,7 +20,16 @@ export async function attempt(ctx, action) {
 }
 
 /** Weekheat's error codes the page has its own words for (api/commands.py). */
-const CODES = ['not_running', 'unknown_room', 'plans_changed', 'plans_invalid', 'unauthorized'];
+const CODES = [
+  'not_running',
+  'unknown_room',
+  'plans_changed',
+  'plans_invalid',
+  'no_calendar',
+  'read_only',
+  'several_days',
+  'unauthorized',
+];
 
 /**
  * An error as the page shows it: Weekheat's code, and Home Assistant's message, else the text.

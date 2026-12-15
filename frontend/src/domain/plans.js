@@ -83,6 +83,20 @@ export function plansProblems(room, limits) {
 }
 
 /**
+ * The plan names an exception can name: every room's, each once (compared as names are), in the
+ * rooms' order.
+ * @param {PlansJson[]} rooms
+ * @returns {string[]}
+ */
+export function planNames(rooms) {
+  const names = rooms.flatMap((room) => room.plans.map((plan) => plan.name));
+  return names.filter(
+    (name, i) =>
+      nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i,
+  );
+}
+
+/**
  * The plan a weekday uses on working days: the week's, else the room's first plan (as
  * domain/plans.py decides).
  * @param {PlansJson} room

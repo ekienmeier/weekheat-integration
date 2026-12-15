@@ -128,4 +128,15 @@ export class Gateway {
     const answer = /** @type {{revision: string}} */ (await this.hass.callWS(message));
     return answer.revision;
   }
+
+  /**
+   * Make an exception a day's, or remove the day's exception (null): every user may.
+   * @param {string} date ISO 8601
+   * @param {{is_free: boolean, plan_name?: string, note?: string} | null} exception
+   * @returns {Promise<void>}
+   */
+  async setException(date, exception) {
+    if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
+    await this.hass.callWS({ type: 'weekheat/exception/set', date, exception });
+  }
 }
