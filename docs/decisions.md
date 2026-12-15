@@ -435,6 +435,43 @@ have one before the first release. All five suggestions accepted.
 5. **A logo too?** No separate `logo.png` for now; it falls back to the icon. *Accepted.*
    Why: Home Assistant shows the logo only in a few places, and a wordmark can follow later.
 
+## 2026-12-15: Versions and releases (round 10)
+
+The owner wants semantic versions, an early version for the live installation and 1.0.0 once it is
+stable enough. This fills in round 1, point 10 (versions as in weekheat-card's README) for the
+integration. Points 1, 2, 3, 5 and 6 accepted as suggested; point 4 changed by the owner.
+
+1. **The first version is `0.1.0`.** *Accepted.* Why: below 1.0 a minor version is a feature and a
+   patch a fix, so the first complete release is 0.1.0; `0.0.1` would read as a fix to nothing.
+2. **No pre-release suffix** (no `-alpha.1`). *Accepted.* Why: such a version is a GitHub
+   pre-release, which HACS hides unless "show beta versions" is on, so updates would not show on
+   the live installation; below 1.0 already says "not stable yet".
+3. **The numbers below 1.0.** Minor (0.x.0): a new feature or a visible change on the page, the
+   card or the entities. Patch (0.x.y): a fix. Changes to docs, tests or `tools/` alone get no
+   version. Unlike the card, an update never loses data below 1.0 either: stored rooms and plans
+   are migrated. *Accepted.* Why: from the first install it runs the real heating.
+4. **1.0.0 and after.** 1.0.0 once all of these hold: every room of the live installation runs on
+   Weekheat and weekheat-card's leftovers are deleted; a few weeks of everyday use without a fix;
+   the storage format and the entity ids are settled; the climate entity's `native_*` names are
+   done (*Later*); the README says what Weekheat is, in a light and slightly humorous tone, with
+   up-to-date screenshots of its screens (the page, the card in both layouts, the setup and
+   options forms, the entities). *Changed by the owner:* the screenshots and the "what this is"
+   section are added (Why: people skip integrations whose screenshots do not show what they get),
+   and the rule on updates reads: **every update migrates by itself wherever it can (storage,
+   config entries, entities); a manual step only when no migration can do it, and the release
+   notes say exactly what to do.** After 1.0 the major version goes up when an update can break
+   what someone set up: a removed or renamed entity, option, card option or action, or a manual
+   step. The screenshots are taken with Playwright from the test instance (never the live one),
+   kept in `docs/screenshots/`, and taken again in each release whose screens changed; whether
+   HACS shows the README's images is checked with the first release.
+5. **A release.** The same version in `manifest.json`, `pyproject.toml` and
+   `frontend/src/version.js` (a test checks all three); `pnpm run build`; `tools/check.sh`; the
+   Playwright pass on the page and the card (round 7, point 9), with light and dark themes by
+   eye; a commit `… (x.y.z)`, a tag `vx.y.z` and a GitHub release named like the tag with short
+   notes. `tools/release.py X.Y.Z` sets the three versions. *Accepted.*
+6. **No CHANGELOG file:** the GitHub release notes are the history, and HACS shows them with an
+   update. *Accepted.*
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
