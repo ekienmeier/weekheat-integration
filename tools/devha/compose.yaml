@@ -14,6 +14,7 @@ services:
     volumes:
       - "../../.devha/config:/config"
       - "./configuration.yaml:/config/configuration.yaml:ro"
+      - "./simulation.yaml:/config/packages/simulation.yaml:ro"
       - "../../custom_components/weekheat:/config/custom_components/weekheat:ro"
       # weekheat-card's blueprints, as if imported to the folder ekienmeier/ (card/README.md).
       - "./card/automation:/config/blueprints/automation/ekienmeier:ro"

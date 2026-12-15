@@ -17,7 +17,10 @@ Before every commit: `tools/check.sh` (format, lint, mypy, tests with ≥ 95 % c
   *Test instance*): bridge network with one mapped port, no host network, simulated thermostats,
   nothing from the live system. `uv run tools/devha.py up | down | status`; its files live in
   `.devha/` (git-ignored): `config/` (owned by root, written by the container), `password` (user
-  `dev`) and `refresh_token` for the tools. Details: `docs/design.md`, *Testing*.
+  `dev`) and `refresh_token` for the tools. A second, clean instance (`uv run tools/devha.py clean
+  up | down | status | save | reset`, port 8125, `.cleanha/`) gets Weekheat only through Home
+  Assistant's Marketplace from GitHub, as any user (decisions.md, round 11). Details:
+  `docs/design.md`, *Testing*.
 
 ## Tools
 

@@ -437,7 +437,9 @@ here first.
   Assistant 2026.12.2, like the live one) and onboards it on its first start; `down` stops it,
   `status` says whether it answers. Its definition is `tools/devha/compose.yaml`, its configuration
   `tools/devha/configuration.yaml` (read-only in the container): no `default_config`, so nothing
-  discovers devices on the network; the database (3 days) is a file in `.devha/config/`. It simulates three rooms:
+  discovers devices on the network; the database (3 days) is a file in `.devha/config/`. Its
+  devices are those of `tools/devha/simulation.yaml`, a package both instances load; it simulates
+  three rooms:
 
   | Room | Thermostats | Also |
   |---|---|---|
@@ -458,3 +460,14 @@ here first.
   config entries in `.devha/config/` ("Workday Sensor AT", "Weekheat Ausnahmen"). Tried there on
   2026-12-14: the setup imports both rooms paused, with their plans, last setpoints, the day
   settings and the exercise; *+ Add room* makes the Wohnzimmer, which runs at once.
+- The clean instance (decisions.md, round 11) is a new Home Assistant where Weekheat is installed
+  as anyone installs it: `uv run tools/devha.py clean up` starts it at port 8125 (files in
+  `.cleanha/`, definition in `tools/devha/clean/`) and onboards it like the development instance.
+  Its configuration is what a new installation writes (`default_config`, the three `!include`d
+  files) plus the simulated devices; nothing of the repository is mounted. Weekheat comes through
+  Home Assistant's Marketplace (built in, HACS's successor), from GitHub: the owner connects the
+  Marketplace to GitHub once in the browser, then `clean save` keeps that state as the base
+  (Home Assistant is stopped for the copy), and `clean reset` goes back to it, so each install is
+  tried from the same clean start. `save` and `reset` copy the folder in a container of the same
+  image, because Home Assistant's files belong to the container's root. Its discovery sees only
+  the container's bridge network.

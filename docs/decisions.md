@@ -472,6 +472,52 @@ integration. Points 1, 2, 3, 5 and 6 accepted as suggested; point 4 changed by t
 6. **No CHANGELOG file:** the GitHub release notes are the history, and HACS shows them with an
    update. *Accepted.*
 
+## 2026-12-15: A clean install as any user (round 11)
+
+The owner wants to install Weekheat exactly as anyone else would, in a test instance; the live
+Home Assistant instead moves over from weekheat-card. All seven suggestions accepted.
+
+1. **A second test instance, `clean`**, beside the development one: `tools/devha.py clean …`,
+   its files in `.cleanha/`, port 8125, the same isolation (bridge network, one port, simulated
+   thermostats, nothing from the live system). Nothing of the repository is mounted. *Why:* a
+   mounted folder hides what a clean install finds (a file missing in the release, a wrong
+   `hacs.json`).
+2. **Installed through HACS**, as the README will say: the owner signs HACS in to GitHub once
+   (a code in the browser; it is their account), then adds the custom repository, downloads
+   Weekheat, restarts and adds the integration. The README's install section is written from
+   these steps; the manual install (copying the folder) gets a sentence but is not the tested way.
+3. **The version:** without a release HACS offers the newest commit of `main`, so the clean
+   install is tried before `0.1.0` is tagged, and again with the release.
+4. **Starting over:** `clean up` sets up Home Assistant like the development instance (user
+   `dev`, German, Europe/Vienna, simulated thermostats) and puts HACS's files in place; after the
+   owner's HACS sign-in, `clean save` keeps that state (without Weekheat) as the base, and
+   `clean reset` goes back to it, so the Weekheat part can be repeated before each release without
+   signing in again.
+5. **The first run by hand:** the owner installs and sets up Weekheat while the logs are
+   watched; then the steps become a Playwright run, which also takes the README's screenshots
+   (round 10, point 4).
+6. **A migration rehearsal:** `clean up --card` mirrors the live system as a user would have built
+   it: weekheat-card from its GitHub release through HACS, its blueprints imported, four rooms
+   with schedule and state helpers, the day and exercise scripts, made-up plans on simulated
+   thermostats; then Weekheat through HACS, importing and taking over the rooms one by one, the
+   bedroom first. The live system's shape is known from earlier reads; its data is not copied
+   (round 6, point 9).
+7. **Order:** the clean instance (points 1 to 4), the owner's first run (5), the release tooling
+   (round 10, point 5) and `0.1.0`; the migration rehearsal (6) before the live installation.
+
+## 2026-12-15: HACS is now Home Assistant's Marketplace
+
+Found while building the clean instance (round 11): Home Assistant 2026.12 (the live version) has
+HACS built in as the integration **Marketplace**, set up by itself. Its loader no longer loads a
+`custom_components/hacs` ("now part of Home Assistant as 'marketplace'") and hands an old HACS
+installation's data to the Marketplace; the live Home Assistant's HACS was taken over that way.
+2026.10 (the minimum version) does not have it yet. The Marketplace still reads `hacs.json`, still
+takes custom repositories, and needs a GitHub connection for them (browsing its catalog works
+without one). So round 1, point 10 and round 11, points 2 to 4 hold with "the Marketplace" for
+"HACS": `clean up` puts no HACS in place, the owner connects the Marketplace to GitHub once, and
+the README names the Marketplace first and HACS for Home Assistant before it. Round 10, point 2
+holds too: the Marketplace prefers pre-releases only where its switch *Pre-release* is on.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

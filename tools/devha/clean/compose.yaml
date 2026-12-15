@@ -1,0 +1,23 @@
+# The clean test instance of Home Assistant (decisions.md, round 11), started by
+# tools/devha.py clean up. Weekheat gets here only the way it gets to anyone: through Home
+# Assistant's Marketplace from GitHub, so nothing of the repository is mounted except the
+# configuration and the simulated devices. Isolated like the development instance: its own bridge network with one mapped port (no
+# host network, so discovery sees nothing of the real network), simulated devices only, and its
+# files in the git-ignored .cleanha/.
+name: "weekheat-cleanha"
+
+services:
+  homeassistant:
+    # The version the live instance runs, as in the development instance.
+    image: "ghcr.io/home-assistant/home-assistant:2026.12.2"
+    container_name: "weekheat-cleanha"
+    ports:
+      - "8125:8123"
+    volumes:
+      - "../../../.cleanha/config:/config"
+      - "./configuration.yaml:/config/configuration.yaml:ro"
+      - "../simulation.yaml:/config/packages/simulation.yaml:ro"
+    environment:
+      TZ: "Europe/Vienna"
+    # Started on demand by tools/devha.py clean up, never by itself (e.g. after a reboot).
+    restart: "no"

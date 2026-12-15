@@ -1,0 +1,30 @@
+# The clean test instance's configuration (tools/devha.py; decisions.md, round 11): what a new
+# Home Assistant writes for itself, so Weekheat meets what any user has, plus the simulated
+# devices of ../simulation.yaml (a package) in place of real thermostats.
+#
+# Unlike the development instance it has default_config. Its discovery (zeroconf, SSDP, DHCP)
+# sees only the container's own bridge network, and the container has no Bluetooth and no USB
+# devices, so it finds nothing of the real network either.
+
+homeassistant:
+  name: "Weekheat Clean"
+  time_zone: "Europe/Vienna"
+  country: "AT"
+  language: "de"
+  unit_system: "metric"
+  currency: "EUR"
+  # A place in Austria, not the owner's home.
+  latitude: 48.21
+  longitude: 16.37
+  elevation: 170
+  packages: !include_dir_named packages
+
+# As in a new installation's configuration.yaml.
+default_config:
+
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
