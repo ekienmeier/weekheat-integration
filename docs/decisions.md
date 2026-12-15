@@ -518,6 +518,75 @@ without one). So round 1, point 10 and round 11, points 2 to 4 hold with "the Ma
 the README names the Marketplace first and HACS for Home Assistant before it. Round 10, point 2
 holds too: the Marketplace prefers pre-releases only where its switch *Pre-release* is on.
 
+## 2026-12-15: Day types, the global week and keywords on plans (round 12)
+
+The owner found the keyword rules (a text field "keyword: plan" in *Configure*) confusing: the line
+only works if rooms happen to have a plan of that name, which is set somewhere else, and "free day"
+ties the plans to one idea of the week. Worked out together over several messages; the result
+replaces the working day / free day model of the card (round 1, round 3, points 2 and 3, the day
+decision of `days.py`). To be built before any installation test (round 11 waits for it).
+
+1. **Day types and the global week.** The home has day types, *Wochentag* and *Wochenende* to start
+   with, more can be added (e.g. "Kurzer Schultag"), and one week layout: each weekday has a day
+   type (Mo–Fr Wochentag, Sa–So Wochenende). Edited on the page by administrators, above the rooms.
+   A day type in use by a weekday cannot be deleted.
+2. **Each room** has its plans, the plan it uses for each day type, its holiday plan, and
+   optionally its own plan for single weekdays (*eigener Plan* in its *Woche* tab, with a way back
+   to *wie die Woche*). A room with its own complete week has changed all seven days. A new day
+   type uses each room's plan of the first day type until another is picked.
+3. **Keywords belong to plans.** A plan can carry keywords ("Verwenden, wenn im Kalender steht:"),
+   edited as chips in the plan's editor. There are no global keyword rules and no name matching
+   between keywords and plans. One plan can carry several keywords and also be a day type's or the
+   holiday plan (e.g. "Wochenende" with `ferien` and `schulfrei`).
+4. **The plan a room uses on a day,** the first that applies: an exception for the date (by hand),
+   a keyword (the room's first plan, in its order, with a keyword in the calendar that day), a
+   holiday (the room's holiday plan), the room's own plan for the weekday, the global week (the
+   weekday's day type, then the room's plan for it). There is no weekend rule: the week says what
+   each weekday is, and a keyword or a holiday beats it on any day, a keyword also beats a holiday.
+   *Why:* a "Geschäftsreise" on a Saturday must work, and homes whose days off are not Saturday and
+   Sunday need no different idea of a free day.
+5. **Matching keywords:** whole words, compared like plan names (no case, hyphens, spaces or
+   accents): "Mama krank" matches `krank`, "Krankenhausbesuch" does not, "Home Office" =
+   "Home-Office" = "homeoffice". An event counts on every day it covers, all-day or timed, in the
+   keyword calendars (still chosen in *Configure*). A late entry is noticed within 15 minutes
+   (the README says so).
+6. **Holidays** come from the holiday calendar (an event that day) or the Workday sensor (no
+   workday on one of its working weekdays); its idea of the weekend is no longer used. A holiday
+   on a weekend day is still a holiday.
+7. **Exceptions by hand** choose: *Wie die Woche* (steps 4 and 5 of point 4 only), *Wie ein
+   Feiertag*, *Wie ein <day type>* (the room's plan for that type), or *Plan: <name>* (rooms
+   without such a plan go on as if there was no exception), each with a note. Titles in the
+   exceptions calendar: "Wie die Woche", "Feiertag", "Tag: <day type>", "Plan: <name>"; the card's
+   "Werktag" / "Working day" / "Arbeitstag" are read as *Wie die Woche*, "Freier Tag" / "Free day" /
+   "Wochenende" / "Weekend" as *Wie ein Feiertag*.
+8. **What Home Assistant shows:** without a home-wide working or free day, the home device's
+   *Heute* and *Morgen* say why a day is special: *Normal*, *Feiertag*, *Stichwort*, *Ausnahme*
+   (the day type when normal, the holiday's name, the event's title or the note in *Grund heute* /
+   *Grund morgen*). The calendar "Weekheat" shows e.g. "Wochentag", "Feiertag · Christtag",
+   "Stichwort · krank". Each room's "today's plan" sensor says what the room does. Opening a day
+   in the page's day list shows each room's plan and why.
+9. **The card import** translates without changing behaviour: the layout from the Workday sensor's
+   working weekdays; per room the plan most of those weekdays use for *Wochentag*, its free-day
+   plan for *Wochenende* and holidays, its own weekdays where its week differs; a rule with a plan
+   becomes that keyword on each room's plan of that name, a rule without a plan the keyword on
+   each room's free-day plan; the day script's calendars stay the keyword calendars. Checked
+   against the live Home Assistant (read only, 2026-12-15): four rooms, each with "Werktag" and
+   "Wochenende", the Schlafzimmer also "Home-Office"; weeks Mo–Fr Werktag, Sa–So Wochenende;
+   Workday Mo–Fr. It becomes: Mo–Fr Wochentag, Sa–So Wochenende; every room Wochentag → Werktag,
+   Wochenende and holidays → Wochenende; `schulfrei` and `ferien` on every "Wochenende",
+   `Home-Office` and `krank` on the Schlafzimmer's "Home-Office"; no own weekdays. One intended
+   change: "krank" or "Home-Office" on a Saturday now uses the Home-Office plan (the card's weekend
+   rule came first).
+10. **Stored format:** a new store version with a migration from today's (H9), so the test
+    instance keeps its rooms. Built before `0.1.0` (round 10).
+11. **Dropped from the earlier proposals of this discussion:** global "free day" keywords, and the
+    hint for a keyword no room uses (without global keywords, Weekheat cannot tell a keyword from
+    any other word in the calendar).
+
+Edge cases, all as suggested: two triggers on one day as in point 4; keywords count on any day; a
+holiday on a weekend is a holiday; plans are reused instead of copied; whole-word matching; timed
+events count for their day; late entries within 15 minutes; one-offs through exceptions.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
