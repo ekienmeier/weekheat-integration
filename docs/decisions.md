@@ -366,6 +366,36 @@ in [design.md](design.md), *Code → Frontend (planned)*.
     by room, the bedroom first (round 1, point 9). *Accepted.* Why: each step is usable on
     its own, and the switch-over gets its own short plan when the frontend is done.
 
+## 2026-12-15: Reordering and the frontend's coding guidelines (round 8)
+
+All five suggestions accepted; section 7 of [coding-guidelines.md](coding-guidelines.md) is adopted.
+
+1. **Reordering rooms.** Weekheat stores the order of its rooms (a list of room ids, new rooms at
+   the end). On the page, an administrator switches to *Anordnen* and moves a room with up and down
+   buttons; the page, the room card's room picker and the snapshot all use this order. Dragging
+   can be added later. *Accepted.* Why: buttons work with a keyboard, a screen reader and a
+   touch screen, and WCAG 2.2 (criterion 2.5.7) asks for a way without dragging anyway; who may
+   reorder follows the rights decision in *Later*.
+2. **The frontend's guidelines.** Section 7 of [coding-guidelines.md](coding-guidelines.md) is
+   rewritten as a draft (marked *draft*): weekheat-card's JavaScript, card, security,
+   accessibility and text rules, plus new ones for Lit elements, the sidebar panel, the WebSocket
+   contract between Python and JavaScript, a bundle that is loaded twice and a bundle the browser
+   still has from before an update; T7 and T8 for the frontend's tests; the tools in *Tools*.
+   *Accepted:* adopted. Why: the Python rules were adopted before the first line of
+   Python; the frontend gets the same before its first line.
+3. **Stricter types than the card:** `tsc --checkJs` with `strict: true` (the card has `false`);
+   the copied code gets its types fixed as it is copied. *Accepted.* Why: the frontend now
+   handles data from a contract (round 7, point 2), where a missing field should fail the check,
+   not the page.
+4. **Lit linting:** `eslint-plugin-lit`, `eslint-plugin-wc` and `eslint-plugin-lit-a11y` besides
+   the card's ESLint setup. *Accepted.* Why: they catch Lit's own mistakes (bindings,
+   reserved names, elements defined twice) and accessibility mistakes in templates that the card's
+   rules cannot see; all through pnpm with the one-week rule.
+5. **Where the frontend lives:** `package.json` at the repository's root, the sources in
+   `frontend/src/`, the tests in `frontend/tests/`, the bundle built to
+   `custom_components/weekheat/frontend/weekheat.js` (committed). *Accepted.* Why: the
+   integration folder holds only what Home Assistant loads; one `tools/check.sh` runs both sides.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
@@ -377,30 +407,4 @@ in [design.md](design.md), *Code → Frontend (planned)*.
 
 ## Open questions
 
-### Reordering and the frontend's coding guidelines (round 8)
-
-1. **Reordering rooms.** Weekheat stores the order of its rooms (a list of room ids, new rooms at
-   the end). On the page, an administrator switches to *Anordnen* and moves a room with up and down
-   buttons; the page, the room card's room picker and the snapshot all use this order. Dragging
-   can be added later. *Suggestion: so.* Why: buttons work with a keyboard, a screen reader and a
-   touch screen, and WCAG 2.2 (criterion 2.5.7) asks for a way without dragging anyway; who may
-   reorder follows the rights decision in *Later*.
-2. **The frontend's guidelines.** Section 7 of [coding-guidelines.md](coding-guidelines.md) is
-   rewritten as a draft (marked *draft*): weekheat-card's JavaScript, card, security,
-   accessibility and text rules, plus new ones for Lit elements, the sidebar panel, the WebSocket
-   contract between Python and JavaScript, a bundle that is loaded twice and a bundle the browser
-   still has from before an update; T7 and T8 for the frontend's tests; the tools in *Tools*.
-   *Suggestion: adopt the draft.* Why: the Python rules were adopted before the first line of
-   Python; the frontend gets the same before its first line.
-3. **Stricter types than the card:** `tsc --checkJs` with `strict: true` (the card has `false`);
-   the copied code gets its types fixed as it is copied. *Suggestion: so.* Why: the frontend now
-   handles data from a contract (round 7, point 2), where a missing field should fail the check,
-   not the page.
-4. **Lit linting:** `eslint-plugin-lit`, `eslint-plugin-wc` and `eslint-plugin-lit-a11y` besides
-   the card's ESLint setup. *Suggestion: so.* Why: they catch Lit's own mistakes (bindings,
-   reserved names, elements defined twice) and accessibility mistakes in templates that the card's
-   rules cannot see; all through pnpm with the one-week rule.
-5. **Where the frontend lives:** `package.json` at the repository's root, the sources in
-   `frontend/src/`, the tests in `frontend/tests/`, the bundle built to
-   `custom_components/weekheat/frontend/weekheat.js` (committed). *Suggestion: so.* Why: the
-   integration folder holds only what Home Assistant loads; one `tools/check.sh` runs both sides.
+None at the moment.

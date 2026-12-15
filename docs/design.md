@@ -235,9 +235,10 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 ### Frontend (planned)
 
 Status: planned 2026-12-15; the points marked *(W n)* follow round 7 in
-[decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered). Before any
-frontend code: round 8 (how rooms are reordered, the frontend's coding guidelines, drafted in
-section 7 of [coding-guidelines.md](coding-guidelines.md)). What round 1 already fixed: a "Weekheat" page in the
+[decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
+(reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
+[coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
+`frontend/`). What round 1 already fixed: a "Weekheat" page in the
 sidebar for every user (all rooms, the day list with the exceptions, the plan and week editors for
 administrators), a room card for dashboards, no settings page (its links lead to Devices &
 services), one install for everything, and a start from a copy of weekheat-card's code.

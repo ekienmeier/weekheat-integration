@@ -1,6 +1,7 @@
 # Coding guidelines
 
-Status: adopted 2026-12-14 (decisions.md, round 2, point 11). They bind every new and changed line.
+Status: adopted 2026-12-14 (decisions.md, round 2, point 11); section 7, T7, T8 and the frontend's
+tools 2026-12-15 (round 8). They bind every new and changed line.
 
 The stack: a Home Assistant custom integration in Python (`custom_components/weekheat/`, asyncio,
 Home Assistant 2026.10 or newer), its frontend in JavaScript (Lit, bundled with esbuild, served by the
@@ -110,8 +111,7 @@ When rules conflict: the safety of the heating first, then correctness, then rea
 
 ## 7 · Frontend
 
-**Draft** (decisions.md, round 8, point 2): written 2026-12-15, not adopted yet. Until it is, F1–F8
-as adopted on 2026-12-14 apply (the same rules in shorter form). The frontend is the sidebar page
+Adopted 2026-12-15 (decisions.md, round 8, point 2). The frontend is the sidebar page
 and the room card in `frontend/src/`, written in JavaScript with JSDoc types, [Lit](https://lit.dev)
 for the elements, bundled by esbuild into `custom_components/weekheat/frontend/weekheat.js`. It
 starts from weekheat-card's code, whose guidelines these rules continue.
@@ -145,8 +145,8 @@ starts from weekheat-card's code, whose guidelines these rules continue.
 | T4 | Coverage: at least **95 %** of the Python code (the Quality Scale's level), every flow (setup, options, rooms) at 100 %; the frontend's `domain/` at least 90 %. | [test] |
 | T5 | Checks against a running Home Assistant use the **test instance** in Docker. The live one is only read; any write to it needs the owner's OK first. Manual tests are listed in `docs/design.md` with their date and result. | [review] |
 | T6 | `tools/check.sh` passes before every commit; CI runs the same, plus hassfest and HACS's validation. | [test] |
-| T7 | *Draft (round 8):* the frontend's `domain/` and `state/` have unit tests with the Node test runner (`frontend/tests/`, files `*.test.mjs`), fast and without Home Assistant; `api/` is tested against a fake connection. Coverage: `domain/` at least 90 %, `state/` at least 80 %. Views are checked in the browser (T8). | [test] |
-| T8 | *Draft (round 8):* a Playwright run against the test instance (`tools/`) opens the page and the card, sets a setpoint, sets and removes an exception and saves a plan, in German and English, light and dark, at a phone's and a desktop's width, and keeps screenshots to compare. Run by hand before every release, with the result in `docs/design.md` (*Testing*). | [review] |
+| T7 | the frontend's `domain/` and `state/` have unit tests with the Node test runner (`frontend/tests/`, files `*.test.mjs`), fast and without Home Assistant; `api/` is tested against a fake connection. Coverage: `domain/` at least 90 %, `state/` at least 80 %. Views are checked in the browser (T8). | [test] |
+| T8 | a Playwright run against the test instance (`tools/`) opens the page and the card, sets a setpoint, sets and removes an exception and saves a plan, in German and English, light and dark, at a phone's and a desktop's width, and keeps screenshots to compare. Run by hand before every release, with the result in `docs/design.md` (*Testing*). | [review] |
 
 ## 9 · Git and releases
 
@@ -174,7 +174,7 @@ does this besides looking for bugs:
   `uv run mypy`, `uv run pytest` (with the rule tests `test_style.py`, `test_duplication.py`,
   `test_layers.py`, `test_lint.py` and coverage), `pnpm exec prettier --check`, `pnpm exec eslint`,
   `pnpm exec tsc`, `pnpm test`, and the build check.
-- *Draft (round 8):* the frontend's tools are pinned in the root `package.json` and set up as
+- The frontend's tools are pinned in the root `package.json` and set up as
   weekheat-card's (its `eslint.config.js`: the size rules S1–S6 as `max-lines-per-function`,
   `max-lines`, `max-classes-per-file`, `max-len`, `max-params`, `complexity`, `max-depth`,
   `id-length`; JSDoc required on every function, method, class and exported constant), plus
