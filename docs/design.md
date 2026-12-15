@@ -41,9 +41,10 @@ custom_components/weekheat/   the integration (what HACS installs)
   climate.py, sensor.py, …    the platforms: thin entities on top of the runtime
   api/                        the WebSocket commands of the frontend
   translations/               the texts, German and English
+  brand/                      the icon (icon.png, icon@2x.png), drawn by tools/brand.py
 frontend/                     the frontend's sources (later), bundled into the integration
 tests/                        pytest: behaviour, and the guidelines' rule tests
-tools/                        check.sh and the tools for the test instance
+tools/                        check.sh, the tools for the test instance, brand.py (the icon)
 ```
 
 Each layer imports only from the ones below it, and the surfaces (the flows, the platforms, the API,

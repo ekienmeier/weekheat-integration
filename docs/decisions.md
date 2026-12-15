@@ -424,6 +424,9 @@ have one before the first release. All five suggestions accepted.
 3. **Colours.** Warm orange to red fins on a transparent background, no text, one version for light
    and dark themes (only if it reads badly on dark, a `dark_icon.png`). *Accepted.* Why:
    heating's usual colours, and Home Assistant shows icons on both backgrounds.
+   *Changed by the owner after the first preview:* each fin's colour follows its height, the
+   tallest red, the shortest blue (stops blue, light blue, orange, red, so that no fin is the grey
+   between blue and orange); the lower pipe and the feet blue-grey.
 4. **How it is made.** A small script (`tools/brand.py`) draws the icon from a few numbers (the
    fins' heights, the colours) with Pillow, which the project's `.venv` already has, and writes
    both PNGs; a test checks that `brand/` holds them in the right sizes. The owner sees a preview
