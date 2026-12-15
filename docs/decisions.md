@@ -415,7 +415,13 @@ have one before the first release. All five suggestions accepted.
    `Integration.has_branding`, `_serve_from_custom_integration`; `logo.png` and the dark variants
    fall back to `icon.png`). *Accepted,* and no pull request to home-assistant/brands.
    Why: the minimum version is 2026.10 anyway, the icon ships with each release, and nothing
-   depends on someone else's review. (Whether HACS's store listing shows it is not checked yet.)
+   depends on someone else's review. *Checked 2026-12-15 on the clean instance:* the Marketplace
+   (HACS in Home Assistant 2026.12) shows "icon not available" before installing. Once installed,
+   it uses `/api/brands/integration/weekheat/icon.png`, which serves our `brand/` folder. Before
+   installing, it asks `https://brands.home-assistant.io/marketplace/weekheat/icon.png`; per the
+   brands repository's README, that site reads the `brand/` folder of an integration's latest
+   release, so it answers 404 until the first release. Whether it also covers custom repositories
+   (not only the Marketplace's own list) is to be seen after `0.1.0`.
 2. **The motif.** A radiator whose seven fins have different heights, like a week's bars: one fin
    per day, the weekend's two lower. *Accepted.* Why: it says both halves of the name
    (heat, week), matches the sidebar's `mdi:radiator`, and stays readable at 32 px. Others
