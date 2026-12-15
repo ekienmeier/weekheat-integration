@@ -593,6 +593,27 @@ Edge cases, all as suggested: two triggers on one day as in point 4; keywords co
 holiday on a weekend is a holiday; plans are reused instead of copied; whole-word matching; timed
 events count for their day; late entries within 15 minutes; one-offs through exceptions.
 
+## 2026-12-15: Back to the plan and the valve exercise at setup (round 13)
+
+Found while trying the clean install: switching a room off with Home Assistant's thermostat card
+and pressing *Zurück zum Plan* did nothing, without saying why; and a new install has no valve
+exercise unless one finds it in *Configure*.
+
+1. ***Zurück zum Plan* switches the heating back on.** A room whose heating is off is switched on,
+   then gets the plan's setpoint now. *Accepted* (replaces round 5, point 6, for this button;
+   setting a temperature while the heating is off is still refused). Why: the thermostat card's
+   Off is the usual way to switch a room off, and the button's name promises the plan. Switching
+   a room off for the summer stays safe: Weekheat never switches a heating on by itself (not a
+   new period, day, exception, keyword, restart or the valve exercise, which gives an off room its
+   5 °C back afterwards); only a person does, with Heat, the *Heizung* switch, an automation, or
+   this button in that room.
+2. **The setup asks for the valve exercise.** After the day settings (when the card's settings are
+   not taken over) a *Valve exercise* step follows, Saturdays at 13:00 preselected; *No valve
+   exercise* can be chosen, and *Configure* changes it later. *Accepted* (the owner preferred a
+   question during setup to a silent default). Why: most people never look for the setting, and
+   valves stick most in summer while nobody thinks of heating. The exercise also runs in rooms
+   whose heating is off; only rooms with *Zeitplan* off are left out.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

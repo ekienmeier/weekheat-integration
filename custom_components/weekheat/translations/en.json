@@ -31,6 +31,15 @@
           "holiday_calendar": "A calendar of public holidays: each event in it is a holiday, its title the reason shown.",
           "keyword_calendars": "Calendars searched for the plans' keywords, in this order."
         }
+      },
+      "exercise": {
+        "title": "Valve exercise",
+        "description": "Once a week the valves open and close fully, twice, so they do not stick, above all in summer while the heating is off. Choose \"No valve exercise\" to leave it out; Configure changes it later.",
+        "data": {
+          "exercise_weekday": "Day",
+          "exercise_time": "Time",
+          "exercise_wait_seconds": "Wait per step"
+        }
       }
     }
   },

@@ -22,6 +22,7 @@ NEXT_CHANGE = "sensor.bad_next_change"  # its *Nächste Änderung*
 NEXT_C = "sensor.bad_next_temperature"  # its *Nächste Temperatur*
 WINDOW_OPEN = "binary_sensor.bad_window"  # its *Fenster*
 BACK = "button.bad_back_to_plan"  # its *Zurück zum Plan*
+CLIMATE = "climate.bad"  # its climate entity
 
 
 def shown(home: Home, entity_id: str) -> str:
@@ -69,6 +70,22 @@ async def test_back_to_plan_ends_a_manual_change(home: Home) -> None:
     assert shown(home, STATUS) == "plan"
     await home.at("06:20")
     assert home.take() == []
+
+
+async def test_back_to_plan_switches_the_heating_on(home: Home) -> None:
+    """Heating off at 06:10 (5 °C): the button switches it on and gives the plan's 21 °C."""
+    await home.start()
+    await home.at("06:10")
+    await home.hass.services.async_call(
+        "climate", "set_hvac_mode", {ATTR_ENTITY_ID: CLIMATE, "hvac_mode": "off"}, blocking=True
+    )
+    await home.settle()
+    assert shown(home, CLIMATE) == "off"
+    home.take()
+    await press_back(home)
+    assert shown(home, CLIMATE) == "heat"
+    assert home.take_each() == {A: [21.0], B: [21.0]}
+    assert shown(home, STATUS) == "plan"
 
 
 async def test_back_to_plan_is_refused_while_paused(home: Home) -> None:

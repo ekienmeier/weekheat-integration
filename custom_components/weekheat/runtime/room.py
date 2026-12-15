@@ -328,17 +328,26 @@ class RoomRunner:
 
     def back_to_plan(self) -> None:
         """*Zurück zum Plan* (decisions.md, round 2, point 4): the plan's setpoint for every
-        thermostat, written in the background; nothing while the heating is off. Raises
-        RoomPausedError while *Zeitplan* is off."""
+        thermostat, written in the background; a room whose heating is off is switched on first
+        (round 13, point 1). Raises RoomPausedError while *Zeitplan* is off."""
         record = self.record()
         if record is None or not record.is_scheduled:
             raise RoomPausedError(self.config.name)
+        self.hass.async_create_background_task(
+            self._async_back_to_plan(is_off=not record.is_heating_on),
+            f"weekheat {self.room_id} back to plan",
+        )
+
+    async def _async_back_to_plan(self, *, is_off: bool) -> None:
+        """Switch the heating on if it is off, then write the plan's setpoint now."""
+        if is_off:
+            await self.async_set_heating(is_on=True)
 
         def change(record: RoomRecord, readings: RoomReadings, wanted_c: float) -> ManualChange:
             """The plan's setpoint now."""
             return back_to_plan(self.config, record.memory, readings, wanted_c)
 
-        self._apply_later(change, "back to plan")
+        await self._async_apply(change)
 
     def _apply_later(self, change: ChangeFor, what: str) -> None:
         """Write a change asked for on the room, in the background."""

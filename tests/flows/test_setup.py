@@ -5,6 +5,7 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.weekheat.flows.forms import CARD_SETTINGS, ROOMS
 from custom_components.weekheat.storage.settings import (
+    EXERCISE_TIME,
     EXERCISE_WEEKDAY,
     KEYWORD_RULES,
     WORKDAY_SENSOR,
@@ -50,19 +51,27 @@ async def test_the_cards_settings_are_taken_over(home: Home) -> None:
 
 
 async def test_without_the_cards_settings_the_day_settings_follow(home: Home) -> None:
-    """Card settings unticked: the day settings form follows; the room is still imported."""
+    """Card settings unticked: the day settings and the valve exercise follow (no valve exercise
+    chosen); the room is still imported."""
     install_card(home)
     result = await async_setup_steps(home, {}, {ROOMS: [AUTOMATION], CARD_SETTINGS: False})
     assert result["step_id"] == "days"
     flow = home.hass.config_entries.flow
-    entry = created(await flow.async_configure(result["flow_id"], {WORKDAY_SENSOR: WORKDAY}))
+    result = await flow.async_configure(result["flow_id"], {WORKDAY_SENSOR: WORKDAY})
+    assert result["step_id"] == "exercise"
+    entry = created(await flow.async_configure(result["flow_id"], {EXERCISE_WEEKDAY: "off"}))
     assert (len(entry.subentries), entry.options[WORKDAY_SENSOR]) == (1, WORKDAY)
+    assert entry.options[EXERCISE_WEEKDAY] is None
 
 
 async def test_without_the_card_the_day_settings_may_stay_empty(home: Home) -> None:
-    """No card: confirm, then the day settings, left empty; Weekheat runs without them."""
+    """No card: confirm, then the day settings, left empty (Weekheat runs without them), then
+    the valve exercise as suggested: Saturdays at 13:00."""
     result = await async_setup_steps(home, {})
     assert result["step_id"] == "days"
-    entry = created(await home.hass.config_entries.flow.async_configure(result["flow_id"], {}))
+    flow = home.hass.config_entries.flow
+    result = await flow.async_configure(result["flow_id"], {})
+    entry = created(await flow.async_configure(result["flow_id"], {}))
     assert entry.options[WORKDAY_SENSOR] is None
+    assert (entry.options[EXERCISE_WEEKDAY], entry.options[EXERCISE_TIME]) == ("sat", "13:00")
     assert entry.subentries == {}

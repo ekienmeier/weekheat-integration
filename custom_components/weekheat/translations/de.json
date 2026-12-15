@@ -31,6 +31,15 @@
           "holiday_calendar": "Ein Kalender mit den Feiertagen: jeder Termin darin ist ein Feiertag, sein Titel der angezeigte Grund.",
           "keyword_calendars": "Kalender, in denen nach den Stichwörtern der Pläne gesucht wird, in dieser Reihenfolge."
         }
+      },
+      "exercise": {
+        "title": "Ventilpflege",
+        "description": "Einmal pro Woche öffnen und schließen die Ventile zweimal ganz, damit sie nicht festsitzen, vor allem im Sommer, wenn die Heizung aus ist. Mit „Keine Ventilpflege“ fällt sie weg; unter Konfigurieren lässt sie sich später ändern.",
+        "data": {
+          "exercise_weekday": "Tag",
+          "exercise_time": "Uhrzeit",
+          "exercise_wait_seconds": "Wartezeit pro Schritt"
+        }
       }
     }
   },

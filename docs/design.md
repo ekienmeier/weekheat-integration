@@ -196,8 +196,8 @@ room changed (`RoomRunner.add_listener`), so none of them polls.
 - ***Fenster*** (a window binary sensor, only for a room with windows): on once a window has been
   open for the room's delay, as the runs count it.
 - ***Zurück zum Plan*** (a button): the plan's setpoint for every thermostat now, written in the
-  background like a setpoint on the climate entity; refused while *Zeitplan* is off, nothing while
-  the heating is off.
+  background like a setpoint on the climate entity; refused while *Zeitplan* is off; a room whose
+  heating is off is switched on first (round 13, point 1).
 - **Logbook:** a room's entries carry its climate entity, so they show in its logbook.
 
 The home device "Weekheat" (a service device on the entry itself, no sub-entry) shows the days
@@ -241,7 +241,7 @@ change of the options or a room reloads Weekheat) reads every change.
 | Module | What it does |
 |---|---|
 | `runtime/card_reader.py` | Reads weekheat-card's setup from what Home Assistant has loaded, never from files *(F 1)*: the automations made from `weekheat_room.yaml` (their blueprint inputs, as the variables the blueprint hands them on to: Home Assistant keeps only the configuration with the inputs filled in), their schedule helpers (`schedule.get_schedule`), state helpers and heating switches (states), and the script made from `weekheat_day.yaml`; turns it into `storage/card_import.py`'s `CardRoom`s. Turns a room's automation off when *Zeitplan* takes the room over (round 5, point 5) |
-| `config_flow.py` | Setting up *(F 2, F 3)*: confirm; then the import of the card's rooms and settings if any are found, else the day settings |
+| `config_flow.py` | Setting up *(F 2, F 3)*: confirm; then the import of the card's rooms and settings if any are found, else the day settings and the valve exercise (Saturdays at 13:00 preselected, round 13) |
 | `flows/forms.py`, `flows/importing.py` | The forms' fields and what a filled-in form gives back; the import of card rooms, shared by the setup and *Configure* |
 | `flows/options.py` | *Configure* *(F 4)*: day settings, valve exercise, *Import from weekheat-card* |
 | `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |

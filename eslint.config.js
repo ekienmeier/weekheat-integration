@@ -90,6 +90,7 @@ export default [
       'custom_components/',
       '.venv/',
       '.devha/',
+      '.cleanha/',
       'node_modules/',
       'frontend/tests/fixtures/',
     ],
