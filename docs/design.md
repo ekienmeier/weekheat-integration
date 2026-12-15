@@ -3,8 +3,8 @@
 Status: started 2026-12-14; the empty integration can be set up, and the domain logic is ported
 (*Code → Domain*), its data stored (*Code → Storage*), the rooms run (*Code → Runtime*), and Weekheat
 and its rooms are set up through Devices & services, with the import from weekheat-card (*Code →
-Surfaces*), each room with its entities; the home device, its calendar and the frontend are
-next. This document
+Surfaces*), each room with its entities, and the home device with the days and their calendar;
+the frontend is next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
@@ -75,6 +75,7 @@ points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accept
 | `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `Activity` (running, paused, exercise), `StatusInput`, `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status`, `is_heating` | `room-status.js`, `thermostat-status.js` |
 | `report.py` | `Reason` (the logbook texts' keys), `RunReport`; `run_reason`, `run_report`: why a run wrote, with the plan and the start of its period | the room automation's logbook messages |
 | `exercise.py` | `ExerciseSettings` (weekday, minute, wait); `next_exercise`, `exercise_plan` → `ExercisePlan` (the reachable thermostats with what to give back, the `ExerciseStep`s 30, 5, 30, 5 °C) | `weekheat_exercise.yaml`, the room automation |
+| `day_label.py` | `DayType` (working, free), `DayReason` (the reasons' text keys), `DayLabel`; `day_label`: how a decided day is shown on the home device and in the calendar (2026-12-15) | the day script's reasons |
 
 Left out on purpose: the schedule helpers' blocks, the state helper's size, its fingerprint `_th`
 *(Q 4)*, slugs and entity ids of plans *(Q 3)*, the blueprints' versions: they exist only because
@@ -143,9 +144,8 @@ same place the reader looks): the card reader, the setup, *Configure* and the ro
 the test instance *(F 9)*, see *Testing*. Done 2026-12-14 (tests in `tests/entities/`, the test
 home's thermostats are climate entities on a test platform): the room's climate entity and its
 switch *Zeitplan*; 2026-12-15 its sensors, *Fenster* and *Zurück zum Plan*, and the logbook
-entries attached to the climate entity. Open: the home device "Weekheat" with its sensors and
-calendar (round 2, points 6 and 7), diagnostics (point 10) and the leftovers' Repairs issue
-*(F 10)*.
+entries attached to the climate entity; then the home device "Weekheat" with its day sensors
+and calendar. Open: diagnostics (round 2, point 10) and the leftovers' Repairs issue *(F 10)*.
 
 Each room is a device named like the room, in the area of the same name if there is one (none is
 created); its entities' unique ids are the room's sub-entry id and the entity's key
@@ -174,6 +174,21 @@ room changed (`RoomRunner.add_listener`), so none of them polls.
   the heating is off.
 - **Logbook:** a room's entries carry its climate entity, so they show in its logbook.
 
+The home device "Weekheat" (a service device on the entry itself, no sub-entry) shows the days
+(round 2, points 6 and 7), from the day keeper, updated whenever a decision changes:
+
+- ***Heute*** and ***Morgen*** (enum sensors: working day or free day) and ***Grund heute*** and
+  ***Grund morgen***: the holiday's name, an exception's note or the title of the event a keyword
+  was found in; without such words, the rule's text ("Wochentag", "Wochenende", "Feiertag",
+  "Ausnahme"). `domain/day_label.py` picks what is shown, `runtime/texts.py` words it.
+- **The calendar "Weekheat"** (`calendar.weekheat`): the decided days (today and the next 7) as
+  all-day events, "Freier Tag · Christtag", "Werktag · Homeoffice" (a keyword's plan), "Werktag"
+  for an ordinary weekday. Read-only.
+
+Texts that Weekheat puts together itself (these, the logbook's, the starter plans' names) are in
+the translation files' `common` section and are read once when the entities are set up, so a
+change of Home Assistant's language shows after a reload.
+
 The entities are thin: `runtime/room_view.py` reads today's plan, the next change and the
 windows from the runner; `runtime/entities.py` adds each platform's entities to every room
 (`RoomEntity.is_for` leaves *Fenster* out of a room without windows).
@@ -194,8 +209,9 @@ change of the options or a room reloads Weekheat) reads every change.
 | `flows/room.py` | *+ Add room* and a room's *Reconfigure* *(F 5, F 6)* |
 | `runtime/entities.py` | What a room's entities share: the device, unique and entity ids, being told of changes |
 | `runtime/ids.py`, `runtime/room_view.py` | The entities' unique ids (and the climate entity's id for the logbook); what the sensors read |
-| `climate.py`, `switch.py`, `sensor.py`, `binary_sensor.py`, `button.py` | The room's climate entity, *Zeitplan*, sensors, *Fenster* and *Zurück zum Plan* |
-| `calendar.py` and the home device | Still open (round 2, points 6 and 7) |
+| `climate.py`, `switch.py`, `sensor.py`, `binary_sensor.py`, `button.py` | The room's climate entity, *Zeitplan*, sensors, *Fenster* and *Zurück zum Plan*; `sensor.py` also the home's day sensors |
+| `runtime/texts.py` | Weekheat's `common` texts in Home Assistant's language; a day's reason and calendar summary |
+| `calendar.py` | The calendar "Weekheat" of the decided days |
 
 What live Home Assistant has (read 2026-12-14): four room automations (`automation.weekheat_<room>`,
 blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state helpers, the day script

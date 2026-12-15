@@ -3,30 +3,26 @@
 One entry per run and room that wrote something, e.g. "Bad: 21 °C – Werktag, ab 06:00", in Home
 Assistant's language, attached to the room's climate entity (round 2, point 9); a thermostat that
 did not report its setpoint is named in the same entry.
-The texts are in the translation files' `common` section (guideline C7); `domain/report.py` picks
-the reason. The entry is Home Assistant's `logbook_entry` event, which the logbook records.
+The texts are in the translation files' `common` section (guideline C7, `texts.py`);
+`domain/report.py` picks the reason. The entry is Home Assistant's `logbook_entry` event, which
+the logbook records.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
 from typing import Final, NamedTuple
 
 from homeassistant.const import ATTR_DOMAIN, ATTR_ENTITY_ID, ATTR_NAME, EVENT_LOGBOOK_ENTRY
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.translation import async_get_translations
 
 from ..const import DOMAIN
 from ..domain.control.memory import Write
 from ..domain.report import RunReport
 from ..storage.codec import clock_text
+from .texts import Texts, async_texts
 
 LOGBOOK_MESSAGE: Final = "message"  # the logbook entry's text, in the event's data
-TEXT_PREFIX: Final = f"component.{DOMAIN}.common."  # the keys of Weekheat's `common` texts
 NOT_REPORTED: Final = "log_not_reported"  # the text naming thermostats that did not report
-DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decimals
 LOG_EXERCISE: Final = "log_exercise"  # the text of a room's valve exercise
-PLAN_WORKING_DAY: Final = "plan_working_day"  # a new room's working-day plan's name
-PLAN_FREE_DAY: Final = "plan_free_day"  # a new room's free-day plan's name
 
 
 class Subject(NamedTuple):
@@ -34,27 +30,6 @@ class Subject(NamedTuple):
 
     name: str  # the room's name
     entity_id: str | None  # the room's climate entity; None before it is registered
-
-
-@dataclass(frozen=True)
-class Texts:
-    """Weekheat's `common` texts in Home Assistant's language."""
-
-    by_key: Mapping[str, str]  # the texts by their full translation key
-
-    def text(self, key: str) -> str:
-        """A text; its key if it is missing."""
-        return self.by_key.get(TEXT_PREFIX + key, key)
-
-    def celsius(self, value_c: float) -> str:
-        """A temperature as shown, e.g. "20,5 °C"."""
-        return f"{value_c:g}".replace(".", self.text(DECIMAL_SEPARATOR)) + " °C"
-
-
-async def async_texts(hass: HomeAssistant) -> Texts:
-    """Weekheat's `common` texts in Home Assistant's language."""
-    language = hass.config.language
-    return Texts(await async_get_translations(hass, language, "common", {DOMAIN}))
 
 
 def entity_name(hass: HomeAssistant, entity_id: str) -> str:

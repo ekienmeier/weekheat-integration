@@ -23,9 +23,9 @@ from ..storage.store import WeekheatStore
 from .card_reader import card_automation_of
 from .days import DayKeeper
 from .exercise import ExerciseClock
-from .logbook import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
 from .repairs import needed_entities, start_checks
 from .room import RoomRunner
+from .texts import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
 
 
 @dataclass

@@ -48,7 +48,12 @@
     "log_not_reported": "{message}; not reported: {thermostats}",
     "log_exercise": "valve exercise",
     "plan_working_day": "Working day",
-    "plan_free_day": "Free day"
+    "plan_free_day": "Free day",
+    "reason_weekday": "Weekday",
+    "reason_weekend": "Weekend",
+    "reason_holiday": "Public holiday",
+    "reason_exception": "Exception",
+    "reason_keyword": "Calendar"
   },
   "issues": {
     "missing_room_entity": {
@@ -199,6 +204,26 @@
       },
       "next_temperature": {
         "name": "Next temperature"
+      },
+      "today": {
+        "name": "Today",
+        "state": {
+          "working_day": "Working day",
+          "free_day": "Free day"
+        }
+      },
+      "tomorrow": {
+        "name": "Tomorrow",
+        "state": {
+          "working_day": "Working day",
+          "free_day": "Free day"
+        }
+      },
+      "reason_today": {
+        "name": "Reason today"
+      },
+      "reason_tomorrow": {
+        "name": "Reason tomorrow"
       }
     },
     "switch": {

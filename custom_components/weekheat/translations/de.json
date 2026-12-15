@@ -48,7 +48,12 @@
     "log_not_reported": "{message}; nicht gemeldet: {thermostats}",
     "log_exercise": "Ventilpflege",
     "plan_working_day": "Werktag",
-    "plan_free_day": "Freier Tag"
+    "plan_free_day": "Freier Tag",
+    "reason_weekday": "Wochentag",
+    "reason_weekend": "Wochenende",
+    "reason_holiday": "Feiertag",
+    "reason_exception": "Ausnahme",
+    "reason_keyword": "Kalender"
   },
   "issues": {
     "missing_room_entity": {
@@ -199,6 +204,26 @@
       },
       "next_temperature": {
         "name": "Nächste Temperatur"
+      },
+      "today": {
+        "name": "Heute",
+        "state": {
+          "working_day": "Werktag",
+          "free_day": "Freier Tag"
+        }
+      },
+      "tomorrow": {
+        "name": "Morgen",
+        "state": {
+          "working_day": "Werktag",
+          "free_day": "Freier Tag"
+        }
+      },
+      "reason_today": {
+        "name": "Grund heute"
+      },
+      "reason_tomorrow": {
+        "name": "Grund morgen"
       }
     },
     "switch": {

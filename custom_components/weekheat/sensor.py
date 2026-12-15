@@ -1,22 +1,27 @@
 """The room's sensors (decisions.md, round 2, point 3): *Status*, *Plan heute*, *Nächste
-Änderung* and *Nächste Temperatur*.
+Änderung* and *Nächste Temperatur*; and the home's (point 6): *Heute* and *Morgen* (a working day
+or a free day), *Grund heute* and *Grund morgen* (why).
 
 *Status* is `domain/status.py`'s state (plan, manual, window open, off, paused, …), named in Home
 Assistant's language. The next change and its temperature are the plans', within the decided days;
 unknown if the plans do not change within them.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import ClassVar
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import Platform, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
+from .domain.day_label import DayLabel, DayType, day_label
 from .domain.status import RoomState
-from .runtime.entities import RoomEntity, async_add_room_entities
+from .runtime.entities import HomeEntity, RoomEntity, async_add_room_entities
 from .runtime.entry import WeekheatConfigEntry
 from .runtime.room_view import plan_today, upcoming_change
+from .runtime.texts import async_texts, reason_text
 
 
 async def async_setup_entry(
@@ -24,9 +29,12 @@ async def async_setup_entry(
     entry: WeekheatConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """The sensors of each room."""
+    """The sensors of each room, and the home's."""
     sensors = [StatusSensor, PlanTodaySensor, NextChangeSensor, NextTemperatureSensor]
     await async_add_room_entities(hass, entry, async_add_entities, Platform.SENSOR, sensors)
+    keeper, texts = entry.runtime_data.keeper, await async_texts(hass)
+    home = [TodaySensor, TomorrowSensor, ReasonTodaySensor, ReasonTomorrowSensor]
+    async_add_entities([sensor(keeper, texts, entry.entry_id) for sensor in home])
 
 
 class StatusSensor(RoomEntity, SensorEntity):
@@ -83,3 +91,55 @@ class NextTemperatureSensor(RoomEntity, SensorEntity):
         """The next change's setpoint."""
         change = upcoming_change(self.room)
         return change.setpoint_c if change else None
+
+
+class DaySensor(HomeEntity, SensorEntity):
+    """A sensor of one of the decided days: today, or `offset` days later."""
+
+    offset: ClassVar[int] = 0  # days after today
+
+    def label(self) -> DayLabel:
+        """How the day is shown."""
+        return day_label(self.keeper.day(dt_util.now().date() + timedelta(days=self.offset)))
+
+
+class TodaySensor(DaySensor):
+    """Whether today is a working day or a free day."""
+
+    key = "today"  # its unique id's end and translation key
+    _attr_translation_key = key  # named *Heute* (in German), its states translated
+    _attr_device_class = SensorDeviceClass.ENUM  # one of the types of day
+    _attr_options = [day_type.value for day_type in DayType]  # noqa: RUF012 - Home Assistant's attribute
+
+    @property
+    def native_value(self) -> str:
+        """The type of day."""
+        return self.label().day_type.value
+
+
+class TomorrowSensor(TodaySensor):
+    """Whether tomorrow is a working day or a free day."""
+
+    key = "tomorrow"  # its unique id's end and translation key
+    _attr_translation_key = key  # named *Morgen* (in German), its states translated
+    offset = 1  # tomorrow
+
+
+class ReasonTodaySensor(DaySensor):
+    """Why today is what it is."""
+
+    key = "reason_today"  # its unique id's end and translation key
+    _attr_translation_key = key  # named *Grund heute* (in German)
+
+    @property
+    def native_value(self) -> str:
+        """The reason, in Home Assistant's language."""
+        return reason_text(self.texts, self.label())
+
+
+class ReasonTomorrowSensor(ReasonTodaySensor):
+    """Why tomorrow is what it is."""
+
+    key = "reason_tomorrow"  # its unique id's end and translation key
+    _attr_translation_key = key  # named *Grund morgen* (in German)
+    offset = 1  # tomorrow

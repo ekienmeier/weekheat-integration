@@ -13,6 +13,7 @@ from .storage.store import WeekheatStore
 PLATFORMS = [  # the entities' platforms, one module each
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.CALENDAR,
     Platform.CLIMATE,
     Platform.SENSOR,
     Platform.SWITCH,

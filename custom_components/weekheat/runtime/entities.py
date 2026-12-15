@@ -1,4 +1,5 @@
-"""What every entity of a room shares: its device, its unique id, and being told of changes.
+"""What every entity of a room shares: its device, its unique id, and being told of changes; and
+the same for the home device "Weekheat" (decisions.md, round 2, point 6).
 
 The platforms (`climate.py`, `switch.py`, …) are thin entities on a room's runner; this base lives
 in the runtime because surfaces do not import each other (guideline A2). A room is a device named
@@ -16,16 +17,18 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import slugify
 
 from ..const import DOMAIN
+from .days import DayKeeper
 from .entry import WeekheatConfigEntry
 from .ids import unique_id
 from .room import RoomRunner
+from .texts import Texts
 
 
 def room_device(hass: HomeAssistant, room: RoomRunner) -> DeviceInfo:
@@ -92,3 +95,32 @@ async def async_add_room_entities(
 def refusal(key: str) -> ServiceValidationError:
     """An action refused, with its message in Home Assistant's language (`exceptions`)."""
     return ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
+
+
+def home_device(entry_id: str) -> DeviceInfo:
+    """The home device "Weekheat": the days, for every room."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry_id)},
+        name="Weekheat",
+        manufacturer="Weekheat",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+class HomeEntity(Entity):
+    """An entity of the home device; `key` names it (its unique id's end, its translation key)."""
+
+    key: ClassVar[str]  # the entity's key
+    _attr_has_entity_name = True  # named "Weekheat <entity>", or "Weekheat" for the calendar
+    _attr_should_poll = False  # the day keeper says when the days changed
+
+    def __init__(self, keeper: DayKeeper, texts: Texts, entry_id: str) -> None:
+        """The entity of the home, showing the keeper's days with `texts`."""
+        self.keeper = keeper  # the decided days
+        self.texts = texts  # Weekheat's texts in Home Assistant's language
+        self._attr_unique_id = unique_id(entry_id, self.key)  # one home per entry
+        self._attr_device_info = home_device(entry_id)  # the home
+
+    async def async_added_to_hass(self) -> None:
+        """Show the days' changes as they happen."""
+        self.async_on_remove(self.keeper.add_listener(self.async_write_ha_state))

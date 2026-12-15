@@ -23,6 +23,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
@@ -48,9 +49,13 @@ ROOM = RoomConfig("Bad", (A, B), windows=(WINDOW,), window_delay_seconds=30)  # 
 START = datetime(2026, 11, 16, 5, 0, tzinfo=ZoneInfo("Europe/Vienna"))  # Monday 05:00
 ZONE = "Europe/Vienna"  # the home's time zone
 MONDAY = START.date()  # the first day
-# The day settings: "schulfrei" in the family calendar makes a day free.
+# The day settings: in the family calendar, "schulfrei" makes a day free and "Homeoffice" a
+# working day with the plan Homeoffice.
 DAY = DayOptions(
-    WORKDAY, EXCEPTIONS, keyword_calendars=(FAMILY,), keyword_rules=(KeywordRule("schulfrei"),)
+    WORKDAY,
+    EXCEPTIONS,
+    keyword_calendars=(FAMILY,),
+    keyword_rules=(KeywordRule("schulfrei"), KeywordRule("homeoffice", "Homeoffice")),
 )
 
 
@@ -99,6 +104,8 @@ class Home:
         self.hass.states.async_set(WORKDAY, "on", {"workdays": ["mon", "tue", "wed", "thu", "fri"]})
         for calendar in (EXCEPTIONS, FAMILY):
             self.hass.states.async_set(calendar, "off")
+        # Home Assistant's calendars first, so that the fake calendar.get_events replaces theirs.
+        assert await async_setup_component(self.hass, "calendar", {})
         self.register_actions()
         self.hass.bus.async_listen(EVENT_LOGBOOK_ENTRY, self._on_logbook)
 
