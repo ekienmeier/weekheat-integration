@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .api import async_setup_api
+from .api import async_setup_api, async_start_frontend
 from .const import DOMAIN
 from .runtime.entry import WeekheatConfigEntry, async_start
 from .storage.store import WeekheatStore
@@ -27,8 +27,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # Weekheat has no YA
 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
-    """Set up what serves every config entry: the frontend's WebSocket commands."""
-    async_setup_api(hass)
+    """Set up what serves every config entry: the frontend's WebSocket commands and bundle."""
+    await async_setup_api(hass)
     return True
 
 
@@ -40,6 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WeekheatConfigEntry) -> 
     entry.runtime_data = await async_start(hass, entry)
     entry.async_on_unload(entry.runtime_data.stop)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_start_frontend(hass, entry)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 

@@ -4,6 +4,8 @@
   "after_dependencies": [
     "automation",
     "calendar",
+    "frontend",
+    "panel_custom",
     "schedule",
     "script"
   ],
@@ -12,6 +14,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "http",
     "websocket_api"
   ],
   "documentation": "https://github.com/ekienmeier/weekheat-integration",

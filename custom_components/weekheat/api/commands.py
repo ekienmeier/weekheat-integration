@@ -25,7 +25,6 @@ from homeassistant.components.websocket_api.messages import event_message
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import VolDictType
-from homeassistant.loader import async_get_integration
 
 from ..const import DOMAIN
 from ..domain.exceptions import ExceptionDay
@@ -34,6 +33,7 @@ from ..runtime.exception_writer import ExceptionsCalendarError, async_set_except
 from ..runtime.room import PlansChangedError, PlansInvalidError, RoomRunner
 from ..storage.codec import decode_plans
 from .messages import Snapshot
+from .panel import async_version
 from .subscription import Subscription
 
 NOT_RUNNING: Final = "not_running"  # the error while Weekheat is not set up or not running
@@ -134,7 +134,7 @@ async def ws_subscribe(
     if not entries:
         connection.send_error(msg["id"], NOT_RUNNING, "Weekheat is not set up")
         return
-    version = str((await async_get_integration(hass, DOMAIN)).version)
+    version = await async_version(hass)
 
     def send(message: Snapshot) -> None:
         """Hand a snapshot to the frontend."""

@@ -237,7 +237,8 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 
 ### Frontend (planned)
 
-Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `tests/api/`); the points marked *(W n)* follow round 7 in
+Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `tests/api/`);
+step 2, the tooling and the page, started 2026-12-15 (the page's registration, `api/panel.py`); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -249,7 +250,12 @@ services), one install for everything, and a start from a copy of weekheat-card'
 **Loading** *(W 1)*: one bundle, `custom_components/weekheat/frontend/weekheat.js`, served by the
 integration (`hass.http` static path, with the version in the URL so an update is never cached).
 It is registered as the sidebar panel `/weekheat` and loaded on every page
-(`frontend.add_extra_js_url`), so the room card exists on dashboards without adding a resource.
+(`frontend.add_extra_js_url`), so the room card exists on dashboards without adding a resource. As
+built (`api/panel.py`): the folder is served under `/weekheat_static` without cache headers (the
+browser revalidates, so a rebuilt bundle with the same version is never stale on the test
+instance); the page and the extra module URL `/weekheat_static/weekheat.js?v=<version>` are added
+when the config entry is set up and removed when it unloads; without Home Assistant's frontend
+(a minimal installation, or the tests) there is no page.
 
 **Data** *(W 2, W 3)*: the frontend reads only through Weekheat's WebSocket commands, which check
 the user (round 1, point 7):
