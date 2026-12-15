@@ -422,6 +422,9 @@ have one before the first release. All five suggestions accepted.
    brands repository's README, that site reads the `brand/` folder of an integration's latest
    release, so it answers 404 until the first release. Whether it also covers custom repositories
    (not only the Marketplace's own list) is to be seen after `0.1.0`.
+   *Tried and dropped 2026-12-15:* a calendar or a clock in the top right corner, behind the
+   weekend's lower fins (in a light blue-grey outline, also larger). The owner: they look odd next
+   to the colourful radiator. The icon stays as it is.
 2. **The motif.** A radiator whose seven fins have different heights, like a week's bars: one fin
    per day, the weekend's two lower. *Accepted.* Why: it says both halves of the name
    (heat, week), matches the sidebar's `mdi:radiator`, and stays readable at 32 px. Others
