@@ -441,6 +441,13 @@ have one before the first release. All five suggestions accepted.
   every day and is easy to miss, unlike a setpoint that ends at the next period. Ideas to weigh:
   the logbook naming who changed a plan, an undo of the last plan change, a per-user setting.
 
+- **The climate entity's `native_*` names** (found 2026-12-15 in the test instance, Home Assistant
+  2026.12.2): it warns that `_attr_temperature_unit`, `current_temperature` and
+  `target_temperature` stop working in 2027.11 and asks for `_attr_native_temperature_unit`,
+  `native_current_temperature` and `native_target_temperature`. 2026.10, the minimum version, does
+  not have them yet, so the switch waits until the minimum version is raised past their
+  introduction, before 2027.11.
+
 ## Open questions
 
 None at the moment.
