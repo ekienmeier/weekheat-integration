@@ -42,7 +42,8 @@ custom_components/weekheat/   the integration (what HACS installs)
   api/                        the WebSocket commands of the frontend
   translations/               the texts, German and English
   brand/                      the icon (icon.png, icon@2x.png), drawn by tools/brand.py
-frontend/                     the frontend's sources (later), bundled into the integration
+frontend/src/                 the frontend's sources, bundled into custom_components/weekheat/frontend/
+frontend/tests/               node --test: the frontend's domain, state and API, and the contract fixtures
 tests/                        pytest: behaviour, and the guidelines' rule tests
 tools/                        check.sh, the tools for the test instance, brand.py (the icon)
 ```
@@ -238,7 +239,10 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 ### Frontend (planned)
 
 Status: planned 2026-12-15; step 1, the API, done 2026-12-15 (`api/`, tests in `tests/api/`);
-step 2, the tooling and the page, started 2026-12-15 (the page's registration, `api/panel.py`); the points marked *(W n)* follow round 7 in
+step 2, the tooling and a first page, done 2026-12-15 (the page's registration in
+`api/panel.py`; the tools as in section 7 of the guidelines; the page shows the rooms with their
+status, temperatures, today's plan and next change, and the next 14 days, live from the snapshot;
+tried in the test instance, also at a phone's width); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -304,6 +308,15 @@ Devices & services.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.
+
+**The sources** (`frontend/src/`): `index.js` defines the elements; `elements/` holds them
+(`panel.js`: Home Assistant's interface and the wiring, `define.js`: `defineElement`); `api/` talks
+to Home Assistant (`gateway.js`) and mirrors `api/messages.py` (`messages.js`: the typedefs and
+`readSnapshot`, which refuses a snapshot that does not fit); `state/` holds the store and builds the
+view model (texts, formats, today in Home Assistant's time zone, an outdated bundle); `views/` are
+pure functions from the view model to Lit templates; `domain/` formats numbers, temperatures, times
+and dates; `i18n/` has the texts. `version.js` names the integration's version
+(`tests/test_frontend.py` checks it), so a snapshot of another version shows "reload".
 
 **Build and tests** *(W 9)*: pnpm, esbuild and Lit as in the card; `node --test` for the frontend's
 `domain/` and `state/` (at least 90 % of `domain/`, guideline T4); the bundle is committed and

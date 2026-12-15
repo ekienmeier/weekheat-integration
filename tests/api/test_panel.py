@@ -1,8 +1,9 @@
 """The sidebar page and the bundle on every page (api/panel.py; decisions.md, round 7, point 1)."""
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS, UrlManager
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.weekheat.api.panel import PANEL_ICON, PANEL_PATH
+from custom_components.weekheat.api.panel import BUNDLE, PANEL_ICON, PANEL_PATH, STATIC_URL
 
 from ..runtime.home import Home
 
@@ -46,3 +47,12 @@ async def test_without_the_frontend_there_is_no_page(home: Home) -> None:
     """A Home Assistant without its frontend: Weekheat runs, without a page."""
     await home.start()
     assert PANEL_PATH not in home.hass.data.get(DATA_PANELS, {})
+
+
+async def test_the_bundle_is_served(home: Home, hass_client: ClientSessionGenerator) -> None:
+    """Home Assistant serves the bundle under /weekheat_static, without caching it for long."""
+    await home.start()
+    response = await (await hass_client()).get(f"{STATIC_URL}/{BUNDLE}?v=0.0.0")
+    assert response.status == 200
+    assert "weekheat-panel" in await response.text()
+    assert "max-age=31" not in response.headers.get("Cache-Control", "")

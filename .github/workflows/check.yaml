@@ -1,5 +1,5 @@
 # Runs on every push and pull request: the checks of tools/check.sh (format, lint, types, tests with
-# coverage), Home Assistant's own validation of a custom integration (hassfest), and HACS's.
+# coverage, for Python and the frontend, and the bundle's build check), Home Assistant's own validation of a custom integration (hassfest), and HACS's.
 name: "Check"
 
 on:
@@ -14,6 +14,13 @@ jobs:
       - uses: "astral-sh/setup-uv@v6"
         with:
           python-version: "3.14"
+      # pnpm's version comes from package.json's packageManager.
+      - uses: "pnpm/action-setup@v4"
+      - uses: "actions/setup-node@v5"
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: "pnpm install --frozen-lockfile"
       - run: "tools/check.sh"
 
   hassfest:

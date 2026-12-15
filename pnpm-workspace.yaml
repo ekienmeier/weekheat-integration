@@ -1,0 +1,8 @@
+# pnpm settings for the frontend (guideline F14); a single package, not a workspace.
+# Exact versions in package.json: updates are deliberate, never a side effect of an install.
+savePrefix: ""
+# Supply-chain protection: a release must be a week old (in minutes) before pnpm installs it.
+minimumReleaseAge: 10080
+allowBuilds:
+  # esbuild's install script only checks the binary its platform package already brings.
+  esbuild: false

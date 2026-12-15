@@ -1,0 +1,10 @@
+# Prettier formats the frontend's JavaScript and its configuration (guideline F1); everything else
+# has its own tools (ruff for Python, the docs by hand).
+*
+!frontend/
+!frontend/**/
+!frontend/**/*.js
+!frontend/**/*.mjs
+!eslint.config.js
+# Written by tests/api/test_snapshot.py, as Python writes it.
+frontend/tests/fixtures/

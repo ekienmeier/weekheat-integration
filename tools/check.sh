@@ -15,3 +15,20 @@ shellcheck tools/*.sh
 "${uv}" run --locked mypy
 "${uv}" run --locked pytest -p no:cacheprovider --cov --cov-report=term-missing:skip-covered \
   --cov-fail-under="${MIN_COVERAGE}"
+
+# The frontend (section 7 and T7 of the guidelines): format, lint, types, the tests with their
+# coverage, and the bundle, which must be what the sources build (F15).
+pnpm="$(command -v pnpm || echo "${HOME}/.local/bin/pnpm")"
+readonly pnpm
+"${pnpm}" run -s format:check
+"${pnpm}" run -s lint
+"${pnpm}" run -s types
+"${pnpm}" run -s coverage:domain
+"${pnpm}" run -s coverage:state
+built="$(mktemp --suffix=.js)"
+trap 'rm -f "${built}"' EXIT
+"${pnpm}" run -s bundle --outfile="${built}" --log-level=warning
+if ! cmp -s "${built}" custom_components/weekheat/frontend/weekheat.js; then
+  echo "The bundle is not built from the current sources: run pnpm run build" >&2
+  exit 1
+fi

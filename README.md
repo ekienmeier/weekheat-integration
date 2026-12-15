@@ -15,8 +15,8 @@ In development; nothing to install yet. Weekheat can be set up, rooms can be add
 from weekheat-card, and they follow their plans. Each room has its climate entity, its sensors
 (status, today's plan, next change), *Fenster*, *Zurück zum Plan* and *Zeitplan*; the home shows
 today and tomorrow and has a calendar of the days ahead. Once every card room is taken over,
-Repairs lists what weekheat-card left to delete. The frontend's WebSocket API is done; its
-page and room card are still missing.
+Repairs lists what weekheat-card left to delete. The sidebar page "Weekheat" shows the rooms and
+the next days; controlling rooms, editing plans and exceptions, and the room card are still missing.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 
@@ -24,7 +24,8 @@ The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 
 `tools/check.sh` runs every check (format, lint, types, tests with coverage); CI runs the same, plus
 Home Assistant's hassfest and HACS's validation. It needs [uv](https://docs.astral.sh/uv/), which
-installs the tools and Home Assistant's test harness into the project's `.venv`. The rules for the
+installs the tools and Home Assistant's test harness into the project's `.venv`, and Node 22 with
+[pnpm](https://pnpm.io) (`pnpm install`) for the frontend; `pnpm run build` rebuilds the bundle. The rules for the
 code are in [docs/coding-guidelines.md](docs/coding-guidelines.md).
 
 ## License
