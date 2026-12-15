@@ -232,6 +232,52 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 `script.weekheat_day` and `script.weekheat_exercise`. Its thermostats are
 `climate.radiatorthermostat_*`, so the rooms' `climate.<room>` do not clash.
 
+### Frontend (planned)
+
+Status: planned 2026-12-15; the points marked *(W n)* are round 7's questions in
+[decisions.md](decisions.md), still open. What round 1 already fixed: a "Weekheat" page in the
+sidebar for every user (all rooms, the day list with the exceptions, the plan and week editors for
+administrators), a room card for dashboards, no settings page (its links lead to Devices &
+services), one install for everything, and a start from a copy of weekheat-card's code.
+
+**Loading** *(W 1)*: one bundle, `custom_components/weekheat/frontend/weekheat.js`, served by the
+integration (`hass.http` static path, with the version in the URL so an update is never cached).
+It is registered as the sidebar panel `/weekheat` and loaded on every page
+(`frontend.add_extra_js_url`), so the room card exists on dashboards without adding a resource.
+
+**Data** *(W 2, W 3)*: the frontend reads only through Weekheat's WebSocket commands, which check
+the user (round 1, point 7):
+
+| Command | Who | What |
+|---|---|---|
+| `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), whether the user is an administrator |
+| `weekheat/plans/save` | administrators | A room's plans and week as a whole, with the revision it was edited from; refused if the room was saved meanwhile, or if a plan breaks `period_problems` |
+| `weekheat/exception/set` | everyone | Sets or removes the exception of a date (working day, free day, a plan name, with a note); Weekheat writes the event in the exceptions calendar (`exception_title`) and decides the days again |
+
+Everything else goes through Home Assistant's own actions on Weekheat's entities, which every user
+may call: the room's setpoint and heat/off (`climate.*` on `climate.<room>`), one thermostat on its
+own (its own `climate.set_temperature`: a change by hand, as the runtime already treats it),
+*Zurück zum Plan* (`button.press`) and *Zeitplan* (`switch.*`, with the card's takeover dialog for
+an imported room). The frontend decides nothing the runtime decides (guideline D3): status, next
+change and days come from the snapshot. Its own `domain/` is what editing needs: periods and their
+problems while a plan is a draft, the dial's geometry, the picker, formatting.
+
+**From weekheat-card** *(W 4)*: copied and adapted `domain/` (periods, plans, dial, picker, time,
+format, formatting), `i18n/`, `state/` (store, drafts), the views control, dial, slider, chart,
+plan, plan periods, week, days and picker. Left behind: everything that existed for the
+blueprints and helpers (`ha/blueprints`, `directory`, `helpers`, `rooms-admin`, `settings`, the
+setup and settings views, their banners); `ha/` becomes one gateway over the commands above.
+
+**The page** *(W 5, W 6, W 8)*: the rooms as collapsible rows as on the card (control, *Plan*,
+*Woche*), then the days. A room's *Einstellungen* link opens its device in Devices & services.
+
+**The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
+card editor from Weekheat's rooms.
+
+**Build and tests** *(W 9)*: pnpm, esbuild and Lit as in the card; `node --test` for the frontend's
+`domain/` and `state/` (at least 90 % of `domain/`, guideline T4); the bundle is committed and
+`tools/check.sh` fails when it is not up to date; a Playwright run against the test instance.
+
 ## Terms
 
 The same word for the same thing in code, docs and both languages (guideline N7). New terms are added

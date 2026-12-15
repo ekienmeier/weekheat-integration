@@ -309,4 +309,58 @@ All ten suggestions accepted. The plan is in [design.md](design.md), *Code → S
 
 ## Open questions
 
-None at the moment.
+### The frontend (round 7)
+
+The plan is in [design.md](design.md), *Code → Frontend (planned)*. Each point has a suggestion.
+
+1. **Loading.** One bundle in the integration, served by it: the sidebar page "Weekheat"
+   (`/weekheat`, icon `mdi:radiator`, for every user) and, loaded on every page, the room card, so
+   no dashboard resource has to be added. *Suggestion: so.* Why: one install brings everything
+   (round 1, point 3), and an update of the integration updates the frontend with it.
+2. **One snapshot from Weekheat.** The frontend subscribes to one WebSocket command and gets
+   everything it shows (rooms with their status, next change and today's plan; plans and week; the
+   decided days with their labels), sent again whenever something changes. It decides nothing the
+   runtime decides. *Suggestion: so.* Why: one truth for the entities, the page and the card
+   (guideline D3); the card's room directory, its reading of automations and its own day decision
+   all end.
+3. **Writing.** The room's setpoint, heat/off, *Zurück zum Plan*, *Zeitplan* and one thermostat on
+   its own go through Home Assistant's actions on the entities (every user). Plans and the week go
+   through `weekheat/plans/save` (administrators), saved per room as a whole and refused if someone
+   saved the room meanwhile. Exceptions go through `weekheat/exception/set` (every user): Weekheat
+   writes the calendar event itself and decides the days again at once. *Suggestion: so.* Why: the
+   rights stay as today (round 1, point 7), the title format lives in one place
+   (`domain/exceptions.py`), and an exception shows on the page and the sensors within a second
+   instead of at the next 15-minute decision.
+4. **What is copied from weekheat-card.** Its domain code for editing (periods, plans, dial,
+   picker, time and number formatting), the texts, the store and drafts, and the views (control,
+   dial, slider, plan chart and periods, week, days, picker). Left behind: everything for the
+   blueprints and helpers (room setup, settings, room directory, their banners). The copy keeps the
+   card's look. *Suggestion: so.* Why: the card's UI is tested and in daily use; what is left
+   behind is now done by Devices & services.
+5. **The page:** the rooms as collapsible rows (as on the card: the room's control, *Plan*, *Woche*),
+   then the day list. Settings are a link per room to its device in Devices & services, and one to
+   Weekheat's *Configure*. *Suggestion: so.* Why: the card's layout, without the settings that moved
+   to Home Assistant's forms (round 1, point 6).
+6. **Room order:** by name. *Suggestion: so, and a way to reorder later if four rooms ever need
+   it.* Why: Home Assistant has no order for sub-entries, and the card's order came from its YAML,
+   which no longer exists.
+7. **The room card** (`custom:weekheat-room-card`): one option, the room (picked in the card
+   editor); it shows the room's control (dial, or sliders as a card option), status and *Zurück zum
+   Plan*, and today's plan chart; plans are edited only on the page (a link "Plan" opens the page at
+   that room). *Suggestion: so.* Why: a card per room for each room's dashboard section (round 1,
+   point 4), small enough for a section; editing belongs on the page.
+8. **Days ahead: 14** in the day list, as on the card (today and the next 13), with an exception
+   set by tapping a day. The runtime decides 14 days instead of 8. *Suggestion: so.* Why: the
+   card's users know two weeks; deciding 6 more days costs one longer calendar read every 15
+   minutes.
+9. **Build and tests:** pnpm, esbuild and Lit as in the card; `node --test` for the frontend's
+   domain and state (domain at least 90 %); the built bundle committed and checked by
+   `tools/check.sh` and CI (which gets Node 22 and pnpm); a Playwright run against the test instance
+   for the page and the card, by hand before each release. *Suggestion: so.* Why: the card's
+   proven setup and guidelines F1–F8; the browser run needs the test instance, which CI does not
+   have.
+10. **Order of work:** the WebSocket commands and the snapshot (Python, tested) first; then the
+    page with the rooms and the day list; then the plan and week editors; then the room card. The
+    live Home Assistant is switched over only after you tried everything in the test instance, room
+    by room, the bedroom first (round 1, point 9). *Suggestion: so.* Why: each step is usable on
+    its own, and the switch-over gets its own short plan when the frontend is done.
