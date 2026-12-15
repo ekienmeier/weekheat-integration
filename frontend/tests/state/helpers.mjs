@@ -76,6 +76,14 @@ export class FakeGateway {
   }
 
   /**
+   * @param {string[]} ids
+   * @returns {Promise<void>}
+   */
+  setOrder(ids) {
+    return this.keep(['order', ids]);
+  }
+
+  /**
    * @param {string} entity
    * @returns {Promise<void>}
    */

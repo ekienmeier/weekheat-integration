@@ -35,6 +35,21 @@ export function snapped(state, value) {
 }
 
 /**
+ * The rooms in their order: the one just sent while the snapshot does not have it yet.
+ * @param {State} state
+ * @returns {RoomMessage[]}
+ */
+export function roomsInOrder(state) {
+  const rooms = state.snapshot?.rooms ?? [];
+  if (!state.order) return rooms;
+  const position = (/** @type {RoomMessage} */ room) => {
+    const index = state.order?.indexOf(room.id) ?? -1;
+    return index < 0 ? Infinity : index;
+  };
+  return [...rooms].sort((one, other) => position(one) - position(other));
+}
+
+/**
  * A room by its id.
  * @param {State} state
  * @param {string} id

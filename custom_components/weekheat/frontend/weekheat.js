@@ -12,44 +12,44 @@ var e = t.ShadowRoot && (void 0 === t.ShadyCSS || t.ShadyCSS.nativeShadow) && "a
 var s = /* @__PURE__ */ Symbol();
 var o = /* @__PURE__ */ new WeakMap();
 var n = class {
-  constructor(t3, e4, o5) {
+  constructor(t5, e5, o5) {
     if (this._$cssResult$ = true, o5 !== s) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
-    this.cssText = t3, this.t = e4;
+    this.cssText = t5, this.t = e5;
   }
   get styleSheet() {
-    let t3 = this.o;
-    const s4 = this.t;
-    if (e && void 0 === t3) {
-      const e4 = void 0 !== s4 && 1 === s4.length;
-      e4 && (t3 = o.get(s4)), void 0 === t3 && ((this.o = t3 = new CSSStyleSheet()).replaceSync(this.cssText), e4 && o.set(s4, t3));
+    let t5 = this.o;
+    const s5 = this.t;
+    if (e && void 0 === t5) {
+      const e5 = void 0 !== s5 && 1 === s5.length;
+      e5 && (t5 = o.get(s5)), void 0 === t5 && ((this.o = t5 = new CSSStyleSheet()).replaceSync(this.cssText), e5 && o.set(s5, t5));
     }
-    return t3;
+    return t5;
   }
   toString() {
     return this.cssText;
   }
 };
-var r = (t3) => new n("string" == typeof t3 ? t3 : t3 + "", void 0, s);
-var i = (t3, ...e4) => {
-  const o5 = 1 === t3.length ? t3[0] : e4.reduce((e5, s4, o6) => e5 + ((t4) => {
-    if (true === t4._$cssResult$) return t4.cssText;
-    if ("number" == typeof t4) return t4;
-    throw Error("Value passed to 'css' function must be a 'css' function result: " + t4 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(s4) + t3[o6 + 1], t3[0]);
-  return new n(o5, t3, s);
+var r = (t5) => new n("string" == typeof t5 ? t5 : t5 + "", void 0, s);
+var i = (t5, ...e5) => {
+  const o5 = 1 === t5.length ? t5[0] : e5.reduce((e6, s5, o6) => e6 + ((t6) => {
+    if (true === t6._$cssResult$) return t6.cssText;
+    if ("number" == typeof t6) return t6;
+    throw Error("Value passed to 'css' function must be a 'css' function result: " + t6 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
+  })(s5) + t5[o6 + 1], t5[0]);
+  return new n(o5, t5, s);
 };
-var S = (s4, o5) => {
-  if (e) s4.adoptedStyleSheets = o5.map((t3) => t3 instanceof CSSStyleSheet ? t3 : t3.styleSheet);
-  else for (const e4 of o5) {
+var S = (s5, o5) => {
+  if (e) s5.adoptedStyleSheets = o5.map((t5) => t5 instanceof CSSStyleSheet ? t5 : t5.styleSheet);
+  else for (const e5 of o5) {
     const o6 = document.createElement("style"), n4 = t.litNonce;
-    void 0 !== n4 && o6.setAttribute("nonce", n4), o6.textContent = e4.cssText, s4.appendChild(o6);
+    void 0 !== n4 && o6.setAttribute("nonce", n4), o6.textContent = e5.cssText, s5.appendChild(o6);
   }
 };
-var c = e ? (t3) => t3 : (t3) => t3 instanceof CSSStyleSheet ? ((t4) => {
-  let e4 = "";
-  for (const s4 of t4.cssRules) e4 += s4.cssText;
-  return r(e4);
-})(t3) : t3;
+var c = e ? (t5) => t5 : (t5) => t5 instanceof CSSStyleSheet ? ((t6) => {
+  let e5 = "";
+  for (const s5 of t6.cssRules) e5 += s5.cssText;
+  return r(e5);
+})(t5) : t5;
 
 // node_modules/.pnpm/@lit+reactive-element@2.1.2/node_modules/@lit/reactive-element/reactive-element.js
 var { is: i2, defineProperty: e2, getOwnPropertyDescriptor: h, getOwnPropertyNames: r2, getOwnPropertySymbols: o2, getPrototypeOf: n2 } = Object;
@@ -57,169 +57,169 @@ var a = globalThis;
 var c2 = a.trustedTypes;
 var l = c2 ? c2.emptyScript : "";
 var p = a.reactiveElementPolyfillSupport;
-var d = (t3, s4) => t3;
-var u = { toAttribute(t3, s4) {
-  switch (s4) {
+var d = (t5, s5) => t5;
+var u = { toAttribute(t5, s5) {
+  switch (s5) {
     case Boolean:
-      t3 = t3 ? l : null;
+      t5 = t5 ? l : null;
       break;
     case Object:
     case Array:
-      t3 = null == t3 ? t3 : JSON.stringify(t3);
+      t5 = null == t5 ? t5 : JSON.stringify(t5);
   }
-  return t3;
-}, fromAttribute(t3, s4) {
-  let i5 = t3;
-  switch (s4) {
+  return t5;
+}, fromAttribute(t5, s5) {
+  let i7 = t5;
+  switch (s5) {
     case Boolean:
-      i5 = null !== t3;
+      i7 = null !== t5;
       break;
     case Number:
-      i5 = null === t3 ? null : Number(t3);
+      i7 = null === t5 ? null : Number(t5);
       break;
     case Object:
     case Array:
       try {
-        i5 = JSON.parse(t3);
-      } catch (t4) {
-        i5 = null;
+        i7 = JSON.parse(t5);
+      } catch (t6) {
+        i7 = null;
       }
   }
-  return i5;
+  return i7;
 } };
-var f = (t3, s4) => !i2(t3, s4);
+var f = (t5, s5) => !i2(t5, s5);
 var b = { attribute: true, type: String, converter: u, reflect: false, useDefault: false, hasChanged: f };
 Symbol.metadata ??= /* @__PURE__ */ Symbol("metadata"), a.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 var y = class extends HTMLElement {
-  static addInitializer(t3) {
-    this._$Ei(), (this.l ??= []).push(t3);
+  static addInitializer(t5) {
+    this._$Ei(), (this.l ??= []).push(t5);
   }
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(t3, s4 = b) {
-    if (s4.state && (s4.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t3) && ((s4 = Object.create(s4)).wrapped = true), this.elementProperties.set(t3, s4), !s4.noAccessor) {
-      const i5 = /* @__PURE__ */ Symbol(), h3 = this.getPropertyDescriptor(t3, i5, s4);
-      void 0 !== h3 && e2(this.prototype, t3, h3);
+  static createProperty(t5, s5 = b) {
+    if (s5.state && (s5.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t5) && ((s5 = Object.create(s5)).wrapped = true), this.elementProperties.set(t5, s5), !s5.noAccessor) {
+      const i7 = /* @__PURE__ */ Symbol(), h4 = this.getPropertyDescriptor(t5, i7, s5);
+      void 0 !== h4 && e2(this.prototype, t5, h4);
     }
   }
-  static getPropertyDescriptor(t3, s4, i5) {
-    const { get: e4, set: r4 } = h(this.prototype, t3) ?? { get() {
-      return this[s4];
-    }, set(t4) {
-      this[s4] = t4;
+  static getPropertyDescriptor(t5, s5, i7) {
+    const { get: e5, set: r4 } = h(this.prototype, t5) ?? { get() {
+      return this[s5];
+    }, set(t6) {
+      this[s5] = t6;
     } };
-    return { get: e4, set(s5) {
-      const h3 = e4?.call(this);
-      r4?.call(this, s5), this.requestUpdate(t3, h3, i5);
+    return { get: e5, set(s6) {
+      const h4 = e5?.call(this);
+      r4?.call(this, s6), this.requestUpdate(t5, h4, i7);
     }, configurable: true, enumerable: true };
   }
-  static getPropertyOptions(t3) {
-    return this.elementProperties.get(t3) ?? b;
+  static getPropertyOptions(t5) {
+    return this.elementProperties.get(t5) ?? b;
   }
   static _$Ei() {
     if (this.hasOwnProperty(d("elementProperties"))) return;
-    const t3 = n2(this);
-    t3.finalize(), void 0 !== t3.l && (this.l = [...t3.l]), this.elementProperties = new Map(t3.elementProperties);
+    const t5 = n2(this);
+    t5.finalize(), void 0 !== t5.l && (this.l = [...t5.l]), this.elementProperties = new Map(t5.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(d("finalized"))) return;
     if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d("properties"))) {
-      const t4 = this.properties, s4 = [...r2(t4), ...o2(t4)];
-      for (const i5 of s4) this.createProperty(i5, t4[i5]);
+      const t6 = this.properties, s5 = [...r2(t6), ...o2(t6)];
+      for (const i7 of s5) this.createProperty(i7, t6[i7]);
     }
-    const t3 = this[Symbol.metadata];
-    if (null !== t3) {
-      const s4 = litPropertyMetadata.get(t3);
-      if (void 0 !== s4) for (const [t4, i5] of s4) this.elementProperties.set(t4, i5);
+    const t5 = this[Symbol.metadata];
+    if (null !== t5) {
+      const s5 = litPropertyMetadata.get(t5);
+      if (void 0 !== s5) for (const [t6, i7] of s5) this.elementProperties.set(t6, i7);
     }
     this._$Eh = /* @__PURE__ */ new Map();
-    for (const [t4, s4] of this.elementProperties) {
-      const i5 = this._$Eu(t4, s4);
-      void 0 !== i5 && this._$Eh.set(i5, t4);
+    for (const [t6, s5] of this.elementProperties) {
+      const i7 = this._$Eu(t6, s5);
+      void 0 !== i7 && this._$Eh.set(i7, t6);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
-  static finalizeStyles(s4) {
-    const i5 = [];
-    if (Array.isArray(s4)) {
-      const e4 = new Set(s4.flat(1 / 0).reverse());
-      for (const s5 of e4) i5.unshift(c(s5));
-    } else void 0 !== s4 && i5.push(c(s4));
-    return i5;
+  static finalizeStyles(s5) {
+    const i7 = [];
+    if (Array.isArray(s5)) {
+      const e5 = new Set(s5.flat(1 / 0).reverse());
+      for (const s6 of e5) i7.unshift(c(s6));
+    } else void 0 !== s5 && i7.push(c(s5));
+    return i7;
   }
-  static _$Eu(t3, s4) {
-    const i5 = s4.attribute;
-    return false === i5 ? void 0 : "string" == typeof i5 ? i5 : "string" == typeof t3 ? t3.toLowerCase() : void 0;
+  static _$Eu(t5, s5) {
+    const i7 = s5.attribute;
+    return false === i7 ? void 0 : "string" == typeof i7 ? i7 : "string" == typeof t5 ? t5.toLowerCase() : void 0;
   }
   constructor() {
     super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
   }
   _$Ev() {
-    this._$ES = new Promise((t3) => this.enableUpdating = t3), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t3) => t3(this));
+    this._$ES = new Promise((t5) => this.enableUpdating = t5), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t5) => t5(this));
   }
-  addController(t3) {
-    (this._$EO ??= /* @__PURE__ */ new Set()).add(t3), void 0 !== this.renderRoot && this.isConnected && t3.hostConnected?.();
+  addController(t5) {
+    (this._$EO ??= /* @__PURE__ */ new Set()).add(t5), void 0 !== this.renderRoot && this.isConnected && t5.hostConnected?.();
   }
-  removeController(t3) {
-    this._$EO?.delete(t3);
+  removeController(t5) {
+    this._$EO?.delete(t5);
   }
   _$E_() {
-    const t3 = /* @__PURE__ */ new Map(), s4 = this.constructor.elementProperties;
-    for (const i5 of s4.keys()) this.hasOwnProperty(i5) && (t3.set(i5, this[i5]), delete this[i5]);
-    t3.size > 0 && (this._$Ep = t3);
+    const t5 = /* @__PURE__ */ new Map(), s5 = this.constructor.elementProperties;
+    for (const i7 of s5.keys()) this.hasOwnProperty(i7) && (t5.set(i7, this[i7]), delete this[i7]);
+    t5.size > 0 && (this._$Ep = t5);
   }
   createRenderRoot() {
-    const t3 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return S(t3, this.constructor.elementStyles), t3;
+    const t5 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
+    return S(t5, this.constructor.elementStyles), t5;
   }
   connectedCallback() {
-    this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(true), this._$EO?.forEach((t3) => t3.hostConnected?.());
+    this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(true), this._$EO?.forEach((t5) => t5.hostConnected?.());
   }
-  enableUpdating(t3) {
+  enableUpdating(t5) {
   }
   disconnectedCallback() {
-    this._$EO?.forEach((t3) => t3.hostDisconnected?.());
+    this._$EO?.forEach((t5) => t5.hostDisconnected?.());
   }
-  attributeChangedCallback(t3, s4, i5) {
-    this._$AK(t3, i5);
+  attributeChangedCallback(t5, s5, i7) {
+    this._$AK(t5, i7);
   }
-  _$ET(t3, s4) {
-    const i5 = this.constructor.elementProperties.get(t3), e4 = this.constructor._$Eu(t3, i5);
-    if (void 0 !== e4 && true === i5.reflect) {
-      const h3 = (void 0 !== i5.converter?.toAttribute ? i5.converter : u).toAttribute(s4, i5.type);
-      this._$Em = t3, null == h3 ? this.removeAttribute(e4) : this.setAttribute(e4, h3), this._$Em = null;
+  _$ET(t5, s5) {
+    const i7 = this.constructor.elementProperties.get(t5), e5 = this.constructor._$Eu(t5, i7);
+    if (void 0 !== e5 && true === i7.reflect) {
+      const h4 = (void 0 !== i7.converter?.toAttribute ? i7.converter : u).toAttribute(s5, i7.type);
+      this._$Em = t5, null == h4 ? this.removeAttribute(e5) : this.setAttribute(e5, h4), this._$Em = null;
     }
   }
-  _$AK(t3, s4) {
-    const i5 = this.constructor, e4 = i5._$Eh.get(t3);
-    if (void 0 !== e4 && this._$Em !== e4) {
-      const t4 = i5.getPropertyOptions(e4), h3 = "function" == typeof t4.converter ? { fromAttribute: t4.converter } : void 0 !== t4.converter?.fromAttribute ? t4.converter : u;
-      this._$Em = e4;
-      const r4 = h3.fromAttribute(s4, t4.type);
-      this[e4] = r4 ?? this._$Ej?.get(e4) ?? r4, this._$Em = null;
+  _$AK(t5, s5) {
+    const i7 = this.constructor, e5 = i7._$Eh.get(t5);
+    if (void 0 !== e5 && this._$Em !== e5) {
+      const t6 = i7.getPropertyOptions(e5), h4 = "function" == typeof t6.converter ? { fromAttribute: t6.converter } : void 0 !== t6.converter?.fromAttribute ? t6.converter : u;
+      this._$Em = e5;
+      const r4 = h4.fromAttribute(s5, t6.type);
+      this[e5] = r4 ?? this._$Ej?.get(e5) ?? r4, this._$Em = null;
     }
   }
-  requestUpdate(t3, s4, i5, e4 = false, h3) {
-    if (void 0 !== t3) {
+  requestUpdate(t5, s5, i7, e5 = false, h4) {
+    if (void 0 !== t5) {
       const r4 = this.constructor;
-      if (false === e4 && (h3 = this[t3]), i5 ??= r4.getPropertyOptions(t3), !((i5.hasChanged ?? f)(h3, s4) || i5.useDefault && i5.reflect && h3 === this._$Ej?.get(t3) && !this.hasAttribute(r4._$Eu(t3, i5)))) return;
-      this.C(t3, s4, i5);
+      if (false === e5 && (h4 = this[t5]), i7 ??= r4.getPropertyOptions(t5), !((i7.hasChanged ?? f)(h4, s5) || i7.useDefault && i7.reflect && h4 === this._$Ej?.get(t5) && !this.hasAttribute(r4._$Eu(t5, i7)))) return;
+      this.C(t5, s5, i7);
     }
     false === this.isUpdatePending && (this._$ES = this._$EP());
   }
-  C(t3, s4, { useDefault: i5, reflect: e4, wrapped: h3 }, r4) {
-    i5 && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(t3) && (this._$Ej.set(t3, r4 ?? s4 ?? this[t3]), true !== h3 || void 0 !== r4) || (this._$AL.has(t3) || (this.hasUpdated || i5 || (s4 = void 0), this._$AL.set(t3, s4)), true === e4 && this._$Em !== t3 && (this._$Eq ??= /* @__PURE__ */ new Set()).add(t3));
+  C(t5, s5, { useDefault: i7, reflect: e5, wrapped: h4 }, r4) {
+    i7 && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(t5) && (this._$Ej.set(t5, r4 ?? s5 ?? this[t5]), true !== h4 || void 0 !== r4) || (this._$AL.has(t5) || (this.hasUpdated || i7 || (s5 = void 0), this._$AL.set(t5, s5)), true === e5 && this._$Em !== t5 && (this._$Eq ??= /* @__PURE__ */ new Set()).add(t5));
   }
   async _$EP() {
     this.isUpdatePending = true;
     try {
       await this._$ES;
-    } catch (t4) {
-      Promise.reject(t4);
+    } catch (t6) {
+      Promise.reject(t6);
     }
-    const t3 = this.scheduleUpdate();
-    return null != t3 && await t3, !this.isUpdatePending;
+    const t5 = this.scheduleUpdate();
+    return null != t5 && await t5, !this.isUpdatePending;
   }
   scheduleUpdate() {
     return this.performUpdate();
@@ -228,28 +228,28 @@ var y = class extends HTMLElement {
     if (!this.isUpdatePending) return;
     if (!this.hasUpdated) {
       if (this.renderRoot ??= this.createRenderRoot(), this._$Ep) {
-        for (const [t5, s5] of this._$Ep) this[t5] = s5;
+        for (const [t7, s6] of this._$Ep) this[t7] = s6;
         this._$Ep = void 0;
       }
-      const t4 = this.constructor.elementProperties;
-      if (t4.size > 0) for (const [s5, i5] of t4) {
-        const { wrapped: t5 } = i5, e4 = this[s5];
-        true !== t5 || this._$AL.has(s5) || void 0 === e4 || this.C(s5, void 0, i5, e4);
+      const t6 = this.constructor.elementProperties;
+      if (t6.size > 0) for (const [s6, i7] of t6) {
+        const { wrapped: t7 } = i7, e5 = this[s6];
+        true !== t7 || this._$AL.has(s6) || void 0 === e5 || this.C(s6, void 0, i7, e5);
       }
     }
-    let t3 = false;
-    const s4 = this._$AL;
+    let t5 = false;
+    const s5 = this._$AL;
     try {
-      t3 = this.shouldUpdate(s4), t3 ? (this.willUpdate(s4), this._$EO?.forEach((t4) => t4.hostUpdate?.()), this.update(s4)) : this._$EM();
-    } catch (s5) {
-      throw t3 = false, this._$EM(), s5;
+      t5 = this.shouldUpdate(s5), t5 ? (this.willUpdate(s5), this._$EO?.forEach((t6) => t6.hostUpdate?.()), this.update(s5)) : this._$EM();
+    } catch (s6) {
+      throw t5 = false, this._$EM(), s6;
     }
-    t3 && this._$AE(s4);
+    t5 && this._$AE(s5);
   }
-  willUpdate(t3) {
+  willUpdate(t5) {
   }
-  _$AE(t3) {
-    this._$EO?.forEach((t4) => t4.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t3)), this.updated(t3);
+  _$AE(t5) {
+    this._$EO?.forEach((t6) => t6.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t5)), this.updated(t5);
   }
   _$EM() {
     this._$AL = /* @__PURE__ */ new Map(), this.isUpdatePending = false;
@@ -260,33 +260,33 @@ var y = class extends HTMLElement {
   getUpdateComplete() {
     return this._$ES;
   }
-  shouldUpdate(t3) {
+  shouldUpdate(t5) {
     return true;
   }
-  update(t3) {
-    this._$Eq &&= this._$Eq.forEach((t4) => this._$ET(t4, this[t4])), this._$EM();
+  update(t5) {
+    this._$Eq &&= this._$Eq.forEach((t6) => this._$ET(t6, this[t6])), this._$EM();
   }
-  updated(t3) {
+  updated(t5) {
   }
-  firstUpdated(t3) {
+  firstUpdated(t5) {
   }
 };
 y.elementStyles = [], y.shadowRootOptions = { mode: "open" }, y[d("elementProperties")] = /* @__PURE__ */ new Map(), y[d("finalized")] = /* @__PURE__ */ new Map(), p?.({ ReactiveElement: y }), (a.reactiveElementVersions ??= []).push("2.1.2");
 
 // node_modules/.pnpm/lit-html@3.3.3/node_modules/lit-html/lit-html.js
 var t2 = globalThis;
-var i3 = (t3) => t3;
+var i3 = (t5) => t5;
 var s2 = t2.trustedTypes;
-var e3 = s2 ? s2.createPolicy("lit-html", { createHTML: (t3) => t3 }) : void 0;
+var e3 = s2 ? s2.createPolicy("lit-html", { createHTML: (t5) => t5 }) : void 0;
 var h2 = "$lit$";
 var o3 = `lit$${Math.random().toFixed(9).slice(2)}$`;
 var n3 = "?" + o3;
 var r3 = `<${n3}>`;
 var l2 = document;
 var c3 = () => l2.createComment("");
-var a2 = (t3) => null === t3 || "object" != typeof t3 && "function" != typeof t3;
+var a2 = (t5) => null === t5 || "object" != typeof t5 && "function" != typeof t5;
 var u2 = Array.isArray;
-var d2 = (t3) => u2(t3) || "function" == typeof t3?.[Symbol.iterator];
+var d2 = (t5) => u2(t5) || "function" == typeof t5?.[Symbol.iterator];
 var f2 = "[ 	\n\f\r]";
 var v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
 var _ = /-->/g;
@@ -296,7 +296,7 @@ var p2 = RegExp(`>|${f2}(?:([^\\s"'>=/]+)(${f2}*=${f2}*(?:[^
 var g = /'/g;
 var $ = /"/g;
 var y2 = /^(?:script|style|textarea|title)$/i;
-var x = (t3) => (i5, ...s4) => ({ _$litType$: t3, strings: i5, values: s4 });
+var x = (t5) => (i7, ...s5) => ({ _$litType$: t5, strings: i7, values: s5 });
 var b2 = x(1);
 var w = x(2);
 var T = x(3);
@@ -304,68 +304,68 @@ var E = /* @__PURE__ */ Symbol.for("lit-noChange");
 var A = /* @__PURE__ */ Symbol.for("lit-nothing");
 var C = /* @__PURE__ */ new WeakMap();
 var P = l2.createTreeWalker(l2, 129);
-function V(t3, i5) {
-  if (!u2(t3) || !t3.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return void 0 !== e3 ? e3.createHTML(i5) : i5;
+function V(t5, i7) {
+  if (!u2(t5) || !t5.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return void 0 !== e3 ? e3.createHTML(i7) : i7;
 }
-var N = (t3, i5) => {
-  const s4 = t3.length - 1, e4 = [];
-  let n4, l3 = 2 === i5 ? "<svg>" : 3 === i5 ? "<math>" : "", c4 = v;
-  for (let i6 = 0; i6 < s4; i6++) {
-    const s5 = t3[i6];
-    let a3, u3, d3 = -1, f3 = 0;
-    for (; f3 < s5.length && (c4.lastIndex = f3, u3 = c4.exec(s5), null !== u3); ) f3 = c4.lastIndex, c4 === v ? "!--" === u3[1] ? c4 = _ : void 0 !== u3[1] ? c4 = m : void 0 !== u3[2] ? (y2.test(u3[2]) && (n4 = RegExp("</" + u3[2], "g")), c4 = p2) : void 0 !== u3[3] && (c4 = p2) : c4 === p2 ? ">" === u3[0] ? (c4 = n4 ?? v, d3 = -1) : void 0 === u3[1] ? d3 = -2 : (d3 = c4.lastIndex - u3[2].length, a3 = u3[1], c4 = void 0 === u3[3] ? p2 : '"' === u3[3] ? $ : g) : c4 === $ || c4 === g ? c4 = p2 : c4 === _ || c4 === m ? c4 = v : (c4 = p2, n4 = void 0);
-    const x2 = c4 === p2 && t3[i6 + 1].startsWith("/>") ? " " : "";
-    l3 += c4 === v ? s5 + r3 : d3 >= 0 ? (e4.push(a3), s5.slice(0, d3) + h2 + s5.slice(d3) + o3 + x2) : s5 + o3 + (-2 === d3 ? i6 : x2);
+var N = (t5, i7) => {
+  const s5 = t5.length - 1, e5 = [];
+  let n4, l3 = 2 === i7 ? "<svg>" : 3 === i7 ? "<math>" : "", c5 = v;
+  for (let i8 = 0; i8 < s5; i8++) {
+    const s6 = t5[i8];
+    let a3, u5, d3 = -1, f3 = 0;
+    for (; f3 < s6.length && (c5.lastIndex = f3, u5 = c5.exec(s6), null !== u5); ) f3 = c5.lastIndex, c5 === v ? "!--" === u5[1] ? c5 = _ : void 0 !== u5[1] ? c5 = m : void 0 !== u5[2] ? (y2.test(u5[2]) && (n4 = RegExp("</" + u5[2], "g")), c5 = p2) : void 0 !== u5[3] && (c5 = p2) : c5 === p2 ? ">" === u5[0] ? (c5 = n4 ?? v, d3 = -1) : void 0 === u5[1] ? d3 = -2 : (d3 = c5.lastIndex - u5[2].length, a3 = u5[1], c5 = void 0 === u5[3] ? p2 : '"' === u5[3] ? $ : g) : c5 === $ || c5 === g ? c5 = p2 : c5 === _ || c5 === m ? c5 = v : (c5 = p2, n4 = void 0);
+    const x2 = c5 === p2 && t5[i8 + 1].startsWith("/>") ? " " : "";
+    l3 += c5 === v ? s6 + r3 : d3 >= 0 ? (e5.push(a3), s6.slice(0, d3) + h2 + s6.slice(d3) + o3 + x2) : s6 + o3 + (-2 === d3 ? i8 : x2);
   }
-  return [V(t3, l3 + (t3[s4] || "<?>") + (2 === i5 ? "</svg>" : 3 === i5 ? "</math>" : "")), e4];
+  return [V(t5, l3 + (t5[s5] || "<?>") + (2 === i7 ? "</svg>" : 3 === i7 ? "</math>" : "")), e5];
 };
 var S2 = class _S {
-  constructor({ strings: t3, _$litType$: i5 }, e4) {
+  constructor({ strings: t5, _$litType$: i7 }, e5) {
     let r4;
     this.parts = [];
     let l3 = 0, a3 = 0;
-    const u3 = t3.length - 1, d3 = this.parts, [f3, v2] = N(t3, i5);
-    if (this.el = _S.createElement(f3, e4), P.currentNode = this.el.content, 2 === i5 || 3 === i5) {
-      const t4 = this.el.content.firstChild;
-      t4.replaceWith(...t4.childNodes);
+    const u5 = t5.length - 1, d3 = this.parts, [f3, v3] = N(t5, i7);
+    if (this.el = _S.createElement(f3, e5), P.currentNode = this.el.content, 2 === i7 || 3 === i7) {
+      const t6 = this.el.content.firstChild;
+      t6.replaceWith(...t6.childNodes);
     }
-    for (; null !== (r4 = P.nextNode()) && d3.length < u3; ) {
+    for (; null !== (r4 = P.nextNode()) && d3.length < u5; ) {
       if (1 === r4.nodeType) {
-        if (r4.hasAttributes()) for (const t4 of r4.getAttributeNames()) if (t4.endsWith(h2)) {
-          const i6 = v2[a3++], s4 = r4.getAttribute(t4).split(o3), e5 = /([.?@])?(.*)/.exec(i6);
-          d3.push({ type: 1, index: l3, name: e5[2], strings: s4, ctor: "." === e5[1] ? I : "?" === e5[1] ? L : "@" === e5[1] ? z : H }), r4.removeAttribute(t4);
-        } else t4.startsWith(o3) && (d3.push({ type: 6, index: l3 }), r4.removeAttribute(t4));
+        if (r4.hasAttributes()) for (const t6 of r4.getAttributeNames()) if (t6.endsWith(h2)) {
+          const i8 = v3[a3++], s5 = r4.getAttribute(t6).split(o3), e6 = /([.?@])?(.*)/.exec(i8);
+          d3.push({ type: 1, index: l3, name: e6[2], strings: s5, ctor: "." === e6[1] ? I : "?" === e6[1] ? L : "@" === e6[1] ? z : H }), r4.removeAttribute(t6);
+        } else t6.startsWith(o3) && (d3.push({ type: 6, index: l3 }), r4.removeAttribute(t6));
         if (y2.test(r4.tagName)) {
-          const t4 = r4.textContent.split(o3), i6 = t4.length - 1;
-          if (i6 > 0) {
+          const t6 = r4.textContent.split(o3), i8 = t6.length - 1;
+          if (i8 > 0) {
             r4.textContent = s2 ? s2.emptyScript : "";
-            for (let s4 = 0; s4 < i6; s4++) r4.append(t4[s4], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
-            r4.append(t4[i6], c3());
+            for (let s5 = 0; s5 < i8; s5++) r4.append(t6[s5], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
+            r4.append(t6[i8], c3());
           }
         }
       } else if (8 === r4.nodeType) if (r4.data === n3) d3.push({ type: 2, index: l3 });
       else {
-        let t4 = -1;
-        for (; -1 !== (t4 = r4.data.indexOf(o3, t4 + 1)); ) d3.push({ type: 7, index: l3 }), t4 += o3.length - 1;
+        let t6 = -1;
+        for (; -1 !== (t6 = r4.data.indexOf(o3, t6 + 1)); ) d3.push({ type: 7, index: l3 }), t6 += o3.length - 1;
       }
       l3++;
     }
   }
-  static createElement(t3, i5) {
-    const s4 = l2.createElement("template");
-    return s4.innerHTML = t3, s4;
+  static createElement(t5, i7) {
+    const s5 = l2.createElement("template");
+    return s5.innerHTML = t5, s5;
   }
 };
-function M(t3, i5, s4 = t3, e4) {
-  if (i5 === E) return i5;
-  let h3 = void 0 !== e4 ? s4._$Co?.[e4] : s4._$Cl;
-  const o5 = a2(i5) ? void 0 : i5._$litDirective$;
-  return h3?.constructor !== o5 && (h3?._$AO?.(false), void 0 === o5 ? h3 = void 0 : (h3 = new o5(t3), h3._$AT(t3, s4, e4)), void 0 !== e4 ? (s4._$Co ??= [])[e4] = h3 : s4._$Cl = h3), void 0 !== h3 && (i5 = M(t3, h3._$AS(t3, i5.values), h3, e4)), i5;
+function M(t5, i7, s5 = t5, e5) {
+  if (i7 === E) return i7;
+  let h4 = void 0 !== e5 ? s5._$Co?.[e5] : s5._$Cl;
+  const o5 = a2(i7) ? void 0 : i7._$litDirective$;
+  return h4?.constructor !== o5 && (h4?._$AO?.(false), void 0 === o5 ? h4 = void 0 : (h4 = new o5(t5), h4._$AT(t5, s5, e5)), void 0 !== e5 ? (s5._$Co ??= [])[e5] = h4 : s5._$Cl = h4), void 0 !== h4 && (i7 = M(t5, h4._$AS(t5, i7.values), h4, e5)), i7;
 }
 var R = class {
-  constructor(t3, i5) {
-    this._$AV = [], this._$AN = void 0, this._$AD = t3, this._$AM = i5;
+  constructor(t5, i7) {
+    this._$AV = [], this._$AN = void 0, this._$AD = t5, this._$AM = i7;
   }
   get parentNode() {
     return this._$AM.parentNode;
@@ -373,35 +373,35 @@ var R = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  u(t3) {
-    const { el: { content: i5 }, parts: s4 } = this._$AD, e4 = (t3?.creationScope ?? l2).importNode(i5, true);
-    P.currentNode = e4;
-    let h3 = P.nextNode(), o5 = 0, n4 = 0, r4 = s4[0];
+  u(t5) {
+    const { el: { content: i7 }, parts: s5 } = this._$AD, e5 = (t5?.creationScope ?? l2).importNode(i7, true);
+    P.currentNode = e5;
+    let h4 = P.nextNode(), o5 = 0, n4 = 0, r4 = s5[0];
     for (; void 0 !== r4; ) {
       if (o5 === r4.index) {
-        let i6;
-        2 === r4.type ? i6 = new k(h3, h3.nextSibling, this, t3) : 1 === r4.type ? i6 = new r4.ctor(h3, r4.name, r4.strings, this, t3) : 6 === r4.type && (i6 = new Z(h3, this, t3)), this._$AV.push(i6), r4 = s4[++n4];
+        let i8;
+        2 === r4.type ? i8 = new k(h4, h4.nextSibling, this, t5) : 1 === r4.type ? i8 = new r4.ctor(h4, r4.name, r4.strings, this, t5) : 6 === r4.type && (i8 = new Z(h4, this, t5)), this._$AV.push(i8), r4 = s5[++n4];
       }
-      o5 !== r4?.index && (h3 = P.nextNode(), o5++);
+      o5 !== r4?.index && (h4 = P.nextNode(), o5++);
     }
-    return P.currentNode = l2, e4;
+    return P.currentNode = l2, e5;
   }
-  p(t3) {
-    let i5 = 0;
-    for (const s4 of this._$AV) void 0 !== s4 && (void 0 !== s4.strings ? (s4._$AI(t3, s4, i5), i5 += s4.strings.length - 2) : s4._$AI(t3[i5])), i5++;
+  p(t5) {
+    let i7 = 0;
+    for (const s5 of this._$AV) void 0 !== s5 && (void 0 !== s5.strings ? (s5._$AI(t5, s5, i7), i7 += s5.strings.length - 2) : s5._$AI(t5[i7])), i7++;
   }
 };
 var k = class _k {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
-  constructor(t3, i5, s4, e4) {
-    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t3, this._$AB = i5, this._$AM = s4, this.options = e4, this._$Cv = e4?.isConnected ?? true;
+  constructor(t5, i7, s5, e5) {
+    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t5, this._$AB = i7, this._$AM = s5, this.options = e5, this._$Cv = e5?.isConnected ?? true;
   }
   get parentNode() {
-    let t3 = this._$AA.parentNode;
-    const i5 = this._$AM;
-    return void 0 !== i5 && 11 === t3?.nodeType && (t3 = i5.parentNode), t3;
+    let t5 = this._$AA.parentNode;
+    const i7 = this._$AM;
+    return void 0 !== i7 && 11 === t5?.nodeType && (t5 = i7.parentNode), t5;
   }
   get startNode() {
     return this._$AA;
@@ -409,45 +409,45 @@ var k = class _k {
   get endNode() {
     return this._$AB;
   }
-  _$AI(t3, i5 = this) {
-    t3 = M(this, t3, i5), a2(t3) ? t3 === A || null == t3 || "" === t3 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t3 !== this._$AH && t3 !== E && this._(t3) : void 0 !== t3._$litType$ ? this.$(t3) : void 0 !== t3.nodeType ? this.T(t3) : d2(t3) ? this.k(t3) : this._(t3);
+  _$AI(t5, i7 = this) {
+    t5 = M(this, t5, i7), a2(t5) ? t5 === A || null == t5 || "" === t5 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t5 !== this._$AH && t5 !== E && this._(t5) : void 0 !== t5._$litType$ ? this.$(t5) : void 0 !== t5.nodeType ? this.T(t5) : d2(t5) ? this.k(t5) : this._(t5);
   }
-  O(t3) {
-    return this._$AA.parentNode.insertBefore(t3, this._$AB);
+  O(t5) {
+    return this._$AA.parentNode.insertBefore(t5, this._$AB);
   }
-  T(t3) {
-    this._$AH !== t3 && (this._$AR(), this._$AH = this.O(t3));
+  T(t5) {
+    this._$AH !== t5 && (this._$AR(), this._$AH = this.O(t5));
   }
-  _(t3) {
-    this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t3 : this.T(l2.createTextNode(t3)), this._$AH = t3;
+  _(t5) {
+    this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t5 : this.T(l2.createTextNode(t5)), this._$AH = t5;
   }
-  $(t3) {
-    const { values: i5, _$litType$: s4 } = t3, e4 = "number" == typeof s4 ? this._$AC(t3) : (void 0 === s4.el && (s4.el = S2.createElement(V(s4.h, s4.h[0]), this.options)), s4);
-    if (this._$AH?._$AD === e4) this._$AH.p(i5);
+  $(t5) {
+    const { values: i7, _$litType$: s5 } = t5, e5 = "number" == typeof s5 ? this._$AC(t5) : (void 0 === s5.el && (s5.el = S2.createElement(V(s5.h, s5.h[0]), this.options)), s5);
+    if (this._$AH?._$AD === e5) this._$AH.p(i7);
     else {
-      const t4 = new R(e4, this), s5 = t4.u(this.options);
-      t4.p(i5), this.T(s5), this._$AH = t4;
+      const t6 = new R(e5, this), s6 = t6.u(this.options);
+      t6.p(i7), this.T(s6), this._$AH = t6;
     }
   }
-  _$AC(t3) {
-    let i5 = C.get(t3.strings);
-    return void 0 === i5 && C.set(t3.strings, i5 = new S2(t3)), i5;
+  _$AC(t5) {
+    let i7 = C.get(t5.strings);
+    return void 0 === i7 && C.set(t5.strings, i7 = new S2(t5)), i7;
   }
-  k(t3) {
+  k(t5) {
     u2(this._$AH) || (this._$AH = [], this._$AR());
-    const i5 = this._$AH;
-    let s4, e4 = 0;
-    for (const h3 of t3) e4 === i5.length ? i5.push(s4 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s4 = i5[e4], s4._$AI(h3), e4++;
-    e4 < i5.length && (this._$AR(s4 && s4._$AB.nextSibling, e4), i5.length = e4);
+    const i7 = this._$AH;
+    let s5, e5 = 0;
+    for (const h4 of t5) e5 === i7.length ? i7.push(s5 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s5 = i7[e5], s5._$AI(h4), e5++;
+    e5 < i7.length && (this._$AR(s5 && s5._$AB.nextSibling, e5), i7.length = e5);
   }
-  _$AR(t3 = this._$AA.nextSibling, s4) {
-    for (this._$AP?.(false, true, s4); t3 !== this._$AB; ) {
-      const s5 = i3(t3).nextSibling;
-      i3(t3).remove(), t3 = s5;
+  _$AR(t5 = this._$AA.nextSibling, s5) {
+    for (this._$AP?.(false, true, s5); t5 !== this._$AB; ) {
+      const s6 = i3(t5).nextSibling;
+      i3(t5).remove(), t5 = s6;
     }
   }
-  setConnected(t3) {
-    void 0 === this._$AM && (this._$Cv = t3, this._$AP?.(t3));
+  setConnected(t5) {
+    void 0 === this._$AM && (this._$Cv = t5, this._$AP?.(t5));
   }
 };
 var H = class {
@@ -457,74 +457,75 @@ var H = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(t3, i5, s4, e4, h3) {
-    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t3, this.name = i5, this._$AM = e4, this.options = h3, s4.length > 2 || "" !== s4[0] || "" !== s4[1] ? (this._$AH = Array(s4.length - 1).fill(new String()), this.strings = s4) : this._$AH = A;
+  constructor(t5, i7, s5, e5, h4) {
+    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t5, this.name = i7, this._$AM = e5, this.options = h4, s5.length > 2 || "" !== s5[0] || "" !== s5[1] ? (this._$AH = Array(s5.length - 1).fill(new String()), this.strings = s5) : this._$AH = A;
   }
-  _$AI(t3, i5 = this, s4, e4) {
-    const h3 = this.strings;
+  _$AI(t5, i7 = this, s5, e5) {
+    const h4 = this.strings;
     let o5 = false;
-    if (void 0 === h3) t3 = M(this, t3, i5, 0), o5 = !a2(t3) || t3 !== this._$AH && t3 !== E, o5 && (this._$AH = t3);
+    if (void 0 === h4) t5 = M(this, t5, i7, 0), o5 = !a2(t5) || t5 !== this._$AH && t5 !== E, o5 && (this._$AH = t5);
     else {
-      const e5 = t3;
+      const e6 = t5;
       let n4, r4;
-      for (t3 = h3[0], n4 = 0; n4 < h3.length - 1; n4++) r4 = M(this, e5[s4 + n4], i5, n4), r4 === E && (r4 = this._$AH[n4]), o5 ||= !a2(r4) || r4 !== this._$AH[n4], r4 === A ? t3 = A : t3 !== A && (t3 += (r4 ?? "") + h3[n4 + 1]), this._$AH[n4] = r4;
+      for (t5 = h4[0], n4 = 0; n4 < h4.length - 1; n4++) r4 = M(this, e6[s5 + n4], i7, n4), r4 === E && (r4 = this._$AH[n4]), o5 ||= !a2(r4) || r4 !== this._$AH[n4], r4 === A ? t5 = A : t5 !== A && (t5 += (r4 ?? "") + h4[n4 + 1]), this._$AH[n4] = r4;
     }
-    o5 && !e4 && this.j(t3);
+    o5 && !e5 && this.j(t5);
   }
-  j(t3) {
-    t3 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t3 ?? "");
+  j(t5) {
+    t5 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t5 ?? "");
   }
 };
 var I = class extends H {
   constructor() {
     super(...arguments), this.type = 3;
   }
-  j(t3) {
-    this.element[this.name] = t3 === A ? void 0 : t3;
+  j(t5) {
+    this.element[this.name] = t5 === A ? void 0 : t5;
   }
 };
 var L = class extends H {
   constructor() {
     super(...arguments), this.type = 4;
   }
-  j(t3) {
-    this.element.toggleAttribute(this.name, !!t3 && t3 !== A);
+  j(t5) {
+    this.element.toggleAttribute(this.name, !!t5 && t5 !== A);
   }
 };
 var z = class extends H {
-  constructor(t3, i5, s4, e4, h3) {
-    super(t3, i5, s4, e4, h3), this.type = 5;
+  constructor(t5, i7, s5, e5, h4) {
+    super(t5, i7, s5, e5, h4), this.type = 5;
   }
-  _$AI(t3, i5 = this) {
-    if ((t3 = M(this, t3, i5, 0) ?? A) === E) return;
-    const s4 = this._$AH, e4 = t3 === A && s4 !== A || t3.capture !== s4.capture || t3.once !== s4.once || t3.passive !== s4.passive, h3 = t3 !== A && (s4 === A || e4);
-    e4 && this.element.removeEventListener(this.name, this, s4), h3 && this.element.addEventListener(this.name, this, t3), this._$AH = t3;
+  _$AI(t5, i7 = this) {
+    if ((t5 = M(this, t5, i7, 0) ?? A) === E) return;
+    const s5 = this._$AH, e5 = t5 === A && s5 !== A || t5.capture !== s5.capture || t5.once !== s5.once || t5.passive !== s5.passive, h4 = t5 !== A && (s5 === A || e5);
+    e5 && this.element.removeEventListener(this.name, this, s5), h4 && this.element.addEventListener(this.name, this, t5), this._$AH = t5;
   }
-  handleEvent(t3) {
-    "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t3) : this._$AH.handleEvent(t3);
+  handleEvent(t5) {
+    "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t5) : this._$AH.handleEvent(t5);
   }
 };
 var Z = class {
-  constructor(t3, i5, s4) {
-    this.element = t3, this.type = 6, this._$AN = void 0, this._$AM = i5, this.options = s4;
+  constructor(t5, i7, s5) {
+    this.element = t5, this.type = 6, this._$AN = void 0, this._$AM = i7, this.options = s5;
   }
   get _$AU() {
     return this._$AM._$AU;
   }
-  _$AI(t3) {
-    M(this, t3);
+  _$AI(t5) {
+    M(this, t5);
   }
 };
+var j = { M: h2, P: o3, A: n3, C: 1, L: N, R, D: d2, V: M, I: k, H, N: L, U: z, B: I, F: Z };
 var B = t2.litHtmlPolyfillSupport;
 B?.(S2, k), (t2.litHtmlVersions ??= []).push("3.3.3");
-var D = (t3, i5, s4) => {
-  const e4 = s4?.renderBefore ?? i5;
-  let h3 = e4._$litPart$;
-  if (void 0 === h3) {
-    const t4 = s4?.renderBefore ?? null;
-    e4._$litPart$ = h3 = new k(i5.insertBefore(c3(), t4), t4, void 0, s4 ?? {});
+var D = (t5, i7, s5) => {
+  const e5 = s5?.renderBefore ?? i7;
+  let h4 = e5._$litPart$;
+  if (void 0 === h4) {
+    const t6 = s5?.renderBefore ?? null;
+    e5._$litPart$ = h4 = new k(i7.insertBefore(c3(), t6), t6, void 0, s5 ?? {});
   }
-  return h3._$AI(t3), h3;
+  return h4._$AI(t5), h4;
 };
 
 // node_modules/.pnpm/lit-element@4.2.2/node_modules/lit-element/lit-element.js
@@ -534,12 +535,12 @@ var i4 = class extends y {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
   createRenderRoot() {
-    const t3 = super.createRenderRoot();
-    return this.renderOptions.renderBefore ??= t3.firstChild, t3;
+    const t5 = super.createRenderRoot();
+    return this.renderOptions.renderBefore ??= t5.firstChild, t5;
   }
-  update(t3) {
+  update(t5) {
     const r4 = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t3), this._$Do = D(r4, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t5), this._$Do = D(r4, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(true);
@@ -750,6 +751,15 @@ var Gateway = class {
     if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
     await this.hass.callWS({ type: "weekheat/exception/set", date, exception });
   }
+  /**
+   * Show the rooms in this order (administrators); it names every room once.
+   * @param {string[]} roomIds
+   * @returns {Promise<void>}
+   */
+  async setOrder(roomIds) {
+    if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
+    await this.hass.callWS({ type: "weekheat/rooms/order", room_ids: roomIds });
+  }
 };
 
 // frontend/src/domain/dial.js
@@ -787,6 +797,15 @@ function scaleOf(state) {
 }
 function snapped(state, value) {
   return snap(value, scaleOf(state));
+}
+function roomsInOrder(state) {
+  const rooms = state.snapshot?.rooms ?? [];
+  if (!state.order) return rooms;
+  const position = (room) => {
+    const index = state.order?.indexOf(room.id) ?? -1;
+    return index < 0 ? Infinity : index;
+  };
+  return [...rooms].sort((one, other) => position(one) - position(other));
 }
 function findRoom(state, id) {
   return state.snapshot?.rooms.find((room) => room.id === id);
@@ -834,6 +853,7 @@ var CODES = [
   "unknown_room",
   "plans_changed",
   "plans_invalid",
+  "invalid_order",
   "no_calendar",
   "read_only",
   "several_days",
@@ -933,6 +953,31 @@ async function saveDay(ctx) {
   return saved;
 }
 
+// frontend/src/state/actions/order.js
+function toggleArranging(ctx) {
+  const { ui } = ctx.store.state;
+  ctx.store.updateUi({ arranging: !ui.arranging, open: null });
+}
+function moved(ids, id, places) {
+  const from = ids.indexOf(id);
+  const to = from + places;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  const rest = ids.filter((each) => each !== id);
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
+}
+async function moveRoom(ctx, id, places) {
+  const order = moved(
+    roomsInOrder(ctx.store.state).map((room) => room.id),
+    id,
+    places
+  );
+  if (!order) return false;
+  ctx.store.update({ order });
+  const sent = await attempt(ctx, () => ctx.gateway.setOrder(order));
+  if (!sent && ctx.store.state.order === order) ctx.store.update({ order: null });
+  return sent;
+}
+
 // frontend/src/domain/time.js
 var DAY_MINUTES = 24 * 60;
 function toMinute(text) {
@@ -956,7 +1001,7 @@ function withPlan(room, id, change) {
 function withPeriod(room, { plan, index }, change) {
   return withPlan(room, plan, (each) => ({
     ...each,
-    periods: each.periods.map((period, i5) => i5 === index ? change(period) : period)
+    periods: each.periods.map((period, i7) => i7 === index ? change(period) : period)
   }));
 }
 function stepped(period, steps, limits) {
@@ -977,7 +1022,7 @@ function withNewPeriod(plan) {
   return { ...plan, periods: [...plan.periods, { start: clockText(start), temperature }] };
 }
 function withoutPeriod(plan, index) {
-  return { ...plan, periods: plan.periods.filter((_2, i5) => i5 !== index) };
+  return { ...plan, periods: plan.periods.filter((_2, i7) => i7 !== index) };
 }
 function withNewPlan(room, plan) {
   const periods = plan.periods.map((period) => ({ ...period }));
@@ -992,7 +1037,7 @@ function withDayPlan(room, day, id) {
 }
 var BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function newPlanId(now, random) {
-  const time = Array.from({ length: 10 }, (_2, i5) => BASE32[Math.floor(now / 32 ** (9 - i5)) % 32]);
+  const time = Array.from({ length: 10 }, (_2, i7) => BASE32[Math.floor(now / 32 ** (9 - i7)) % 32]);
   const rest = Array.from(random.slice(0, 16), (byte) => BASE32[byte % 32]);
   return [...time, ...rest].join("");
 }
@@ -1007,7 +1052,7 @@ function periodProblems(periods, limits) {
   const starts = periods.map((period) => toMinute(period.start));
   const found = /* @__PURE__ */ new Set();
   if (!periods.length || starts[0] !== 0) found.add("first");
-  if (starts.some((start, i5) => i5 > 0 && start <= starts[i5 - 1])) found.add("order");
+  if (starts.some((start, i7) => i7 > 0 && start <= starts[i7 - 1])) found.add("order");
   if (starts.some((start) => !(start >= 0 && start < DAY_MINUTES))) found.add("time");
   const outside = (value) => value == null || value < limits.min_c || value > limits.max_c;
   if (periods.some((period) => !period.off && outside(period.temperature)))
@@ -1018,7 +1063,7 @@ function nameProblems(room) {
   const keys = room.plans.map((plan) => nameKey(plan.name));
   const found = [];
   if (!keys.every(Boolean)) found.push("no_name");
-  if (keys.some((key, i5) => key && keys.indexOf(key) !== i5)) found.push("same_name");
+  if (keys.some((key, i7) => key && keys.indexOf(key) !== i7)) found.push("same_name");
   if (new Set(room.plans.map((plan) => plan.id)).size < room.plans.length) found.push("same_id");
   return found;
 }
@@ -1038,7 +1083,7 @@ function plansProblems(room, limits) {
 function planNames(rooms) {
   const names = rooms.flatMap((room) => room.plans.map((plan) => plan.name));
   return names.filter(
-    (name, i5) => nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i5
+    (name, i7) => nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i7
   );
 }
 function dayPlanOf(room, day) {
@@ -1253,7 +1298,9 @@ function bindActions(ctx, reload) {
     ...periodActions(ctx),
     toggleDay: (date) => toggleDay(ctx, date),
     editDay: (change) => editDay(ctx, change),
-    saveDay: () => void saveDay(ctx)
+    saveDay: () => void saveDay(ctx),
+    toggleArranging: () => toggleArranging(ctx),
+    moveRoom: (id, places) => void moveRoom(ctx, id, places)
   };
 }
 function controlActions(ctx) {
@@ -1334,11 +1381,12 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, confirming: null },
+    ui: { ...ui, adding: null, day: null, arranging: false, confirming: null },
     pending: null,
     drag: null,
     drafts: {},
     saving: null,
+    order: null,
     message: null
   };
 }
@@ -1373,8 +1421,8 @@ var Store = class {
     this.update({ ui: { ...this.state.ui, ...changes } });
   }
   /**
-   * A new snapshot: it replaces the last one and clears an error. A saved draft goes once the
-   * snapshot has what was saved.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft and a sent order
+   * go once the snapshot has them.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
@@ -1382,7 +1430,9 @@ var Store = class {
     const kept = Object.entries(this.state.drafts).filter(
       ([room, draft]) => !draft.savedAs || revisions.get(room) !== draft.savedAs
     );
-    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept) });
+    const ids = snapshot.rooms.map((room) => room.id).join();
+    const order = this.state.order?.join() === ids ? null : this.state.order;
+    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept), order });
   }
   /**
    * The subscription failed or a snapshot did not fit; the last snapshot stays shown.
@@ -1544,7 +1594,11 @@ var de_default = {
   note: "Notiz",
   error_no_calendar: "Es gibt keinen Ausnahmen-Kalender. W\xE4hle einen unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat \u2192 Konfigurieren.",
   error_read_only: "In den Ausnahmen-Kalender kann nicht geschrieben werden. W\xE4hle unter Weekheat \u2192 Konfigurieren einen lokalen Kalender.",
-  error_several_days: "Dieser Tag geh\xF6rt zu einer mehrt\xE4gigen Ausnahme; \xE4ndere sie im Kalender."
+  error_several_days: "Dieser Tag geh\xF6rt zu einer mehrt\xE4gigen Ausnahme; \xE4ndere sie im Kalender.",
+  arrange: "Anordnen",
+  move_up: "{room} nach oben",
+  move_down: "{room} nach unten",
+  error_invalid_order: "Die R\xE4ume haben sich inzwischen ge\xE4ndert; bitte noch einmal."
 };
 
 // frontend/src/i18n/en.js
@@ -1634,7 +1688,11 @@ var en_default = {
   note: "Note",
   error_no_calendar: "There is no exceptions calendar. Choose one under Settings \u2192 Devices & services \u2192 Weekheat \u2192 Configure.",
   error_read_only: "The exceptions calendar cannot be written. Choose a Local Calendar under Weekheat \u2192 Configure.",
-  error_several_days: "This day is part of an exception over several days; change it in the calendar."
+  error_several_days: "This day is part of an exception over several days; change it in the calendar.",
+  arrange: "Arrange",
+  move_up: "Move {room} up",
+  move_down: "Move {room} down",
+  error_invalid_order: "The rooms changed meanwhile; try again."
 };
 
 // frontend/src/i18n/text.js
@@ -1682,6 +1740,16 @@ function onChecked(use) {
     /** @type {HTMLInputElement} */
     event.target.checked
   );
+}
+function keepingFocus(use) {
+  return (event) => {
+    const button = (
+      /** @type {HTMLElement} */
+      event.currentTarget
+    );
+    use();
+    requestAnimationFrame(() => button.focus());
+  };
 }
 
 // frontend/src/views/day-form.js
@@ -1757,6 +1825,130 @@ function dayView(model, day) {
 }
 function daysView(model, days) {
   return b2`<ul class="days">${days.map((day) => dayView(model, day))}</ul>`;
+}
+
+// node_modules/.pnpm/lit-html@3.3.3/node_modules/lit-html/directive.js
+var t3 = { ATTRIBUTE: 1, CHILD: 2, PROPERTY: 3, BOOLEAN_ATTRIBUTE: 4, EVENT: 5, ELEMENT: 6 };
+var e4 = (t5) => (...e5) => ({ _$litDirective$: t5, values: e5 });
+var i5 = class {
+  constructor(t5) {
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  _$AT(t5, e5, i7) {
+    this._$Ct = t5, this._$AM = e5, this._$Ci = i7;
+  }
+  _$AS(t5, e5) {
+    return this.update(t5, e5);
+  }
+  update(t5, e5) {
+    return this.render(...e5);
+  }
+};
+
+// node_modules/.pnpm/lit-html@3.3.3/node_modules/lit-html/directive-helpers.js
+var { I: t4 } = j;
+var i6 = (o5) => o5;
+var s4 = () => document.createComment("");
+var v2 = (o5, n4, e5) => {
+  const l3 = o5._$AA.parentNode, d3 = void 0 === n4 ? o5._$AB : n4._$AA;
+  if (void 0 === e5) {
+    const i7 = l3.insertBefore(s4(), d3), n5 = l3.insertBefore(s4(), d3);
+    e5 = new t4(i7, n5, o5, o5.options);
+  } else {
+    const t5 = e5._$AB.nextSibling, n5 = e5._$AM, c5 = n5 !== o5;
+    if (c5) {
+      let t6;
+      e5._$AQ?.(o5), e5._$AM = o5, void 0 !== e5._$AP && (t6 = o5._$AU) !== n5._$AU && e5._$AP(t6);
+    }
+    if (t5 !== d3 || c5) {
+      let o6 = e5._$AA;
+      for (; o6 !== t5; ) {
+        const t6 = i6(o6).nextSibling;
+        i6(l3).insertBefore(o6, d3), o6 = t6;
+      }
+    }
+  }
+  return e5;
+};
+var u3 = (o5, t5, i7 = o5) => (o5._$AI(t5, i7), o5);
+var m2 = {};
+var p3 = (o5, t5 = m2) => o5._$AH = t5;
+var M2 = (o5) => o5._$AH;
+var h3 = (o5) => {
+  o5._$AR(), o5._$AA.remove();
+};
+
+// node_modules/.pnpm/lit-html@3.3.3/node_modules/lit-html/directives/repeat.js
+var u4 = (e5, s5, t5) => {
+  const r4 = /* @__PURE__ */ new Map();
+  for (let l3 = s5; l3 <= t5; l3++) r4.set(e5[l3], l3);
+  return r4;
+};
+var c4 = e4(class extends i5 {
+  constructor(e5) {
+    if (super(e5), e5.type !== t3.CHILD) throw Error("repeat() can only be used in text expressions");
+  }
+  dt(e5, s5, t5) {
+    let r4;
+    void 0 === t5 ? t5 = s5 : void 0 !== s5 && (r4 = s5);
+    const l3 = [], o5 = [];
+    let i7 = 0;
+    for (const s6 of e5) l3[i7] = r4 ? r4(s6, i7) : i7, o5[i7] = t5(s6, i7), i7++;
+    return { values: o5, keys: l3 };
+  }
+  render(e5, s5, t5) {
+    return this.dt(e5, s5, t5).values;
+  }
+  update(s5, [t5, r4, c5]) {
+    const d3 = M2(s5), { values: p4, keys: a3 } = this.dt(t5, r4, c5);
+    if (!Array.isArray(d3)) return this.ut = a3, p4;
+    const h4 = this.ut ??= [], v3 = [];
+    let m3, y3, x2 = 0, j2 = d3.length - 1, k2 = 0, w2 = p4.length - 1;
+    for (; x2 <= j2 && k2 <= w2; ) if (null === d3[x2]) x2++;
+    else if (null === d3[j2]) j2--;
+    else if (h4[x2] === a3[k2]) v3[k2] = u3(d3[x2], p4[k2]), x2++, k2++;
+    else if (h4[j2] === a3[w2]) v3[w2] = u3(d3[j2], p4[w2]), j2--, w2--;
+    else if (h4[x2] === a3[w2]) v3[w2] = u3(d3[x2], p4[w2]), v2(s5, v3[w2 + 1], d3[x2]), x2++, w2--;
+    else if (h4[j2] === a3[k2]) v3[k2] = u3(d3[j2], p4[k2]), v2(s5, d3[x2], d3[j2]), j2--, k2++;
+    else if (void 0 === m3 && (m3 = u4(a3, k2, w2), y3 = u4(h4, x2, j2)), m3.has(h4[x2])) if (m3.has(h4[j2])) {
+      const e5 = y3.get(a3[k2]), t6 = void 0 !== e5 ? d3[e5] : null;
+      if (null === t6) {
+        const e6 = v2(s5, d3[x2]);
+        u3(e6, p4[k2]), v3[k2] = e6;
+      } else v3[k2] = u3(t6, p4[k2]), v2(s5, d3[x2], t6), d3[e5] = null;
+      k2++;
+    } else h3(d3[j2]), j2--;
+    else h3(d3[x2]), x2++;
+    for (; k2 <= w2; ) {
+      const e5 = v2(s5, v3[w2 + 1]);
+      u3(e5, p4[k2]), v3[k2++] = e5;
+    }
+    for (; x2 <= j2; ) {
+      const e5 = d3[x2++];
+      null !== e5 && h3(e5);
+    }
+    return this.ut = a3, p3(s5, v3), E;
+  }
+});
+
+// frontend/src/views/arrange.js
+function arrangeRow(model, room, { first, last }) {
+  const { text, actions } = model;
+  const button = (places, label) => {
+    const stuck = places < 0 ? first : last;
+    const move = keepingFocus(() => stuck || actions.moveRoom(room.id, places));
+    return b2`<button class="round small" aria-label=${fill(label, { room: room.name })}
+      aria-disabled=${stuck} @click=${move}>
+      ${places < 0 ? "\u2191" : "\u2193"}</button>`;
+  };
+  return b2`<li class="room arrange-row"><span class="grow">${room.name}</span>
+    ${button(-1, text.move_up)}${button(1, text.move_down)}</li>`;
+}
+function arrangeView(model, rooms) {
+  const row = (room, index) => arrangeRow(model, room, { first: index === 0, last: index === rooms.length - 1 });
+  return b2`<ul class="rooms">${c4(rooms, (room) => room.id, row)}</ul>`;
 }
 
 // frontend/src/views/pointer.js
@@ -2042,7 +2234,7 @@ function chartView(model, chart) {
     style="left:${chart.now / DAY_MINUTES * 100}%"></div>`;
   const ticks = [0, 6, 12, 18, 24].map((hour) => b2`<span>${hour}</span>`);
   return b2`<div class="chart" aria-hidden=${chart.editable ? "false" : "true"}>
-      ${chart.periods.map((_2, i5) => segment(model, chart, i5))}${now}</div>
+      ${chart.periods.map((_2, i7) => segment(model, chart, i7))}${now}</div>
     <div class="chart-ticks" aria-hidden="true">${ticks}</div>`;
 }
 
@@ -2336,14 +2528,27 @@ function notice(model) {
     </div>`;
   return A;
 }
+function roomsHeading(model) {
+  const { text, state, actions } = model;
+  const { arranging } = state.ui;
+  const can = state.snapshot?.is_admin && (state.snapshot?.rooms.length ?? 0) > 1;
+  const button = b2`<button class="link" aria-pressed=${arranging}
+    @click=${actions.toggleArranging}>${arranging ? text.done : text.arrange}</button>`;
+  return b2`<div class="section-head"><h2 id="rooms">${text.rooms}</h2>
+    ${can ? button : A}</div>`;
+}
+function roomsList(model) {
+  const rooms = roomsInOrder(model.state);
+  if (model.state.ui.arranging && rooms.length) return arrangeView(model, rooms);
+  return roomsView(model, rooms);
+}
 function content(model) {
   const { snapshot } = model.state;
   const { text } = model;
   if (!snapshot) return b2`<p class="note">${text.loading}</p>`;
   if (!snapshot.running) return b2`<p class="note">${text.not_running}</p>`;
   return b2`<section aria-labelledby="rooms">
-      <h2 id="rooms">${text.rooms}</h2>
-      ${roomsView(model, snapshot.rooms)}
+      ${roomsHeading(model)}${roomsList(model)}
     </section>
     <section aria-labelledby="days">
       <h2 id="days">${text.days}</h2>
@@ -2696,6 +2901,10 @@ var PLAN_STYLES = i`
     min-width: 4em;
     text-align: center;
   }
+  .round[aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
   .round.small {
     width: 32px;
     height: 32px;
@@ -2865,6 +3074,17 @@ var PAGE_STYLES = i`
     background: var(--card-background-color, #fff);
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .arrange-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .room-button {
     display: block;
@@ -3071,6 +3291,8 @@ if (defineElement("weekheat-panel", WeekheatPanel))
 @lit/reactive-element/reactive-element.js:
 lit-html/lit-html.js:
 lit-element/lit-element.js:
+lit-html/directive.js:
+lit-html/directives/repeat.js:
   (**
    * @license
    * Copyright 2017 Google LLC
@@ -3081,6 +3303,13 @@ lit-html/is-server.js:
   (**
    * @license
    * Copyright 2022 Google LLC
+   * SPDX-License-Identifier: BSD-3-Clause
+   *)
+
+lit-html/directive-helpers.js:
+  (**
+   * @license
+   * Copyright 2020 Google LLC
    * SPDX-License-Identifier: BSD-3-Clause
    *)
 */

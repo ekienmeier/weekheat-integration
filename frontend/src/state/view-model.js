@@ -51,10 +51,12 @@ import { VERSION } from '../version.js';
  */
 
 /**
- * @typedef {object} DayActions What the day list may do.
+ * @typedef {object} DayActions What the day list and the room order may do.
  * @property {(date: string) => void} toggleDay open a day's exception form, or close it
  * @property {(change: {pick?: string, note?: string}) => void} editDay change the form
  * @property {() => void} saveDay set the form's exception
+ * @property {() => void} toggleArranging start or stop reordering the rooms
+ * @property {(id: string, places: number) => void} moveRoom move a room up (-1) or down (1)
  */
 
 /** @typedef {BaseActions & PlanActions & PeriodActions & DayActions} Actions */

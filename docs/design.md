@@ -248,7 +248,8 @@ tried in the test instance, also at a phone's width); step 3, the room control, 
 2026-12-15 (*The page* below; tried in the test instance: a period changed and saved, a plan
 created and deleted, the week read as the runtime reads it); step 5, exceptions on the day list,
 done 2026-12-15 (*The page* below; tried in the test instance: a free day with a note set and
-removed); the points marked *(W n)* follow round 7 in
+removed); step 6, *Anordnen*, done 2026-12-15 (*The page* below; tried in the test instance, also
+with the keyboard); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -348,6 +349,13 @@ entscheiden* (no exception), *Werktag*, *Freier Tag*, or *Plan: <name>* for ever
 Weekheat writes the calendar event and decides the days again, and the next snapshot shows the day
 marked ✎. A missing or read-only exceptions calendar and an exception over several days are
 refused with the page's own words.
+
+As built (step 6): administrators see *Anordnen* beside the rooms' heading (with more than one
+room); the rooms then show as a list with ↑ and ↓ per room (`views/arrange.js`). Each move is sent
+at once (`weekheat/rooms/order`, `state/actions/order.js`) and shows at once; the page keeps the
+order it sent until the snapshot has it, and a refused move goes back. The buttons at the ends are
+`aria-disabled` rather than disabled, and a moved room's button gets the focus back, so the
+keyboard can keep moving the same room.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.

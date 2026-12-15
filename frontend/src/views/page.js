@@ -3,6 +3,8 @@
 import { html, nothing } from 'lit';
 import { fill } from '../i18n/text.js';
 import { daysView } from './days.js';
+import { roomsInOrder } from '../state/selectors.js';
+import { arrangeView } from './arrange.js';
 import { roomsView } from './rooms.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
@@ -41,6 +43,32 @@ function notice(model) {
 }
 
 /**
+ * The rooms' heading, with *Anordnen* for administrators when there is something to order.
+ * @param {ViewModel} model
+ * @returns {unknown}
+ */
+function roomsHeading(model) {
+  const { text, state, actions } = model;
+  const { arranging } = state.ui;
+  const can = state.snapshot?.is_admin && (state.snapshot?.rooms.length ?? 0) > 1;
+  const button = html`<button class="link" aria-pressed=${arranging}
+    @click=${actions.toggleArranging}>${arranging ? text.done : text.arrange}</button>`;
+  return html`<div class="section-head"><h2 id="rooms">${text.rooms}</h2>
+    ${can ? button : nothing}</div>`;
+}
+
+/**
+ * The rooms in their order: to open, or to reorder.
+ * @param {ViewModel} model
+ * @returns {unknown}
+ */
+function roomsList(model) {
+  const rooms = roomsInOrder(model.state);
+  if (model.state.ui.arranging && rooms.length) return arrangeView(model, rooms);
+  return roomsView(model, rooms);
+}
+
+/**
  * The content: the rooms and the next days, or why there are none.
  * @param {ViewModel} model
  * @returns {unknown}
@@ -51,8 +79,7 @@ function content(model) {
   if (!snapshot) return html`<p class="note">${text.loading}</p>`;
   if (!snapshot.running) return html`<p class="note">${text.not_running}</p>`;
   return html`<section aria-labelledby="rooms">
-      <h2 id="rooms">${text.rooms}</h2>
-      ${roomsView(model, snapshot.rooms)}
+      ${roomsHeading(model)}${roomsList(model)}
     </section>
     <section aria-labelledby="days">
       <h2 id="days">${text.days}</h2>

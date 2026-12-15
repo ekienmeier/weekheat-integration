@@ -23,6 +23,7 @@
  * @property {string | null} renaming the plan whose name is being edited
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {DayForm | null} day the exception form of a day
+ * @property {boolean} arranging the rooms are being reordered (*Anordnen*)
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
  */
 
@@ -56,7 +57,9 @@
  * @property {Setting | null} pending the setpoint waiting to be written, or just written
  * @property {Setting | null} drag where the dial is being dragged to
  * @property {Record<string, Draft>} drafts the plans and weeks being edited, by room id
- * @property {string | null} saving the room whose plans are being saved
+ * @property {string | null} saving the room whose plans, or the day whose exception, is being
+ *   saved
+ * @property {string[] | null} order the rooms' order just sent, shown until the snapshot has it
  * @property {Message | null} message why the last action failed
  */
 
@@ -69,11 +72,12 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, confirming: null },
+    ui: { ...ui, adding: null, day: null, arranging: false, confirming: null },
     pending: null,
     drag: null,
     drafts: {},
     saving: null,
+    order: null,
     message: null,
   };
 }
@@ -116,8 +120,8 @@ export class Store {
   }
 
   /**
-   * A new snapshot: it replaces the last one and clears an error. A saved draft goes once the
-   * snapshot has what was saved.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft and a sent order
+   * go once the snapshot has them.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
@@ -125,7 +129,9 @@ export class Store {
     const kept = Object.entries(this.state.drafts).filter(
       ([room, draft]) => !draft.savedAs || revisions.get(room) !== draft.savedAs,
     );
-    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept) });
+    const ids = snapshot.rooms.map((room) => room.id).join();
+    const order = this.state.order?.join() === ids ? null : this.state.order;
+    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept), order });
   }
 
   /**

@@ -17,3 +17,17 @@ export function onValue(use) {
 export function onChecked(use) {
   return (event) => use(/** @type {HTMLInputElement} */ (event.target).checked);
 }
+
+/**
+ * A click handler that gives its button the focus back after the page rendered again: a keyed
+ * row the page moves loses the focus when the browser re-inserts it.
+ * @param {() => void} use
+ * @returns {(event: Event) => void}
+ */
+export function keepingFocus(use) {
+  return (event) => {
+    const button = /** @type {HTMLElement} */ (event.currentTarget);
+    use();
+    requestAnimationFrame(() => button.focus());
+  };
+}

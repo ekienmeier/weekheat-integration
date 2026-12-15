@@ -17,8 +17,8 @@ from weekheat-card, and they follow their plans. Each room has its climate entit
 today and tomorrow and has a calendar of the days ahead. Once every card room is taken over,
 Repairs lists what weekheat-card left to delete. The sidebar page "Weekheat" shows the rooms and
 the next days, and a room opens to its dial, its switches and *Zurück zum Plan*, its plans and its
-week (administrators edit them); a day of the day list opens its exception. Reordering rooms and
-the room card are still missing.
+week (administrators edit them); a day of the day list opens its exception, and administrators can reorder the rooms. The room card
+is still missing.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 

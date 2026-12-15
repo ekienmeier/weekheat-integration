@@ -25,6 +25,7 @@ const CODES = [
   'unknown_room',
   'plans_changed',
   'plans_invalid',
+  'invalid_order',
   'no_calendar',
   'read_only',
   'several_days',

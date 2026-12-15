@@ -139,4 +139,14 @@ export class Gateway {
     if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
     await this.hass.callWS({ type: 'weekheat/exception/set', date, exception });
   }
+
+  /**
+   * Show the rooms in this order (administrators); it names every room once.
+   * @param {string[]} roomIds
+   * @returns {Promise<void>}
+   */
+  async setOrder(roomIds) {
+    if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
+    await this.hass.callWS({ type: 'weekheat/rooms/order', room_ids: roomIds });
+  }
 }

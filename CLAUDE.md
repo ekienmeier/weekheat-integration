@@ -5,7 +5,7 @@ weekheat-card (`~/dev/weekheat`, frozen: fixes only). Decisions and open questio
 `docs/decisions.md`; add each answer there right away. Behaviour to keep: weekheat-card's
 `docs/design.md` and its blueprint tests (`tests/blueprints/`).
 
-**Status:** skeleton, the domain logic (`domain/`, pure Python, ported from the card) the storage (`storage/`), the runtime (`runtime/`), the flows (`config_flow.py`, `flows/`) and the entities (`climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py`, `diagnostics.py`) the frontend's API (`api/`) and the frontend page with the rooms' control the plan and week editors and the exceptions (`frontend/`, bundled by `pnpm run build`). How it is built and the terms:
+**Status:** skeleton, the domain logic (`domain/`, pure Python, ported from the card) the storage (`storage/`), the runtime (`runtime/`), the flows (`config_flow.py`, `flows/`) and the entities (`climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py`, `diagnostics.py`) the frontend's API (`api/`) and the frontend page with the rooms' control the plan and week editors, the exceptions and the rooms' order (`frontend/`, bundled by `pnpm run build`). How it is built and the terms:
 `docs/design.md`. Rules for every line: `docs/coding-guidelines.md` (adopted, strict, rule IDs).
 Before every commit: `tools/check.sh` (format, lint, mypy, tests with ≥ 95 % coverage).
 

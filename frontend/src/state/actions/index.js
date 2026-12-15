@@ -2,6 +2,7 @@
 
 import { dismiss } from './attempt.js';
 import { editDay, saveDay, toggleDay } from './days.js';
+import { moveRoom, toggleArranging } from './order.js';
 import { dragTo, endDrag, setTarget, stepTarget, WRITE_DELAY } from './control.js';
 import { addPeriod, deletePeriod, setName, setOff, setStart, stepPeriod } from './periods.js';
 import {
@@ -41,6 +42,8 @@ export function bindActions(ctx, reload) {
     toggleDay: (date) => toggleDay(ctx, date),
     editDay: (change) => editDay(ctx, change),
     saveDay: () => void saveDay(ctx),
+    toggleArranging: () => toggleArranging(ctx),
+    moveRoom: (id, places) => void moveRoom(ctx, id, places),
   };
 }
 

@@ -94,4 +94,8 @@ export default {
   error_read_only:
     'In den Ausnahmen-Kalender kann nicht geschrieben werden. Wähle unter Weekheat → Konfigurieren einen lokalen Kalender.',
   error_several_days: 'Dieser Tag gehört zu einer mehrtägigen Ausnahme; ändere sie im Kalender.',
+  arrange: 'Anordnen',
+  move_up: '{room} nach oben',
+  move_down: '{room} nach unten',
+  error_invalid_order: 'Die Räume haben sich inzwischen geändert; bitte noch einmal.',
 };

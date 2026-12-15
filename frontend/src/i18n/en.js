@@ -95,4 +95,8 @@ export default {
     'The exceptions calendar cannot be written. Choose a Local Calendar under Weekheat → Configure.',
   error_several_days:
     'This day is part of an exception over several days; change it in the calendar.',
+  arrange: 'Arrange',
+  move_up: 'Move {room} up',
+  move_down: 'Move {room} down',
+  error_invalid_order: 'The rooms changed meanwhile; try again.',
 };

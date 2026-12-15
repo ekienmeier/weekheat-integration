@@ -120,6 +120,10 @@ export const PLAN_STYLES = css`
     min-width: 4em;
     text-align: center;
   }
+  .round[aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
   .round.small {
     width: 32px;
     height: 32px;

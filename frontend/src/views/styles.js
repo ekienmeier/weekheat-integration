@@ -58,6 +58,17 @@ const PAGE_STYLES = css`
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
   }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .arrange-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .room-button {
     display: block;
     width: 100%;
