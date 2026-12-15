@@ -1,9 +1,9 @@
 """The day keeper: today and the next days, decided, and decided again when they may change.
 
 Decides DAYS_AHEAD days from today (decisions.md, round 5, point 1) at setup, at midnight, every
-15 minutes and when asked (an exception changed), and tells its listeners (the rooms) when a
-decision changed. Without day settings (before *Configure*) the weekday alone decides, Saturday
-and Sunday free. This module writes nothing; the rules are `domain/days.py`'s.
+15 minutes and when asked (an exception, the home's week or a plan's keywords changed), and tells
+its listeners (the rooms) when a decision changed. Without day settings (before *Configure*) the
+home's week alone decides. This module writes nothing; the rules are `domain/days.py`'s.
 """
 
 from collections.abc import Callable
@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from ..domain.constants import USUAL_WORKDAYS
 from ..domain.days import Day, DaySettings, DaySources, decide_day
+from ..domain.week import HomeWeek
 from ..storage.settings import DayOptions
 from .day_sources import calendars, is_workday, read_events, workdays
 
@@ -27,10 +28,17 @@ REFRESH_SECOND: Final = 5  # the second of those minutes, after the calendars' o
 class DayKeeper:
     """The decided days of the home."""
 
-    def __init__(self, hass: HomeAssistant, options: DayOptions | None) -> None:
-        """A keeper for the day settings `options` (None: not configured yet)."""
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        options: DayOptions | None,
+        home: Callable[[], tuple[HomeWeek, tuple[str, ...]]],
+    ) -> None:
+        """A keeper for the day settings `options` (None: not configured yet); `home` gives the
+        home's week and every room's keywords as they are now."""
         self._hass = hass  # Home Assistant
-        self._options = options  # the day settings; None: the weekday alone decides
+        self._options = options  # the day settings; None: the home's week alone decides
+        self._home = home  # the home's week and the rooms' keywords now
         self._days: tuple[Day, ...] = ()  # the days decided last, from today on
         self._listeners: list[Callable[[], None]] = []  # told when a decision changed
 
@@ -40,13 +48,19 @@ class DayKeeper:
         return self._options.exceptions_calendar if self._options else None
 
     def settings(self) -> DaySettings:
-        """The day decision's settings now (the weekday alone without options)."""
+        """The day decision's settings now (the home's week alone without options)."""
+        week, keywords = self._home()
         if self._options is None:
-            return DaySettings(workdays=frozenset(USUAL_WORKDAYS))
-        return self._options.day_settings(workdays(self._hass, self._options))
+            return DaySettings(week, workdays=frozenset(USUAL_WORKDAYS))
+        return self._options.day_settings(workdays(self._hass, self._options), week, keywords)
+
+    @property
+    def week(self) -> HomeWeek:
+        """The home's week now."""
+        return self._home()[0]
 
     def day(self, day: date) -> Day:
-        """The decision for a date: the decided one, else by the weekday alone."""
+        """The decision for a date: the decided one, else by the home's week alone."""
         found = next((decided for decided in self._days if decided.day == day), None)
         return found or decide_day(DaySources(day, is_workday=None), self.settings())
 

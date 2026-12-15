@@ -1,5 +1,5 @@
-"""Weekheat's store: the rooms' records and their order in `.storage/weekheat`, loaded once and
-saved on change.
+"""Weekheat's store: the rooms' records, their order and the home's week in `.storage/weekheat`,
+loaded once and saved on change.
 
 An edit (a plan, the week, a switch, a hold starting or ending) is saved at once; a run's other
 changes to a room's memory at most SAVE_DELAY_SECONDS later, so a busy room does not write the
@@ -8,24 +8,28 @@ module does not know what is in them. The order lists every room once: a room it
 last, an id without a room is dropped.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, override
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN
+from ..domain.week import HomeWeek
 from .codec import (
-    ORDER_MINOR_VERSION,
+    WEEK_MINOR_VERSION,
     RoomRecord,
     StoreJson,
     decode_store,
     encode_store,
     migrate_store,
+    stored_week,
 )
 
 STORE_VERSION = 1  # the store's major version; a change of its shape needs a migration (H9)
-STORE_MINOR_VERSION = ORDER_MINOR_VERSION  # the store's minor version: 1.2 has the order
+STORE_MINOR_VERSION = WEEK_MINOR_VERSION  # the store's minor version: 1.3 has the home's week
+# The day types' names a store before 1.3 is given when no language is known.
+TYPE_NAMES_DEFAULT = ("Weekday", "Weekend")
 STORE_KEY = DOMAIN  # the file in Home Assistant's `.storage/`
 SAVE_DELAY_SECONDS = 10  # the longest a run's change to a memory waits before it is saved
 
@@ -33,23 +37,30 @@ SAVE_DELAY_SECONDS = 10  # the longest a run's change to a memory waits before i
 class MigratingStore(Store[StoreJson]):
     """Home Assistant's store, bringing an older minor version up to date when it is read."""
 
+    type_names: tuple[str, str] = TYPE_NAMES_DEFAULT  # the migrated day types' names
+
     @override
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
         """The stored JSON in the current version."""
-        return migrate_store(old_minor_version, old_data)
+        return migrate_store(old_minor_version, old_data, self.type_names)
 
 
 class WeekheatStore:
     """The rooms' records, kept in memory and saved to Home Assistant's storage."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        """A store for `hass`; nothing is read until `async_load`."""
-        # Home Assistant's file of the store, written atomically.
+    def __init__(
+        self, hass: HomeAssistant, type_names: tuple[str, str] = TYPE_NAMES_DEFAULT
+    ) -> None:
+        """A store for `hass`; nothing is read until `async_load`. `type_names` name the two day
+        types an older store is given, in Home Assistant's language."""
+        # Home Assistant's file of the store, written atomically; it migrates older stores.
         self._store = MigratingStore(
             hass, STORE_VERSION, STORE_KEY, atomic_writes=True, minor_version=STORE_MINOR_VERSION
         )
+        self._store.type_names = type_names  # the names a migrated store's day types get
+        self._week: HomeWeek | None = None  # the home's week; None until Weekheat starts once
         self._records: dict[str, RoomRecord] = {}  # the records, by the room's sub-entry id
         self._order: list[str] = []  # the rooms' sub-entry ids, in the order they are shown
         self._is_pending = False  # a delayed save has not been written yet
@@ -59,6 +70,24 @@ class WeekheatStore:
         stored = await self._store.async_load()
         self._records = decode_store(stored) if stored is not None else {}
         self._order = list(stored["order"]) if stored is not None else []
+        self._week = stored_week(stored) if stored is not None else None
+
+    def week(self) -> HomeWeek | None:
+        """The home's week; None if it has none yet."""
+        return self._week
+
+    async def async_ensure_week(self, make: Callable[[], HomeWeek]) -> HomeWeek:
+        """The home's week; one `make` gives (written now) if it has none yet."""
+        week = self._week
+        if week is None:
+            week = make()
+            await self.async_set_week(week)
+        return week
+
+    async def async_set_week(self, week: HomeWeek) -> None:
+        """Keep the home's week and write the store now."""
+        self._week = week
+        await self.async_flush()
 
     def record(self, room_id: str) -> RoomRecord | None:
         """A room's record; None if the store has none for it."""
@@ -126,9 +155,9 @@ class WeekheatStore:
 
     async def async_remove_file(self) -> None:
         """Delete the store's file: Weekheat itself was removed."""
-        self._records, self._order = {}, []
+        self._records, self._order, self._week = {}, [], None
         await self._store.async_remove()
 
     def _encoded(self) -> StoreJson:
         """All records as the store's JSON."""
-        return encode_store(self._records, self.room_ids())
+        return encode_store(self._records, self.room_ids(), self._week)

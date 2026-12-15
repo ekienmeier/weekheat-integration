@@ -11,6 +11,8 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.weekheat.storage.codec import RoomRecord, encode_store
 from custom_components.weekheat.storage.store import SAVE_DELAY_SECONDS, STORE_KEY, WeekheatStore
 
+from ..domain.homes import WEEK
+from .old_store import old_room, old_storage
 from .test_codec import HELD
 
 
@@ -26,7 +28,7 @@ async def test_records_survive_a_restart(hass: HomeAssistant, hass_storage: dict
     store = WeekheatStore(hass)
     await store.async_load()
     await store.async_save_now("room", HELD)
-    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"])
+    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"], None)
     again = WeekheatStore(hass)
     await again.async_load()
     assert again.record("room") == HELD
@@ -43,7 +45,7 @@ async def test_a_runs_change_is_saved_a_little_later(
     assert STORE_KEY not in hass_storage
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=SAVE_DELAY_SECONDS + 1))
     await hass.async_block_till_done()
-    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"])
+    assert hass_storage[STORE_KEY]["data"] == encode_store({"room": HELD}, ["room"], None)
 
 
 async def test_a_removed_room_is_gone_from_the_file(
@@ -92,13 +94,21 @@ async def test_a_store_of_version_1_1_is_read(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
     """The file before the order existed: its rooms in their stored order."""
-    rooms = encode_store({"b": HELD, "a": HELD}, [])["rooms"]
-    hass_storage[STORE_KEY] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": STORE_KEY,
-        "data": {"rooms": rooms},
-    }
+    hass_storage[STORE_KEY] = old_storage(1, {"rooms": {"b": old_room(HELD), "a": old_room(HELD)}})
     store = WeekheatStore(hass)
     await store.async_load()
-    assert store.room_ids() == ["b", "a"]
+    assert (store.room_ids(), store.week() is not None) == (["b", "a"], True)
+
+
+async def test_the_week_is_made_once_and_survives_a_restart(hass: HomeAssistant) -> None:
+    """The first start makes the home's week; later starts read it back; removing the file
+    forgets it."""
+    store = WeekheatStore(hass)
+    await store.async_load()
+    assert store.week() is None
+    assert await store.async_ensure_week(lambda: WEEK) == WEEK
+    again = WeekheatStore(hass)
+    await again.async_load()
+    assert await again.async_ensure_week(lambda: pytest.fail("made twice")) == WEEK
+    await again.async_remove_file()
+    assert again.week() is None

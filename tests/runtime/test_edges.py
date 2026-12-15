@@ -4,9 +4,11 @@ import pytest
 
 from custom_components.weekheat.runtime.readings import number
 from custom_components.weekheat.storage.codec import RoomRecord
+from custom_components.weekheat.storage.settings import KEYWORD_RULES
 from custom_components.weekheat.storage.store import STORE_KEY
 
 from ..domain.room_sim import STARTER
+from ..storage.old_store import old_room, old_storage
 from .home import A, B, Home
 
 
@@ -51,7 +53,7 @@ async def test_a_room_without_a_record_gets_the_starter_plans(home: Home) -> Non
     entry = await home.start({})
     record = entry.runtime_data.store.record("bad")
     assert record is not None
-    assert [plan.name for plan in record.plans.plans] == ["Working day", "Free day"]
+    assert [plan.name for plan in record.plans.plans] == ["Working day", "Weekend"]
     await home.at("06:00")
     assert home.setpoint(A) == 21.0
 
@@ -91,3 +93,33 @@ async def test_removing_weekheat_deletes_its_store(home: Home) -> None:
 def test_numbers_of_states(value: object, expected: float | None) -> None:
     """Only numbers and number texts are numbers."""
     assert number(value) == expected
+
+
+async def test_keyword_rules_of_before_move_to_the_plans(home: Home) -> None:
+    """Options of before round 12 with keyword rules: each keyword moves to the plan it names (to
+    the holiday plan for a free day), and the rules leave the options."""
+    rules = [{"keyword": "Urlaub", "plan": None}, {"keyword": "Homeoffice", "plan": "werktag"}]
+    entry = await home.start(legacy={KEYWORD_RULES: rules})
+    record = entry.runtime_data.store.record("bad")
+    assert record is not None
+    assert [plan.keywords for plan in record.plans.plans] == [
+        ("Homeoffice",),
+        ("schulfrei", "Urlaub"),
+    ]
+    assert KEYWORD_RULES not in entry.options
+
+
+async def test_a_store_of_before_round_12_gets_the_week(home: Home) -> None:
+    """A store 1.2: the home gets two day types named in English, the room its week in them."""
+    rooms = {"bad": old_room(RoomRecord(STARTER))}
+    home.hass_storage[STORE_KEY] = old_storage(2, {"rooms": rooms, "order": ["bad"]})
+    entry = await home.start(rooms=None, keep_store=True)
+    store = entry.runtime_data.store
+    week = store.week()
+    record = store.record("bad")
+    assert week is not None
+    assert record is not None
+    assert [kind.name for kind in week.day_types] == ["Weekday", "Weekend"]
+    assert dict(record.plans.week.plan_id_by_day_type) == {"weekday": "werktag", "weekend": "frei"}
+    await home.at("08:00")
+    assert home.setpoint(A) == 17.0

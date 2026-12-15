@@ -33,7 +33,6 @@ from ..storage.settings import (
     EXERCISE_WEEKDAY,
     HOLIDAY_CALENDAR,
     KEYWORD_CALENDARS,
-    KEYWORD_RULES,
     MARGIN,
     ROOM_SENSOR,
     THERMOSTATS,
@@ -41,8 +40,6 @@ from ..storage.settings import (
     WINDOWS,
     WORKDAY_SENSOR,
     DayOptions,
-    parse_rule_text,
-    rule_text,
 )
 
 NAME: Final = "name"  # a new room's name
@@ -88,10 +85,9 @@ def number(low: float, high: float, step: float, unit: str) -> selector.NumberSe
 
 
 def day_schema(day: DayOptions) -> probatio.Schema:
-    """*Day settings*: Workday, the calendars and the keyword rules; every field may be empty."""
+    """*Day settings*: the calendars and Workday; every field may be empty. The keywords belong to
+    the plans (decisions.md, round 12, point 3)."""
     workday = entities("binary_sensor", integration="workday")
-    rules = selector.TextSelector(selector.TextSelectorConfig(multiple=True))
-    rule_texts = [rule_text(rule) for rule in day.keyword_rules]
     return probatio.Schema(
         {
             suggested(WORKDAY_SENSOR, day.workday_sensor): workday,
@@ -100,20 +96,17 @@ def day_schema(day: DayOptions) -> probatio.Schema:
             suggested(KEYWORD_CALENDARS, list(day.keyword_calendars)): entities(
                 "calendar", multiple=True
             ),
-            suggested(KEYWORD_RULES, rule_texts): rules,
         }
     )
 
 
 def day_options(answer: Mapping[str, Any]) -> DayOptions:
     """The day settings of a filled-in *Day settings* form."""
-    rules = (parse_rule_text(str(text)) for text in answer.get(KEYWORD_RULES) or ())
     return DayOptions(
         workday_sensor=answer.get(WORKDAY_SENSOR) or None,
         exceptions_calendar=answer.get(EXCEPTIONS_CALENDAR) or None,
         holiday_calendar=answer.get(HOLIDAY_CALENDAR) or None,
         keyword_calendars=tuple(answer.get(KEYWORD_CALENDARS) or ()),
-        keyword_rules=tuple(rule for rule in rules if rule is not None),
     )
 
 

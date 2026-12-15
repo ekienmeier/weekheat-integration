@@ -53,7 +53,7 @@ async def test_invalid_plans_are_refused(home: Home, admin: ClientMaker) -> None
     await home.start()
     client = await admin()
     plans, revision = await saved(client)
-    plans["free_day"] = "nowhere"
+    plans["holiday"] = "nowhere"
     save = "weekheat/plans/save"
     assert (
         await client.error(save, room_id="bad", revision=revision, plans=plans) == "plans_invalid"
@@ -105,9 +105,10 @@ async def test_not_running_refuses_changes(home: Home, admin: ClientMaker) -> No
 @pytest.mark.parametrize(
     ("sent", "title"),
     [
-        ({"is_free": True, "note": "Christtag"}, "Free day – Christtag"),
-        ({"is_free": False}, "Working day"),
-        ({"is_free": True, "plan_name": "Homeoffice", "note": " "}, "Plan: Homeoffice"),
+        ({"kind": "holiday", "note": "Christtag"}, "Holiday – Christtag"),
+        ({"kind": "week"}, "Like the week"),
+        ({"kind": "day_type", "name": "Wochenende"}, "Day: Wochenende"),
+        ({"kind": "plan", "name": "Homeoffice", "note": " "}, "Plan: Homeoffice"),
     ],
 )
 async def test_every_user_sets_an_exception(
@@ -122,7 +123,8 @@ async def test_every_user_sets_an_exception(
     await client.result("weekheat/exception/set", date=TUESDAY.isoformat(), exception=sent)
     assert [event["summary"] for event in home.events[EXCEPTIONS]] == [title]
     day = (await client.subscribe())["days"][1]
-    assert day["label"]["day_type"] == ("free_day" if title.startswith("Free") else "working_day")
+    assert day["label"]["reason"] == "exception"
+    assert day["exception"]["kind"] == sent["kind"]
 
 
 async def test_an_exception_is_removed(home: Home, user: ClientMaker) -> None:
@@ -169,3 +171,44 @@ async def test_a_calendar_without_writing(home: Home, admin: ClientMaker) -> Non
     when = TUESDAY.isoformat()
     error = await (await admin()).error("weekheat/exception/set", date=when, exception=None)
     assert error == "read_only"
+
+
+async def home_office_friday(admin: ClientMaker) -> tuple[dict[str, Any], str]:
+    """The home's week with a new day type "Home Office" on Friday, and its revision."""
+    found = await (await admin()).subscribe()
+    week = found["week"]
+    week["day_types"].append({"id": "ho", "name": "Home Office"})
+    week["weekdays"]["fri"] = "ho"
+    return week, found["week_revision"]
+
+
+async def test_an_administrator_saves_the_week(home: Home, admin: ClientMaker) -> None:
+    """A new day type on Friday: stored, Bad uses its plan of the first type for it, the days
+    show it; an old revision: `week_changed`; a type without a name: `week_invalid`."""
+    await home.start()
+    week, revision = await home_office_friday(admin)
+    client = await admin()
+    answer = await client.result("weekheat/week/save", revision=revision, week=week)
+    assert answer["revision"] != revision
+    by_type = (await saved(client))[0]["day_types"]
+    assert by_type["ho"] == by_type[week["day_types"][0]["id"]]
+    save = "weekheat/week/save"
+    assert await client.error(save, revision=revision, week=week) == "week_changed"
+    week["day_types"][2]["name"] = " "
+    assert await client.error(save, revision=answer["revision"], week=week) == "week_invalid"
+    friday = (await (await admin()).subscribe())["days"][4]
+    assert friday["label"]["day_type"] == "Home Office"
+
+
+async def test_only_administrators_change_the_week(
+    home: Home, admin: ClientMaker, user: ClientMaker
+) -> None:
+    """A user who is no administrator: `unauthorized`; while unloaded: `not_running`."""
+    entry = await home.start()
+    found = await (await admin()).subscribe()
+    client = await user()
+    save = "weekheat/week/save"
+    sent = {"revision": found["week_revision"], "week": found["week"]}
+    assert await client.error(save, **sent) == "unauthorized"
+    assert await home.hass.config_entries.async_unload(entry.entry_id)
+    assert await (await admin()).error(save, **sent) == "not_running"

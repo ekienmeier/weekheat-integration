@@ -24,15 +24,16 @@ function setUp(days) {
 }
 
 /**
- * A decided exception day.
- * @param {{day_type: string, plan_name?: string | null, words?: string | null}} label
+ * A decided day with an exception.
+ * @param {{kind: string, name?: string | null, note?: string | null}} exception
  * @returns {object}
  */
-function exceptionDay({ day_type, plan_name = null, words = null }) {
-  return { date: FIRST.date, label: { day_type, reason: 'reason_exception', words, plan_name } };
+function exceptionDay({ kind, name = null, note = null }) {
+  const label = { reason: 'exception', words: note, day_type: 'Wochentag' };
+  return { ...FIRST, label, exception: { kind, name, note } };
 }
 
-test('a day without an exception opens as decided; again closes it', () => {
+test('a day without an exception opens without one; again closes it', () => {
   const { ctx, actions } = setUp();
   actions.toggleDay(FIRST.date);
   assert.deepEqual(ctx.store.state.ui.day, { date: FIRST.date, pick: 'auto', note: '' });
@@ -42,9 +43,10 @@ test('a day without an exception opens as decided; again closes it', () => {
 
 test('a day with an exception opens filled in', () => {
   const cases = [
-    [exceptionDay({ day_type: 'free_day', words: 'Urlaub' }), 'free', 'Urlaub'],
-    [exceptionDay({ day_type: 'working_day' }), 'working', ''],
-    [exceptionDay({ day_type: 'working_day', plan_name: 'Homeoffice' }), 'plan:Homeoffice', ''],
+    [exceptionDay({ kind: 'holiday', note: 'Urlaub' }), 'holiday', 'Urlaub'],
+    [exceptionDay({ kind: 'week' }), 'week', ''],
+    [exceptionDay({ kind: 'day_type', name: 'Wochenende' }), 'type:Wochenende', ''],
+    [exceptionDay({ kind: 'plan', name: 'Homeoffice' }), 'plan:Homeoffice', ''],
   ];
   for (const [day, pick, note] of cases) {
     const { ctx, actions } = setUp([day]);
@@ -56,10 +58,14 @@ test('a day with an exception opens filled in', () => {
 test('the form stands for an exception, or none', () => {
   const form = { date: FIRST.date, note: ' ' };
   assert.equal(exceptionOf({ ...form, pick: 'auto' }), null);
-  assert.deepEqual(exceptionOf({ ...form, pick: 'free' }), { is_free: true });
+  assert.deepEqual(exceptionOf({ ...form, pick: 'holiday' }), { kind: 'holiday' });
+  assert.deepEqual(exceptionOf({ ...form, pick: 'type:Wochenende' }), {
+    kind: 'day_type',
+    name: 'Wochenende',
+  });
   assert.deepEqual(exceptionOf({ ...form, pick: 'plan:Homeoffice', note: ' Arzt ' }), {
-    is_free: false,
-    plan_name: 'Homeoffice',
+    kind: 'plan',
+    name: 'Homeoffice',
     note: 'Arzt',
   });
 });
@@ -69,9 +75,9 @@ test('saving sends the exception and closes the form', async () => {
   assert.equal(await saveDay(ctx), false);
   actions.editDay({ note: 'x' });
   actions.toggleDay(FIRST.date);
-  actions.editDay({ pick: 'working' });
+  actions.editDay({ pick: 'week' });
   assert.equal(await saveDay(ctx), true);
-  assert.deepEqual(gateway.calls, [['exception', FIRST.date, { is_free: false }]]);
+  assert.deepEqual(gateway.calls, [['exception', FIRST.date, { kind: 'week' }]]);
   assert.equal(ctx.store.state.ui.day, null);
 });
 

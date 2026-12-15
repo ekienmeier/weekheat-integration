@@ -1,12 +1,17 @@
-// The exception form of a day in the day list: as the rules decide, a working day, a free day, or
-// a working day with a plan (every room's plan names); a note; cancel and save.
+// An opened day in the day list: each room's plan that day and why, and the day's exception form:
+// none, *wie die Woche*, *wie ein Feiertag*, like one of the day types, or one of the rooms'
+// plans (decisions.md, round 12, point 7); a note; cancel and save.
 
 import { html, nothing } from 'lit';
 import { planNames } from '../domain/plans.js';
+import { fill, textOf } from '../i18n/text.js';
+import { weekOf } from '../state/actions/week.js';
+import { roomsInOrder } from '../state/selectors.js';
 import { onValue } from './events.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../state/store.js').DayForm} DayForm */
+/** @typedef {import('../api/messages.js').DayMessage} DayMessage */
 
 /**
  * What a day can be made, as values and labels.
@@ -16,14 +21,16 @@ import { onValue } from './events.js';
 function choices(model) {
   const { text, state } = model;
   const rooms = (state.snapshot?.rooms ?? []).map((room) => room.plans);
+  const types = (weekOf(state)?.day_types ?? []).map((kind) => kind.name);
   /** @type {Array<[string, string]>} */
-  const plans = planNames(rooms).map((name) => [`plan:${name}`, `${text.plan}: ${name}`]);
-  return [
-    ['auto', text.as_decided],
-    ['working', text.working_day],
-    ['free', text.free_day],
-    ...plans,
+  const fixed = [
+    ['auto', text.no_exception],
+    ['week', text.like_week],
+    ['holiday', text.like_holiday],
   ];
+  const like = types.map((name) => [`type:${name}`, fill(text.like_type, { name })]);
+  const plans = planNames(rooms).map((name) => [`plan:${name}`, `${text.plan}: ${name}`]);
+  return [...fixed, .../** @type {Array<[string, string]>} */ ([...like, ...plans])];
 }
 
 /**
@@ -43,7 +50,7 @@ function pickButtons(model, form) {
 }
 
 /**
- * The note, unless the day goes back to the rules.
+ * The note, unless the day has no exception.
  * @param {ViewModel} model
  * @param {DayForm} form
  * @returns {unknown}
@@ -56,15 +63,37 @@ function noteField(model, form) {
 }
 
 /**
- * The exception form.
+ * Each room's plan that day, and why.
  * @param {ViewModel} model
- * @param {DayForm} form
+ * @param {DayMessage} day
  * @returns {unknown}
  */
-export function dayForm(model, form) {
+function roomPlans(model, day) {
+  const { text, state } = model;
+  const row = (/** @type {import('../api/messages.js').RoomMessage} */ room) => {
+    const found = day.rooms.find((each) => each.room_id === room.id);
+    if (!found) return nothing;
+    const plan = room.plans.plans.find((each) => each.id === found.plan_id);
+    const why = fill(textOf(text, `why_${found.reason}`), { keyword: found.keyword ?? '' });
+    return html`<li><span>${room.name}</span><span>${plan?.name ?? ''}</span>
+      <span class="dim small">${why}</span></li>`;
+  };
+  return html`<ul class="room-days">${roomsInOrder(state).map(row)}</ul>`;
+}
+
+/**
+ * The opened day: the rooms' plans and the exception form.
+ * @param {ViewModel} model
+ * @param {DayForm} form
+ * @param {DayMessage} day
+ * @returns {unknown}
+ */
+export function dayForm(model, form, day) {
   const { text, actions, state } = model;
   const saving = state.saving === form.date;
-  return html`<div class="panel">${pickButtons(model, form)}${noteField(model, form)}
+  return html`<div class="panel">${roomPlans(model, day)}
+    <p class="dim small">${text.exception_help}</p>
+    ${pickButtons(model, form)}${noteField(model, form)}
     <div class="actions"><span class="grow"></span>
       <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
       <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>

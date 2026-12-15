@@ -10,15 +10,17 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from ..domain.card_week import KeywordRule
 from ..domain.constants import (
     EXERCISE_MINUTE_DEFAULT,
     EXERCISE_WAIT_DEFAULT_SECONDS,
     MARGIN_DEFAULT_C,
     WINDOW_DELAY_DEFAULT_SECONDS,
 )
-from ..domain.days import DaySettings, KeywordRule
+from ..domain.days import DaySettings
 from ..domain.exercise import ExerciseSettings
 from ..domain.room import RoomConfig
+from ..domain.week import HomeWeek
 from .codec import clock_minute, clock_text
 
 # The keys of the config entry's options.
@@ -26,13 +28,14 @@ WORKDAY_SENSOR: Final = "workday_sensor"  # the Workday binary sensor's entity i
 EXCEPTIONS_CALENDAR: Final = "exceptions_calendar"  # the exceptions calendar's entity id
 HOLIDAY_CALENDAR: Final = "holiday_calendar"  # the holiday calendar's entity id, or None
 KEYWORD_CALENDARS: Final = "keyword_calendars"  # the keyword calendars' entity ids
-KEYWORD_RULES: Final = "keyword_rules"  # the keyword rules: [{"keyword": …, "plan": … or None}]
+# The keyword rules before round 12: [{"keyword": …, "plan": … or None}]; moved to the plans when
+# Weekheat starts (`legacy_rules`), then dropped.
+KEYWORD_RULES: Final = "keyword_rules"
 EXERCISE_WEEKDAY: Final = "exercise_weekday"  # the valve exercise's weekday key, or None: off
 EXERCISE_TIME: Final = "exercise_time"  # its time of day, "HH:MM"
 EXERCISE_WAIT: Final = "exercise_wait_seconds"  # how long each step holds the valves, seconds
 KEYWORD: Final = "keyword"  # a keyword rule's keyword
 PLAN: Final = "plan"  # a keyword rule's plan name, or None for a free day
-RULE_SEPARATOR: Final = ":"  # between a keyword and its plan, as typed in *Day settings*
 
 # The keys of a room's sub-entry data.
 THERMOSTATS: Final = "thermostats"  # the climate entity ids
@@ -46,27 +49,42 @@ MARGIN: Final = "margin_c"  # the room sensor's margin, °C
 class DayOptions:
     """The day settings as the user set them; the workdays come from the Workday sensor."""
 
-    # The Workday binary sensor's entity id; None: Monday to Friday, no holidays (round 6, point 3).
+    # The Workday binary sensor's entity id, for holidays; None: none (round 12, point 6).
     workday_sensor: str | None = None
     exceptions_calendar: str | None = None  # the exceptions calendar's entity id; None: none
     holiday_calendar: str | None = None  # the holiday calendar's entity id; None: none
     keyword_calendars: tuple[str, ...] = ()  # the keyword calendars, in order
-    keyword_rules: tuple[KeywordRule, ...] = ()  # the keyword rules, in order
 
-    def day_settings(self, workdays: Iterable[str]) -> DaySettings:
-        """The settings of the day decision, with the Workday sensor's working weekdays."""
+    def day_settings(
+        self, workdays: Iterable[str], week: HomeWeek, keywords: tuple[str, ...]
+    ) -> DaySettings:
+        """The settings of the day decision, with the Workday sensor's working weekdays, the
+        home's week and every room's keywords."""
         return DaySettings(
+            week,
             workdays=frozenset(workdays),
             exceptions_calendar=self.exceptions_calendar,
             holiday_calendar=self.holiday_calendar,
             keyword_calendars=self.keyword_calendars,
-            keyword_rules=self.keyword_rules,
+            keywords=keywords,
         )
 
 
 def decode_rule(stored: Mapping[str, Any]) -> KeywordRule:
-    """A keyword rule as stored in the options."""
+    """A keyword rule as stored in the options before round 12."""
     return KeywordRule(str(stored[KEYWORD]), stored.get(PLAN) or None)
+
+
+def legacy_rules(options: Mapping[str, Any]) -> tuple[KeywordRule, ...] | None:
+    """The keyword rules the options still hold from before round 12; None if they hold none."""
+    if KEYWORD_RULES not in options:
+        return None
+    return tuple(decode_rule(rule) for rule in options[KEYWORD_RULES])
+
+
+def without_rules(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The options without the keyword rules of before round 12."""
+    return {key: value for key, value in options.items() if key != KEYWORD_RULES}
 
 
 def decode_day_options(options: Mapping[str, Any]) -> DayOptions:
@@ -76,7 +94,6 @@ def decode_day_options(options: Mapping[str, Any]) -> DayOptions:
         exceptions_calendar=options.get(EXCEPTIONS_CALENDAR) or None,
         holiday_calendar=options.get(HOLIDAY_CALENDAR) or None,
         keyword_calendars=tuple(options.get(KEYWORD_CALENDARS, ())),
-        keyword_rules=tuple(decode_rule(rule) for rule in options.get(KEYWORD_RULES, ())),
     )
 
 
@@ -92,13 +109,11 @@ def decode_exercise(options: Mapping[str, Any]) -> ExerciseSettings:
 
 def encode_day_options(day: DayOptions) -> dict[str, Any]:
     """The config entry's options for the day settings."""
-    rules = [{KEYWORD: rule.keyword, PLAN: rule.plan_name} for rule in day.keyword_rules]
     return {
         WORKDAY_SENSOR: day.workday_sensor,
         EXCEPTIONS_CALENDAR: day.exceptions_calendar,
         HOLIDAY_CALENDAR: day.holiday_calendar,
         KEYWORD_CALENDARS: list(day.keyword_calendars),
-        KEYWORD_RULES: rules,
     }
 
 
@@ -114,17 +129,6 @@ def encode_exercise(exercise: ExerciseSettings) -> dict[str, Any]:
 def encode_options(day: DayOptions, exercise: ExerciseSettings) -> dict[str, Any]:
     """The config entry's options for day settings and a valve exercise."""
     return {**encode_day_options(day), **encode_exercise(exercise)}
-
-
-def rule_text(rule: KeywordRule) -> str:
-    """A keyword rule as typed in *Day settings*: "keyword", or "keyword: plan"."""
-    return f"{rule.keyword}{RULE_SEPARATOR} {rule.plan_name}" if rule.plan_name else rule.keyword
-
-
-def parse_rule_text(text: str) -> KeywordRule | None:
-    """A keyword rule as typed in *Day settings*; None for one without a keyword."""
-    keyword, _, plan = text.partition(RULE_SEPARATOR)
-    return KeywordRule(keyword.strip(), plan.strip() or None) if keyword.strip() else None
 
 
 def decode_room(title: str, data: Mapping[str, Any]) -> RoomConfig:

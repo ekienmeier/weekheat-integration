@@ -15,14 +15,11 @@ import { attempt } from './attempt.js';
  */
 function formOf(ctx, date) {
   const day = ctx.store.state.snapshot?.days.find((each) => each.date === date);
-  const label = day?.label;
-  if (label?.reason !== 'reason_exception') return { date, pick: 'auto', note: '' };
-  const kind = label.day_type === 'free_day' ? 'free' : 'working';
-  return {
-    date,
-    pick: label.plan_name ? `plan:${label.plan_name}` : kind,
-    note: label.words ?? '',
-  };
+  const exception = day?.exception;
+  if (!exception) return { date, pick: 'auto', note: '' };
+  const named = exception.kind === 'day_type' ? 'type' : exception.kind;
+  const pick = exception.name ? `${named}:${exception.name}` : exception.kind;
+  return { date, pick, note: exception.note ?? '' };
 }
 
 /**
@@ -45,16 +42,21 @@ export function editDay(ctx, change) {
   if (open) ctx.store.updateUi({ day: { ...open, ...change } });
 }
 
+/** @type {Record<string, import('../../api/messages.js').ExceptionKind>} a pick's kind */
+const KINDS = { week: 'week', holiday: 'holiday', type: 'day_type', plan: 'plan' };
+
 /**
- * The exception a form stands for; null: as the rules decide.
+ * The exception a form stands for; null: none.
  * @param {DayForm} form
- * @returns {{is_free: boolean, plan_name?: string, note?: string} | null}
+ * @returns {import('../../api/gateway.js').ExceptionSent | null}
  */
 export function exceptionOf({ pick, note }) {
   if (pick === 'auto') return null;
-  const named = pick.startsWith('plan:') ? { plan_name: pick.slice(5) } : {};
+  const at = pick.indexOf(':');
+  const kind = KINDS[at < 0 ? pick : pick.slice(0, at)] ?? 'week';
+  const named = at < 0 ? {} : { name: pick.slice(at + 1) };
   const said = note.trim() ? { note: note.trim() } : {};
-  return { is_free: pick === 'free', ...named, ...said };
+  return { kind, ...named, ...said };
 }
 
 /**

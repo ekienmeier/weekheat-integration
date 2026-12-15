@@ -4,8 +4,9 @@ from dataclasses import replace
 
 from custom_components.weekheat.domain.periods import Period
 from custom_components.weekheat.domain.plan_check import PlansProblem, plans_problems
-from custom_components.weekheat.domain.plans import Plan, RoomPlans, Week
+from custom_components.weekheat.domain.plans import Plan, RoomPlans
 
+from .homes import room_week
 from .room_sim import STARTER
 
 WERKTAG, FREI = STARTER.plans  # the starter plans
@@ -36,11 +37,20 @@ def test_ids_must_differ() -> None:
 
 
 def test_the_week_must_point_at_the_rooms_plans() -> None:
-    """An unknown weekday or plan in the week, an unknown free-day plan."""
-    week = Week({"mon": "gone"}, free_day_plan_id=FREI.plan_id)
+    """An unknown plan for a day type, an unknown weekday or plan of its own, an unknown holiday
+    plan."""
+    week = room_week("gone", FREI.plan_id)
     assert plans_problems(replace(STARTER, week=week)) == {PlansProblem.WEEK}
-    week = Week({"montag": WERKTAG.plan_id}, free_day_plan_id="gone")
-    assert plans_problems(replace(STARTER, week=week)) == {PlansProblem.WEEK, PlansProblem.FREE_DAY}
+    week = room_week(WERKTAG.plan_id, FREI.plan_id, {"montag": WERKTAG.plan_id}, "gone")
+    assert plans_problems(replace(STARTER, week=week)) == {PlansProblem.WEEK, PlansProblem.HOLIDAY}
+    week = room_week(WERKTAG.plan_id, FREI.plan_id, {"mon": "gone"})
+    assert plans_problems(replace(STARTER, week=week)) == {PlansProblem.WEEK}
+
+
+def test_keywords_must_not_be_empty() -> None:
+    """A keyword of spaces or punctuation would match nothing."""
+    empty = replace(WERKTAG, keywords=("krank", " - "))
+    assert plans_problems(replace(STARTER, plans=(empty, FREI))) == {PlansProblem.KEYWORD}
 
 
 def test_periods_must_make_a_plan() -> None:

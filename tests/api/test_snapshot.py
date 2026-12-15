@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.weekheat.api.subscription import SEND_DELAY_SECONDS
 from custom_components.weekheat.runtime.days import DAYS_AHEAD
 
-from ..runtime.home import EXCEPTIONS, MONDAY, Home
+from ..runtime.home import EXCEPTIONS, FAMILY, MONDAY, Home
 from .conftest import ClientMaker
 
 FIXTURES = Path(__file__).parents[2] / "frontend" / "tests" / "fixtures"  # for the frontend's tests
@@ -25,14 +25,19 @@ async def gather(home: Home) -> None:
 
 
 async def test_the_snapshot_has_the_days_and_limits(home: Home, admin: ClientMaker) -> None:
-    """14 days from today; the limits; the version; who the user is."""
+    """14 days from today, each with every room's plan; the limits; the version; who the user is;
+    the home's week."""
     await home.start()
     found = await (await admin()).subscribe()
     assert (found["version"], found["running"], found["is_admin"]) == ("0.0.0", True, True)
     assert found["limits"] == {"min_c": 5.0, "max_c": 30.0, "step_c": 0.5, "off_c": 5.0}
     assert len(found["days"]) == DAYS_AHEAD
     assert found["days"][0]["date"] == MONDAY.isoformat()
-    assert found["days"][0]["label"]["day_type"] == "working_day"
+    monday = found["days"][0]
+    assert (monday["label"]["reason"], monday["label"]["day_type"]) == ("normal", "Wochentag")
+    assert [room["reason"] for room in monday["rooms"]] == ["day_type"]
+    assert [kind["name"] for kind in found["week"]["day_types"]] == ["Wochentag", "Wochenende"]
+    assert len(found["week_revision"]) == 16
 
 
 async def test_the_snapshot_has_the_rooms(home: Home, admin: ClientMaker) -> None:
@@ -63,7 +68,7 @@ async def test_a_room_names_its_entities(home: Home, user: ClientMaker) -> None:
 
 
 async def test_a_change_sends_a_new_snapshot(home: Home, admin: ClientMaker) -> None:
-    """A new exception in the calendar: after the gathering time, a snapshot with the free day."""
+    """A new exception in the calendar: after the gathering time, a snapshot with the holiday."""
     await home.start()
     client = await admin()
     await client.subscribe()
@@ -73,7 +78,8 @@ async def test_a_change_sends_a_new_snapshot(home: Home, admin: ClientMaker) -> 
     await entry.runtime_data.keeper.async_refresh()
     await gather(home)
     found = await client.snapshot()
-    assert found["days"][0]["label"]["day_type"] == "free_day"
+    monday = found["days"][0]
+    assert (monday["label"]["reason"], monday["exception"]["kind"]) == ("exception", "holiday")
 
 
 async def test_a_user_is_no_administrator(home: Home, user: ClientMaker) -> None:
@@ -113,7 +119,10 @@ async def test_unsubscribing_stops_the_snapshots(home: Home, admin: ClientMaker)
 
 async def test_the_frontend_gets_examples_of_the_snapshot(home: Home, admin: ClientMaker) -> None:
     """The snapshot as the frontend's contract test reads it (guideline F9); a changed shape
-    rewrites the example, which must then be committed."""
+    rewrites the example, which must then be committed. Tuesday has an exception, Wednesday a
+    keyword."""
+    home.all_day(EXCEPTIONS, "Plan: Homeoffice – Arzt", MONDAY + timedelta(days=1))
+    home.all_day(FAMILY, "Schulfrei", MONDAY + timedelta(days=2))
     await home.start()
     found = {**await (await admin()).subscribe(), "version": "example"}  # the same every release
     text = json.dumps(found, indent=2, ensure_ascii=False) + "\n"

@@ -4,11 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dayPlanOf,
+  isInUse,
   nameKey,
   planNames,
   periodProblems,
   plansProblems,
   samePlans,
+  typeOf,
   usesOf,
 } from '../../src/domain/plans.js';
 import {
@@ -17,6 +19,7 @@ import {
   stepped,
   switchedOff,
   withDayPlan,
+  withKeyword,
   withNewPeriod,
   withNewPlan,
   withoutPeriod,
@@ -38,11 +41,21 @@ const PLAN = {
   ],
 };
 
-/** A room with that plan and a free-day plan; Monday named, the other weekdays not. */
+/** A room with that plan for weekdays and a free plan for the weekend and holidays. */
 const ROOM = {
   plans: [PLAN, { id: 'b', name: 'Frei', periods: [{ start: '00:00', temperature: 18 }] }],
-  week: { mon: 'a' },
-  free_day: 'b',
+  day_types: { wt: 'a', we: 'b' },
+  holiday: 'b',
+  own_weekdays: {},
+};
+
+/** The home's week: Monday to Friday "Wochentag", Saturday and Sunday "Wochenende". */
+const WEEK = {
+  day_types: [
+    { id: 'wt', name: 'Wochentag' },
+    { id: 'we', name: 'Wochenende' },
+  ],
+  weekdays: { mon: 'wt', tue: 'wt', wed: 'wt', thu: 'wt', fri: 'wt', sat: 'we', sun: 'we' },
 };
 
 test('times of day convert both ways, and in a time zone', () => {
@@ -73,21 +86,39 @@ test('plans problems as plan_check.py names them', () => {
   assert.deepEqual(plansProblems(ROOM, LIMITS), []);
   assert.deepEqual(plansProblems({ ...ROOM, plans: [] }, LIMITS), ['no_plan']);
   const twice = { ...ROOM, plans: [PLAN, { ...PLAN, name: 'werk tag' }, { ...PLAN, name: ' ' }] };
-  assert.deepEqual(plansProblems(twice, LIMITS), ['no_name', 'same_name', 'same_id', 'free_day']);
-  const broken = { ...ROOM, week: { xyz: 'a', tue: 'gone' }, plans: [{ ...PLAN, periods: [] }] };
-  assert.deepEqual(plansProblems(broken, LIMITS), ['week', 'free_day', 'periods']);
+  const found = ['no_name', 'same_name', 'same_id', 'week', 'holiday'];
+  assert.deepEqual(plansProblems(twice, LIMITS), found);
+  const plans = [{ ...PLAN, periods: [], keywords: ['krank', '-'] }];
+  const broken = { ...ROOM, own_weekdays: { xyz: 'a' }, plans };
+  assert.deepEqual(plansProblems(broken, LIMITS), ['week', 'holiday', 'periods', 'keyword']);
+  const gone = { ...ROOM, own_weekdays: { tue: 'gone' } };
+  assert.deepEqual(plansProblems(gone, LIMITS), ['week']);
 });
 
-test("a weekday without a plan uses the room's first, and the uses follow from that", () => {
-  assert.equal(dayPlanOf(ROOM, 'fri'), 'a');
-  assert.deepEqual(usesOf(ROOM, 'a').days.length, 7);
-  assert.deepEqual(usesOf(ROOM, 'b'), { days: [], freeDays: true });
-  assert.equal(dayPlanOf({ ...ROOM, plans: [] }, 'fri'), undefined);
+test("a weekday's plan: its own, else its day type's, else the room's first", () => {
+  assert.equal(typeOf(WEEK, 'sat'), 'we');
+  assert.equal(typeOf({ ...WEEK, weekdays: {} }, 'sat'), 'wt');
+  assert.equal(dayPlanOf(ROOM, WEEK, 'fri'), 'a');
+  assert.equal(dayPlanOf(ROOM, WEEK, 'sun'), 'b');
+  assert.equal(dayPlanOf(withDayPlan(ROOM, 'sun', 'a'), WEEK, 'sun'), 'a');
+  assert.equal(dayPlanOf({ ...ROOM, day_types: { we: 'gone' } }, WEEK, 'sun'), 'a');
+  assert.equal(dayPlanOf({ ...ROOM, plans: [] }, WEEK, 'fri'), undefined);
 });
 
-test('the same plans compare equal however the week names its default days', () => {
-  assert.ok(samePlans(ROOM, { ...ROOM, week: { mon: 'a', tue: 'a' } }));
+test('a plan is in use by a day type, an own weekday or holidays', () => {
+  assert.deepEqual(usesOf(ROOM, WEEK, 'b'), { types: ['we'], days: [], holiday: true });
+  const own = withDayPlan(withDayPlan(ROOM, 'type:we', 'a'), 'wed', 'c');
+  assert.deepEqual(usesOf(own, WEEK, 'c'), { types: [], days: ['wed'], holiday: false });
+  assert.ok(isInUse(own, WEEK, 'c'));
+  assert.ok(!isInUse(withDayPlan(own, 'holiday', 'a'), WEEK, 'b'));
+  assert.deepEqual(withDayPlan(own, 'wed', '').own_weekdays, {});
+});
+
+test('the same plans compare equal however their records are ordered', () => {
+  const reordered = { ...ROOM, day_types: { we: 'b', wt: 'a' } };
+  assert.ok(samePlans(ROOM, reordered));
   assert.ok(!samePlans(ROOM, withDayPlan(ROOM, 'tue', 'b')));
+  assert.ok(!samePlans(ROOM, withDayPlan(ROOM, 'holiday', 'a')));
   assert.ok(
     !samePlans(
       ROOM,
@@ -130,8 +161,18 @@ test('plans are added as copies and removed, and days choose plans; nothing give
   const added = withNewPlan(ROOM, { id: 'c', name: 'Neu', periods: PLAN.periods });
   assert.notEqual(added.plans[2].periods[0], PLAN.periods[0]);
   assert.deepEqual(withoutPlan(added, 'c'), ROOM);
-  assert.equal(withDayPlan(ROOM, 'free', 'a').free_day, 'a');
+  assert.equal(withDayPlan(ROOM, 'holiday', 'a').holiday, 'a');
+  assert.equal(withDayPlan(ROOM, 'type:we', 'a').day_types.we, 'a');
   assert.deepEqual(ROOM, frozen);
+});
+
+test('keywords are added once, compared as names are, and removed', () => {
+  const sick = withKeyword(PLAN, { add: ' krank ' });
+  assert.deepEqual(sick.keywords, ['krank']);
+  assert.equal(withKeyword(sick, { add: 'KRANK' }).keywords?.length, 1);
+  assert.equal(withKeyword(sick, { add: ' - ' }).keywords?.length, 1);
+  assert.deepEqual(withKeyword(sick, { remove: 'krank' }).keywords, []);
+  assert.equal(PLAN.keywords, undefined);
 });
 
 test('new plan ids are ULIDs: 26 characters of base 32, ordered by time', () => {

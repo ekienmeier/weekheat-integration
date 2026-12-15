@@ -1,8 +1,8 @@
-"""The day decision (domain/days.py), with the cases of weekheat-card's day script.
+"""The day decision (domain/days.py): what the home knows about a date (decisions.md, round 12).
 
-The home is the test home of weekheat-card's blueprint tests: Monday 2026-11-16, Workday with
-Monday to Friday, an exceptions calendar, a holiday calendar, a family calendar with the keyword
-rules "schulfrei" (free) and "Homeoffice" (plan Homeoffice).
+The test home: Monday 2026-11-16, the week of homes.py, Workday with Monday to Friday, an
+exceptions calendar, a holiday calendar, a family and a school calendar searched for keywords; its
+rooms' plans carry the keywords "krank" and "Home Office".
 """
 
 from datetime import date, datetime, timedelta
@@ -16,10 +16,12 @@ from custom_components.weekheat.domain.days import (
     DayKind,
     DaySettings,
     DaySources,
-    KeywordRule,
     decide_day,
     event_days,
 )
+from custom_components.weekheat.domain.exceptions import ExceptionDay, ExceptionKind
+
+from .homes import WEEK, WEEKDAY, WEEKEND
 
 MONDAY = date(2026, 11, 16)  # the test home's day: a plain Monday
 SATURDAY = date(2026, 11, 21)  # the Saturday of that week
@@ -30,11 +32,12 @@ SCHOOL = "calendar.schule"  # the second keyword calendar
 VIENNA = ZoneInfo("Europe/Vienna")  # the home's time zone
 # The test home's day settings.
 SETTINGS = DaySettings(
+    WEEK,
     workdays=frozenset({"mon", "tue", "wed", "thu", "fri"}),
     exceptions_calendar=EXCEPTIONS,
     holiday_calendar=HOLIDAYS,
     keyword_calendars=(FAMILY, SCHOOL),
-    keyword_rules=(KeywordRule("schulfrei"), KeywordRule("Homeoffice", "Homeoffice")),
+    keywords=("krank", "Home Office"),
 )
 
 
@@ -48,130 +51,113 @@ def decide(*events: CalendarEvent, day: date = MONDAY, is_workday: bool | None =
     return decide_day(DaySources(day, is_workday, events), SETTINGS)
 
 
-def test_a_plain_monday_is_a_working_day() -> None:
-    """No rule applies: a working day without a plan."""
-    assert decide() == Day(MONDAY, is_free=False, kind=DayKind.PLAIN)
+def test_a_plain_monday_is_a_normal_wochentag() -> None:
+    """Nothing applies: the week's day type."""
+    assert decide() == Day(MONDAY, WEEKDAY.type_id)
     assert decide().weekday == "mon"
 
 
-def test_a_saturday_is_a_weekend_day() -> None:
-    """Saturday is not one of Workday's workdays."""
-    assert decide(day=SATURDAY, is_workday=False) == Day(
-        SATURDAY, is_free=True, kind=DayKind.WEEKEND
-    )
+def test_a_saturday_is_a_normal_wochenende() -> None:
+    """Workday's "no" on its weekend is no holiday: the week says what Saturday is."""
+    assert decide(day=SATURDAY, is_workday=False) == Day(SATURDAY, WEEKEND.type_id)
 
 
-def test_a_holiday_is_free_and_named_by_the_holiday_calendar() -> None:
-    """Workday says no workday on a Monday: a holiday, with the holiday calendar's name."""
+def test_a_holiday_is_named_by_the_holiday_calendar() -> None:
+    """Workday says no on a Monday, the holiday calendar names it."""
     day = decide(event(HOLIDAYS, "Mariä Empfängnis"), is_workday=False)
-    assert (day.is_free, day.kind, day.detail) == (True, DayKind.HOLIDAY, "Mariä Empfängnis")
+    assert (day.kind, day.is_holiday, day.detail) == (DayKind.HOLIDAY, True, "Mariä Empfängnis")
 
 
 def test_a_holiday_without_a_holiday_calendar_has_no_name() -> None:
-    """Without the optional holiday calendar the holiday is still free."""
-    settings = DaySettings(SETTINGS.workdays, EXCEPTIONS)
+    """Workday alone still makes the holiday."""
+    settings = DaySettings(WEEK, SETTINGS.workdays, EXCEPTIONS)
     day = decide_day(DaySources(MONDAY, is_workday=False), settings)
-    assert (day.is_free, day.kind, day.detail) == (True, DayKind.HOLIDAY, None)
+    assert (day.kind, day.is_holiday, day.detail) == (DayKind.HOLIDAY, True, None)
 
 
-def test_without_workdays_answer_the_weekday_decides() -> None:
-    """Workday could not say: a Monday is a working day, a Saturday still a weekend day."""
-    assert decide(is_workday=None).kind is DayKind.PLAIN
-    assert decide(day=SATURDAY, is_workday=None).kind is DayKind.WEEKEND
+def test_a_holiday_on_a_weekend_day_counts() -> None:
+    """The holiday calendar knows holidays Workday cannot tell from its weekend (point 6)."""
+    day = decide(event(HOLIDAYS, "Staatsfeiertag", SATURDAY), day=SATURDAY, is_workday=False)
+    assert (day.kind, day.day_type_id, day.is_holiday) == (DayKind.HOLIDAY, WEEKEND.type_id, True)
 
 
-# Per case: the event on Monday, and what the day becomes: (free, the plan named, the rule).
-CASES = {
-    "a keyword event": (event(FAMILY, "Herbstferien schulfrei"), (True, None, DayKind.KEYWORD)),
-    "an exception: free day": (event(EXCEPTIONS, "Freier Tag"), (True, None, DayKind.EXCEPTION)),
-    "an exception naming a plan": (
-        event(EXCEPTIONS, "Plan: Homeoffice – Handwerker"),
-        (False, "Homeoffice", DayKind.EXCEPTION),
-    ),
-    "a keyword rule naming a plan": (
-        event(FAMILY, "Homeoffice"),
-        (False, "Homeoffice", DayKind.KEYWORD),
-    ),
+def test_without_workdays_answer_there_is_no_holiday() -> None:
+    """Workday could not say, and no holiday calendar event: a normal day."""
+    assert decide(is_workday=None).kind is DayKind.NORMAL
+
+
+# Exception titles and what the day keeps of them: (kind, named day type, note).
+EXCEPTIONS_READ = {
+    "as the week": ("Wie die Woche", ExceptionKind.WEEK, None, None),
+    "the card's working day": ("Werktag", ExceptionKind.WEEK, None, None),
+    "as a holiday with a note": ("Freier Tag – Brücke", ExceptionKind.HOLIDAY, None, "Brücke"),
+    "a day type": ("Tag: wochenende", ExceptionKind.DAY_TYPE, WEEKEND.type_id, None),
+    "an unknown day type": ("Tag: Ferien", ExceptionKind.DAY_TYPE, None, None),
+    "a plan": ("Plan: Krank", ExceptionKind.PLAN, None, None),
 }
 
 
-@pytest.mark.parametrize(("found", "wanted"), CASES.values(), ids=CASES.keys())
-def test_the_day_scripts_cases(found: CalendarEvent, wanted: tuple[object, ...]) -> None:
-    """The cases of the blueprint test test_the_day_script_picks_the_plan, on Monday."""
-    day = decide(found)
-    assert (day.is_free, day.plan_name, day.kind) == wanted
-
-
-def test_an_exception_keeps_its_title_and_note() -> None:
-    """The day list shows the exception and its note."""
-    day = decide(event(EXCEPTIONS, "Freier Tag – Brückentag"))
-    assert (day.detail, day.note) == ("Freier Tag – Brückentag", "Brückentag")
-
-
-def test_an_exception_wins_over_a_weekend_and_a_holiday() -> None:
-    """ "Werktag" on a Saturday and on a holiday makes them working days."""
-    working = event(EXCEPTIONS, "Werktag", SATURDAY)
-    assert decide(working, day=SATURDAY, is_workday=False).is_free is False
-    assert decide(event(EXCEPTIONS, "Werktag"), is_workday=False).kind is DayKind.EXCEPTION
+@pytest.mark.parametrize(
+    ("title", "kind", "type_id", "note"), EXCEPTIONS_READ.values(), ids=EXCEPTIONS_READ.keys()
+)
+def test_an_exception_is_kept_with_its_title(
+    title: str, kind: ExceptionKind, type_id: str | None, note: str | None
+) -> None:
+    """The day keeps the exception, the day type it names, its title and note."""
+    day = decide(event(EXCEPTIONS, title))
+    assert day.exception is not None
+    assert (day.kind, day.exception.kind, day.exception_type_id) == (
+        DayKind.EXCEPTION,
+        kind,
+        type_id,
+    )
+    assert (day.detail, day.note) == (title, note)
 
 
 def test_events_that_are_no_exception_are_skipped() -> None:
     """The first event in the exceptions calendar that is an exception counts."""
-    day = decide(event(EXCEPTIONS, "Zahnarzt"), event(EXCEPTIONS, "Freier Tag"))
-    assert day.kind is DayKind.EXCEPTION
+    day = decide(event(EXCEPTIONS, "Zahnarzt"), event(EXCEPTIONS, "Feiertag"))
+    assert day.exception == ExceptionDay(ExceptionKind.HOLIDAY)
 
 
-def test_keywords_only_act_on_working_days() -> None:
-    """A "schulfrei" event on a Saturday or on a holiday changes nothing."""
-    saturday = event(FAMILY, "schulfrei", SATURDAY)
-    assert decide(saturday, day=SATURDAY, is_workday=False).kind is DayKind.WEEKEND
-    assert decide(event(FAMILY, "schulfrei"), is_workday=False).kind is DayKind.HOLIDAY
+def test_a_keyword_of_any_room_makes_a_keyword_day() -> None:
+    """ "Mama krank" in the family calendar; the titles are kept in the calendars' order."""
+    day = decide(event(SCHOOL, "Elternabend"), event(FAMILY, "Mama krank"))
+    assert (day.kind, day.detail) == (DayKind.KEYWORD, "Mama krank")
+    assert day.titles == ("Mama krank", "Elternabend")
 
 
-def test_the_first_matching_rule_wins_and_says_where_it_was_found() -> None:
-    """Both keywords on the day: the first rule ("schulfrei") decides, from the school calendar."""
-    day = decide(event(FAMILY, "Homeoffice"), event(SCHOOL, "SCHULFREI: Konferenz"))
-    assert (day.is_free, day.detail, day.calendar_id) == (True, "SCHULFREI: Konferenz", SCHOOL)
+def test_titles_without_a_keyword_leave_a_normal_day() -> None:
+    """The titles are still kept: a room's plans decide what they mean."""
+    day = decide(event(FAMILY, "Zahnarzt"))
+    assert (day.kind, day.titles) == (DayKind.NORMAL, ("Zahnarzt",))
 
 
 def test_keywords_count_only_in_keyword_calendars() -> None:
-    """A "schulfrei" in the holiday or exceptions calendar is no keyword event."""
-    assert (
-        decide(event(HOLIDAYS, "schulfrei"), event(EXCEPTIONS, "schulfrei")).kind is DayKind.PLAIN
-    )
+    """A "krank" in the holiday or exceptions calendar is no keyword event (the holiday calendar's
+    event makes a holiday, though)."""
+    day = decide(event(HOLIDAYS, "krank"), event(EXCEPTIONS, "krank"))
+    assert (day.kind, day.titles) == (DayKind.HOLIDAY, ())
+
+
+def test_the_first_that_applies_names_the_day() -> None:
+    """An exception before a keyword before a holiday; the holiday is kept for the rooms."""
+    keyword = event(FAMILY, "krank")
+    on_holiday = decide(keyword, is_workday=False)
+    assert (on_holiday.kind, on_holiday.is_holiday) == (DayKind.KEYWORD, True)
+    assert decide(keyword, event(EXCEPTIONS, "Feiertag")).kind is DayKind.EXCEPTION
+
+
+def test_a_keyword_counts_on_a_weekend_day() -> None:
+    """ "Home-Office" on a Saturday (round 12, point 4)."""
+    day = decide(event(FAMILY, "Home-Office", SATURDAY), day=SATURDAY, is_workday=False)
+    assert day.kind is DayKind.KEYWORD
 
 
 def test_a_multi_day_event_counts_on_each_day() -> None:
-    """Herbstferien from Saturday to Monday make Monday free; it ended Sunday: not."""
-    holidays = event(FAMILY, "Herbstferien schulfrei", MONDAY - timedelta(days=2), days=3)
-    assert decide(holidays).kind is DayKind.KEYWORD
-    assert decide(event(FAMILY, "schulfrei", MONDAY - timedelta(days=2), days=2)).is_free is False
-
-
-@pytest.mark.parametrize("keyword", ["", "  "])
-def test_an_empty_keyword_never_matches(keyword: str) -> None:
-    """A rule without a keyword would match every event."""
-    settings = DaySettings(
-        SETTINGS.workdays,
-        EXCEPTIONS,
-        keyword_calendars=(FAMILY,),
-        keyword_rules=(KeywordRule(keyword),),
-    )
-    sources = DaySources(MONDAY, is_workday=True, events=(event(FAMILY, "Zahnarzt"),))
-    assert decide_day(sources, settings).kind is DayKind.PLAIN
-
-
-def test_a_rule_with_an_empty_plan_makes_the_day_free() -> None:
-    """An empty plan name is no plan."""
-    settings = DaySettings(
-        SETTINGS.workdays,
-        EXCEPTIONS,
-        keyword_calendars=(FAMILY,),
-        keyword_rules=(KeywordRule("Ferien", " "),),
-    )
-    sources = DaySources(MONDAY, is_workday=True, events=(event(FAMILY, "Ferien"),))
-    day = decide_day(sources, settings)
-    assert (day.is_free, day.plan_name) == (True, None)
+    """ "krank" from Saturday to Monday counts on Monday; one that ended Sunday does not."""
+    assert decide(event(FAMILY, "krank", MONDAY - timedelta(days=2), days=3)).titles == ("krank",)
+    assert decide(event(FAMILY, "krank", MONDAY - timedelta(days=2), days=2)).titles == ()
 
 
 def test_an_all_day_events_end_is_the_day_after() -> None:

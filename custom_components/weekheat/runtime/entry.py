@@ -5,19 +5,25 @@ platforms, the flows, the WebSocket commands) can use it without importing each 
 `async_start` builds and starts everything from the config entry; `WeekheatRuntime.stop` stops it.
 """
 
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.util.ulid import ulid_now
 
 from ..const import SUBENTRY_ROOM
-from ..domain.plans import starter_plans
+from ..domain.card_week import with_rules
+from ..domain.constants import USUAL_WORKDAYS
+from ..domain.plans import room_keywords, starter_plans
+from ..domain.week import DayType, HomeWeek, week_for
 from ..storage.codec import RoomRecord
 from ..storage.settings import (
     decode_day_options,
     decode_exercise,
     decode_room,
+    legacy_rules,
+    without_rules,
 )
 from ..storage.store import WeekheatStore
 from .card_reader import card_automation_of
@@ -26,7 +32,7 @@ from .exercise import ExerciseClock
 from .leftovers import start_leftover_checks
 from .repairs import needed_entities, start_checks
 from .room import RoomRunner
-from .texts import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
+from .texts import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts, type_names
 
 
 @dataclass
@@ -61,11 +67,57 @@ def room_subentries(entry: ConfigEntry) -> dict[str, ConfigSubentry]:
     }
 
 
-async def async_new_record(hass: HomeAssistant, *, is_scheduled: bool = True) -> RoomRecord:
-    """A new room's record: the starter plans, named in Home Assistant's language."""
+async def async_open_store(hass: HomeAssistant) -> WeekheatStore:
+    """Weekheat's store, loaded; an older one migrated with day types named in Home Assistant's
+    language."""
+    store = WeekheatStore(hass, type_names(await async_texts(hass)))
+    await store.async_load()
+    return store
+
+
+async def async_home_week(
+    hass: HomeAssistant, store: WeekheatStore, workdays: Iterable[str] = USUAL_WORKDAYS
+) -> HomeWeek:
+    """The home's week; if it has none yet, a new one (written now): the first day type on the
+    `workdays`, the second on the others, named in Home Assistant's language."""
+    names = type_names(await async_texts(hass))
+    days = frozenset(workdays)
+    return await store.async_ensure_week(
+        lambda: week_for(DayType(ulid_now(), names[0]), DayType(ulid_now(), names[1]), days)
+    )
+
+
+async def async_new_record(
+    hass: HomeAssistant, store: WeekheatStore, *, is_scheduled: bool = True
+) -> RoomRecord:
+    """A new room's record: the starter plans for the home's week, named in Home Assistant's
+    language."""
     texts = await async_texts(hass)
-    plans = starter_plans(ulid_now, texts.text(PLAN_WORKING_DAY), texts.text(PLAN_FREE_DAY))
-    return RoomRecord(plans, is_scheduled=is_scheduled)
+    week = await async_home_week(hass, store)
+    working, free = texts.text(PLAN_WORKING_DAY), texts.text(PLAN_FREE_DAY)
+    return RoomRecord(starter_plans(ulid_now, working, free, week), is_scheduled=is_scheduled)
+
+
+async def async_adopt_rules(hass: HomeAssistant, entry: ConfigEntry, store: WeekheatStore) -> None:
+    """Move keyword rules the options still hold from before round 12 onto the rooms' plans
+    (`with_rules`), then drop them from the options; nothing if they hold none."""
+    rules = legacy_rules(entry.options)
+    if rules is None:
+        return
+    for room_id in store.room_ids():
+        record = store.record(room_id)
+        if record is not None:
+            await store.async_save_now(
+                room_id, replace(record, plans=with_rules(record.plans, rules))
+            )
+    hass.config_entries.async_update_entry(entry, options=without_rules(entry.options))
+
+
+def home_now(store: WeekheatStore, week: HomeWeek) -> tuple[HomeWeek, tuple[str, ...]]:
+    """The home's week (the one given until the store has one) and every room's keywords."""
+    records = (store.record(room_id) for room_id in store.room_ids())
+    keywords = room_keywords([record.plans for record in records if record is not None])
+    return store.week() or week, keywords
 
 
 async def async_prepare_rooms(
@@ -76,7 +128,7 @@ async def async_prepare_rooms(
     await store.async_adopt({room_id: room.unique_id for room_id, room in rooms.items()})
     for room_id in rooms:
         if store.record(room_id) is None:
-            await store.async_save_now(room_id, await async_new_record(hass))
+            await store.async_save_now(room_id, await async_new_record(hass, store))
 
 
 def room_runners(
@@ -98,11 +150,12 @@ def room_runners(
 
 async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntime:
     """Load the store, decide the days and start every room."""
-    store = WeekheatStore(hass)
-    await store.async_load()
+    store = await async_open_store(hass)
+    week = await async_home_week(hass, store)
     await async_prepare_rooms(hass, entry, store)
+    await async_adopt_rules(hass, entry, store)
     options = decode_day_options(entry.options) if entry.options else None
-    runtime = WeekheatRuntime(store, DayKeeper(hass, options))
+    runtime = WeekheatRuntime(store, DayKeeper(hass, options, lambda: home_now(store, week)))
     await runtime.keeper.async_refresh()
     runtime.stops.append(runtime.keeper.start())
     start_rooms(hass, entry, runtime)

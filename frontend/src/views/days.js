@@ -1,8 +1,10 @@
-// The next days: each with its name (today, tomorrow or the weekday), its date, whether it is a
-// working day or a free day, and why. A day is a button that opens its exception form.
+// The next days: each with its name (today, tomorrow or the weekday), its date, its day type, and
+// what makes it special (a holiday, a keyword, an exception). A day is a button that opens each
+// room's plan for it and its exception form.
 
 import { html, nothing } from 'lit';
 import { formatDayMonth, weekdayOf } from '../domain/format.js';
+import { textOf } from '../i18n/text.js';
 import { dayForm } from './day-form.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
@@ -26,14 +28,15 @@ function dayName(model, date) {
 }
 
 /**
- * Why a day is what it is: the rule, the calendars' words, the plan named; '' for a weekday.
+ * What makes a day special, with its words; '' for a normal day.
  * @param {ViewModel} model
  * @param {DayMessage} day
  * @returns {string}
  */
 function reasonOf(model, day) {
-  const { reason, words, plan_name: plan } = day.label;
-  return [model.text[reason], words, plan].filter(Boolean).join(' · ');
+  const { reason, words } = day.label;
+  if (reason === 'normal') return '';
+  return [textOf(model.text, `reason_${reason}`), words].filter(Boolean).join(' · ');
 }
 
 /**
@@ -43,13 +46,12 @@ function reasonOf(model, day) {
  * @returns {unknown}
  */
 function dayRow(model, day) {
-  const { text, format } = model;
-  const free = day.label.day_type === 'free_day';
+  const { format } = model;
   const reason = reasonOf(model, day);
-  const exception = day.label.reason === 'reason_exception' ? 'exception' : '';
+  const exception = day.label.reason === 'exception' ? 'exception' : '';
   return html`<span class="day-name">${dayName(model, day.date)}</span>
     <span class="dim">${formatDayMonth(day.date, format)}</span>
-    <span class="day-type ${exception}">${free ? text.free_day : text.working_day}</span>
+    <span class="day-type ${exception}">${day.label.day_type}</span>
     ${reason ? html`<span class="dim day-reason">${reason}</span>` : nothing}`;
 }
 
@@ -62,11 +64,11 @@ function dayRow(model, day) {
 function dayView(model, day) {
   const form = model.state.ui.day;
   const open = form?.date === day.date;
-  const free = day.label.day_type === 'free_day';
-  return html`<li class="day ${free ? 'free' : ''}">
+  const special = day.label.reason !== 'normal';
+  return html`<li class="day ${special ? 'special' : ''}">
     <button class="day-button" aria-expanded=${open}
       @click=${() => model.actions.toggleDay(day.date)}>${dayRow(model, day)}</button>
-    ${open && form ? dayForm(model, form) : nothing}
+    ${open && form ? dayForm(model, form, day) : nothing}
   </li>`;
 }
 

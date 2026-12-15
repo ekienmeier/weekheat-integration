@@ -2,13 +2,12 @@
 
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.weekheat.domain.days import KeywordRule
 from custom_components.weekheat.flows.forms import ROOMS
 from custom_components.weekheat.storage.settings import (
     EXERCISE_TIME,
     EXERCISE_WAIT,
     EXERCISE_WEEKDAY,
-    KEYWORD_RULES,
+    KEYWORD_CALENDARS,
     WORKDAY_SENSOR,
     decode_day_options,
 )
@@ -29,13 +28,13 @@ async def test_the_menu_offers_the_import_only_while_card_rooms_are_left(home: H
 
 
 async def test_day_settings_are_saved_and_reload_weekheat(home: Home) -> None:
-    """Keyword rules are typed as "keyword" or "keyword: plan"; saving restarts Weekheat."""
+    """The calendars and the Workday sensor are saved; saving restarts Weekheat."""
     entry = await home.start()
     before = entry.runtime_data
-    rules = {WORKDAY_SENSOR: WORKDAY, KEYWORD_RULES: ["Urlaub", "Homeoffice: Home-Office", " "]}
-    await async_options_steps(home, entry, {"next_step_id": "days"}, rules)
+    answer = {WORKDAY_SENSOR: WORKDAY, KEYWORD_CALENDARS: ["calendar.familie"]}
+    await async_options_steps(home, entry, {"next_step_id": "days"}, answer)
     day = decode_day_options(entry.options)
-    assert day.keyword_rules == (KeywordRule("Urlaub"), KeywordRule("Homeoffice", "Home-Office"))
+    assert (day.workday_sensor, day.keyword_calendars) == (WORKDAY, ("calendar.familie",))
     assert entry.runtime_data is not before
 
 

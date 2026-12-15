@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .domain.day_label import DayLabel, DayType, day_label
+from .domain.day_label import DayLabel, DayReason, day_label
 from .domain.status import RoomState
 from .runtime.entities import HomeEntity, RoomEntity, async_add_room_entities
 from .runtime.entry import WeekheatConfigEntry
@@ -100,25 +100,26 @@ class DaySensor(HomeEntity, SensorEntity):
 
     def label(self) -> DayLabel:
         """How the day is shown."""
-        return day_label(self.keeper.day(dt_util.now().date() + timedelta(days=self.offset)))
+        day = self.keeper.day(dt_util.now().date() + timedelta(days=self.offset))
+        return day_label(day, self.keeper.week)
 
 
 class TodaySensor(DaySensor):
-    """Whether today is a working day or a free day."""
+    """What makes today what it is: normal, a holiday, a keyword or an exception."""
 
     key = "today"  # its unique id's end and translation key
     _attr_translation_key = key  # named *Heute* (in German), its states translated
-    _attr_device_class = SensorDeviceClass.ENUM  # one of the types of day
-    _attr_options = [day_type.value for day_type in DayType]  # noqa: RUF012 - Home Assistant's attribute
+    _attr_device_class = SensorDeviceClass.ENUM  # one of the reasons
+    _attr_options = [reason.value for reason in DayReason]  # noqa: RUF012 - Home Assistant's attribute
 
     @property
     def native_value(self) -> str:
-        """The type of day."""
-        return self.label().day_type.value
+        """The reason."""
+        return self.label().reason.value
 
 
 class TomorrowSensor(TodaySensor):
-    """Whether tomorrow is a working day or a free day."""
+    """What makes tomorrow what it is."""
 
     key = "tomorrow"  # its unique id's end and translation key
     _attr_translation_key = key  # named *Morgen* (in German), its states translated

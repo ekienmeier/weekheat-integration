@@ -67,6 +67,16 @@ export class FakeGateway {
   }
 
   /**
+   * @param {string} revision
+   * @param {unknown} week
+   * @returns {Promise<string>} the new revision
+   */
+  async saveWeek(revision, week) {
+    await this.keep(['week', revision, week]);
+    return 'saved-week';
+  }
+
+  /**
    * @param {string} date
    * @param {unknown} exception
    * @returns {Promise<void>}

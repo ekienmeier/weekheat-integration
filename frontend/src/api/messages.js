@@ -77,13 +77,27 @@
  * @property {string} id its id, which the week names
  * @property {string} name its name
  * @property {PeriodJson[]} periods its periods from 00:00 on
+ * @property {string[]} [keywords] the plan is used on a day whose calendar entries have one
  */
 
 /**
- * @typedef {object} PlansJson A room's plans and week as stored.
- * @property {PlanJson[]} plans its plans
- * @property {Record<string, string>} week a plan id by weekday ("mon" … "sun")
- * @property {string} free_day the plan id of free days
+ * @typedef {object} PlansJson A room's plans and week as stored (domain/plans.py, `RoomWeek`).
+ * @property {PlanJson[]} plans its plans, in the order keywords are looked for
+ * @property {Record<string, string>} day_types its plan id for each of the home's day types
+ * @property {string} holiday the plan id of public holidays
+ * @property {Record<string, string>} own_weekdays its own plan id for single weekdays ("mon" …)
+ */
+
+/**
+ * @typedef {object} DayTypeJson One of the home's day types.
+ * @property {string} id its id, which the week and the rooms name
+ * @property {string} name its name, e.g. "Wochentag"
+ */
+
+/**
+ * @typedef {object} WeekJson The home's week (domain/week.py, `HomeWeek`).
+ * @property {DayTypeJson[]} day_types its day types, the first one the default
+ * @property {Record<string, string>} weekdays the day type id of each weekday ("mon" … "sun")
  */
 
 /**
@@ -102,17 +116,38 @@
 
 /**
  * @typedef {object} DayLabel What is shown of a decided day (domain/day_label.py).
- * @property {'working_day' | 'free_day'} day_type a working day or a free day
- * @property {'reason_weekday' | 'reason_weekend' | 'reason_holiday' | 'reason_exception'
- *   | 'reason_keyword'} reason the rule that decided it
- * @property {string | null} words the calendars' words for it
- * @property {string | null} plan_name the plan an exception or keyword names
+ * @property {'normal' | 'holiday' | 'keyword' | 'exception'} reason what makes it what it is
+ * @property {string | null} words the words for it (the day type's name on a normal day, the
+ *   holiday's name, the entry's title or the exception's note); null: the reason alone
+ * @property {string} day_type the name of the day type the week gives it
+ */
+
+/**
+ * @typedef {'week' | 'holiday' | 'day_type' | 'plan'} ExceptionKind what an exception makes of
+ *   its day: as the week says, like a holiday, like a day type, or a plan
+ */
+
+/**
+ * @typedef {object} ExceptionJson A day's exception (domain/exceptions.py, `ExceptionDay`).
+ * @property {ExceptionKind} kind what it makes of the day
+ * @property {string | null} name the day type's or plan's name; null for the other kinds
+ * @property {string | null} note its note
+ */
+
+/**
+ * @typedef {object} RoomDay The plan a room uses on a decided day, and why.
+ * @property {string} room_id the room
+ * @property {string} plan_id the plan's id in the room's plans
+ * @property {'exception' | 'keyword' | 'holiday' | 'own_weekday' | 'day_type'} reason why
+ * @property {string | null} keyword the keyword found, for the reason "keyword"
  */
 
 /**
  * @typedef {object} DayMessage A decided day.
  * @property {string} date ISO 8601
  * @property {DayLabel} label what is shown of it
+ * @property {ExceptionJson | null} exception its exception; null: none
+ * @property {RoomDay[]} rooms each room's plan, in the rooms' order
  */
 
 /**
@@ -123,6 +158,8 @@
  * @property {Limits} limits the heating's limits
  * @property {RoomMessage[]} rooms the rooms in their order
  * @property {DayMessage[]} days the decided days from today on
+ * @property {WeekJson | null} week the home's week; null while Weekheat does not run
+ * @property {string | null} week_revision its revision, sent back when saving it
  */
 
 /**
@@ -205,8 +242,26 @@ const NOW = shape({
   next_change: orNull(shape({ at: isString, setpoint_c: isNumber })),
 });
 
+/**
+ * A check of an object whose values all pass `check`.
+ * @param {Check} check
+ * @returns {Check}
+ */
+function recordOf(check) {
+  return (value) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'an object';
+    const wrong = Object.entries(value).find(([, item]) => check(item));
+    return wrong ? `${wrong[0]}: ${check(wrong[1])}` : '';
+  };
+}
+
 /** The checks of a room's plans: only the outline, the editors read the rest. */
-const PLANS = shape({ plans: listOf(shape({ id: isString, name: isString })), free_day: isString });
+const PLANS = shape({
+  plans: listOf(shape({ id: isString, name: isString })),
+  day_types: recordOf(isString),
+  holiday: isString,
+  own_weekdays: recordOf(isString),
+});
 
 /** The checks of a room. */
 const ROOM = shape({
@@ -230,6 +285,14 @@ const ROOM = shape({
 const DAY = shape({
   date: isString,
   label: shape({ day_type: isString, reason: isString, words: orNull(isString) }),
+  exception: orNull(shape({ kind: isString })),
+  rooms: listOf(shape({ room_id: isString, plan_id: isString, reason: isString })),
+});
+
+/** The checks of the home's week. */
+const WEEK = shape({
+  day_types: listOf(shape({ id: isString, name: isString })),
+  weekdays: recordOf(isString),
 });
 
 /** The checks of a snapshot. */
@@ -240,6 +303,8 @@ const SNAPSHOT = shape({
   limits: shape({ min_c: isNumber, max_c: isNumber, step_c: isNumber, off_c: isNumber }),
   rooms: listOf(ROOM),
   days: listOf(DAY),
+  week: orNull(WEEK),
+  week_revision: orNull(isString),
 });
 
 /**

@@ -1,20 +1,24 @@
-"""A room's plans and its week, and which plan the room uses on a day.
+"""A room's plans and its week, and which plan the room uses on a day (decisions.md, round 12).
 
-A plan is a named list of periods that is the same on every weekday (decisions.md, round 3,
-point 2). The week says which plan a working day uses on each weekday; every free day uses the
-free-day plan. A plan named by the day (an exception or a keyword rule) wins if the room has one of
-that name. From weekheat-card's `src/domain/plans.js` and its room blueprint. This module does not
-decide the day (see `days.py`) and does not store plans (see `storage/`).
+A plan is a named list of periods that is the same on every weekday (round 3, point 2), and may
+carry keywords. A room's week says which plan it uses for each of the home's day types, on
+holidays, and on weekdays it sets for itself. On a day the room uses, the first that applies: the
+exception's plan, its first plan with a keyword in the calendar, its holiday plan, its own plan
+for the weekday, its plan for the day type. This module does not decide the day (see `days.py`)
+and does not store plans (see `storage/`).
 """
 
-import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
 
 from .constants import OFF_C
 from .days import Day
+from .exceptions import ExceptionKind
+from .names import has_keyword, name_key
 from .periods import Period
+from .week import HomeWeek
 
 
 @dataclass(frozen=True)
@@ -22,18 +26,20 @@ class Plan:
     """One plan of a room."""
 
     plan_id: str  # stable, unique in the room; the week refers to plans by it
-    name: str  # as the user named it, e.g. "Werktag"; what a day's plan name is matched against
+    name: str  # as the user named it, e.g. "Werktag"; what an exception's plan name is matched to
     periods: tuple[Period, ...]  # sorted, the first at 00:00 (see `periods.period_problems`)
+    keywords: tuple[str, ...] = ()  # the plan is used on a day with one of these in the calendar
 
 
 @dataclass(frozen=True)
-class Week:
-    """Which plan a room uses on a working day, by weekday, and on every free day."""
+class RoomWeek:
+    """Which plan a room uses for each day type, on holidays, and on its own weekdays."""
 
-    # The plan id for a working day, by weekday key ("mon" … "sun"); a weekday not in it uses the
-    # room's first plan. Saturday and Sunday matter only when they are made working days.
-    plan_id_by_weekday: Mapping[str, str]
-    free_day_plan_id: str  # the plan id of every free day
+    # The plan id by the home's day type id; a day type not in it uses the room's first plan.
+    plan_id_by_day_type: Mapping[str, str]
+    holiday_plan_id: str  # the plan id on holidays
+    # The plan id by weekday key ("mon" … "sun") where the room does not follow the home's week.
+    own_weekdays: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -41,17 +47,26 @@ class RoomPlans:
     """A room's plans with its week."""
 
     plans: tuple[Plan, ...]  # in the room's order; never empty
-    week: Week  # which plan a day uses
+    week: RoomWeek  # which plan a day uses
 
 
-def name_key(name: str) -> str:
-    """A plan name as it is compared: without case, accents, spaces and punctuation.
+class PlanReason(StrEnum):
+    """Why a room uses a plan on a day."""
 
-    So "Home office", "home-office" and "Homeoffice" are the same name (decisions.md, round 3,
-    point 3); "ß" counts as "ss".
-    """
-    decomposed = unicodedata.normalize("NFKD", name.casefold())
-    return "".join(character for character in decomposed if character.isalnum())
+    EXCEPTION = "exception"  # the day's exception names the plan or what decides it
+    KEYWORD = "keyword"  # one of the plan's keywords is in the calendar
+    HOLIDAY = "holiday"  # the room's holiday plan
+    OWN_WEEKDAY = "own_weekday"  # the room's own plan for the weekday
+    DAY_TYPE = "day_type"  # the room's plan for the day type
+
+
+@dataclass(frozen=True)
+class PlanChoice:
+    """The plan a room uses on a day, and why."""
+
+    plan: Plan  # the plan
+    reason: PlanReason  # why
+    keyword: str | None = None  # the keyword found, for PlanReason.KEYWORD
 
 
 def match_plan(name: str, plans: Sequence[Plan]) -> Plan | None:
@@ -70,19 +85,67 @@ def plan_by_id(plan_id: str | None, plans: Sequence[Plan]) -> Plan | None:
     return next((plan for plan in plans if plan.plan_id == plan_id), None)
 
 
-def plan_for_day(room: RoomPlans, day: Day) -> Plan:
-    """The plan a room uses on a day.
-
-    A plan the day names, if the room has one of that name; else on a free day the free-day plan;
-    else the week's plan for the weekday. When the week refers to a plan that is gone, the room's
-    first plan.
-    """
-    named = match_plan(day.plan_name, room.plans) if day.plan_name else None
-    if named is not None:
-        return named
-    week = room.week
-    plan_id = week.free_day_plan_id if day.is_free else week.plan_id_by_weekday.get(day.weekday)
+def by_id(room: RoomPlans, plan_id: str | None) -> Plan:
+    """The room's plan with an id; its first plan if that is gone."""
     return plan_by_id(plan_id, room.plans) or room.plans[0]
+
+
+def keyword_choice(room: RoomPlans, titles: Sequence[str]) -> PlanChoice | None:
+    """The room's first plan with a keyword in one of the titles; None if none has."""
+    for plan in room.plans:
+        for keyword in plan.keywords:
+            if any(has_keyword(title, keyword) for title in titles):
+                return PlanChoice(plan, PlanReason.KEYWORD, keyword)
+    return None
+
+
+def week_choice(room: RoomPlans, day: Day, reason: PlanReason | None = None) -> PlanChoice:
+    """The plan the room's week gives the day: its own weekday, else the day type's plan."""
+    own = room.week.own_weekdays.get(day.weekday)
+    if own is not None:
+        return PlanChoice(by_id(room, own), reason or PlanReason.OWN_WEEKDAY)
+    plan_id = room.week.plan_id_by_day_type.get(day.day_type_id)
+    return PlanChoice(by_id(room, plan_id), reason or PlanReason.DAY_TYPE)
+
+
+def exception_choice(room: RoomPlans, day: Day) -> PlanChoice | None:
+    """The plan the day's exception gives the room; None without one, or for a plan the room
+    does not have (it then goes on as if there was none)."""
+    exception = day.exception
+    if exception is None:
+        return None
+    reason = PlanReason.EXCEPTION
+    if exception.kind is ExceptionKind.PLAN:
+        named = match_plan(exception.name or "", room.plans)
+        return PlanChoice(named, reason) if named else None
+    if exception.kind is ExceptionKind.HOLIDAY:
+        return PlanChoice(by_id(room, room.week.holiday_plan_id), reason)
+    if exception.kind is ExceptionKind.DAY_TYPE and day.exception_type_id:
+        plan_id = room.week.plan_id_by_day_type.get(day.exception_type_id)
+        return PlanChoice(by_id(room, plan_id), reason)
+    return week_choice(room, day, reason)
+
+
+def plan_choice(room: RoomPlans, day: Day) -> PlanChoice:
+    """The plan a room uses on a day, and why: the first that applies of its exception, a
+    keyword of its plans, its holiday plan, its own weekday, the day type."""
+    if (chosen := exception_choice(room, day)) is not None:
+        return chosen
+    if (chosen := keyword_choice(room, day.titles)) is not None:
+        return chosen
+    if day.is_holiday:
+        return PlanChoice(by_id(room, room.week.holiday_plan_id), PlanReason.HOLIDAY)
+    return week_choice(room, day)
+
+
+def plan_for_day(room: RoomPlans, day: Day) -> Plan:
+    """The plan a room uses on a day (`plan_choice`)."""
+    return plan_choice(room, day).plan
+
+
+def room_keywords(rooms: Sequence[RoomPlans]) -> tuple[str, ...]:
+    """Every keyword of the rooms' plans, each once, in order."""
+    return tuple(dict.fromkeys(k for room in rooms for plan in room.plans for k in plan.keywords))
 
 
 # A new room's plan for working days (weekheat-card's design, *Starter plans*): Off, an hour of
@@ -106,9 +169,17 @@ STARTER_FREE_DAY: Final = (
 )
 
 
-def starter_plans(new_id: Callable[[], str], working_name: str, free_name: str) -> RoomPlans:
-    """A new room's plans: the starter working-day plan for every working day, the starter
-    free-day plan for every free day; `new_id` makes the plan ids, the names are translated."""
+def starter_plans(
+    new_id: Callable[[], str], working_name: str, free_name: str, week: HomeWeek
+) -> RoomPlans:
+    """A new room's plans: the starter working-day plan for the home's first day type, the
+    starter free-day plan for the others and on holidays; `new_id` makes the plan ids, the names
+    are translated."""
     working = Plan(new_id(), working_name, STARTER_WORKING_DAY)
     free = Plan(new_id(), free_name, STARTER_FREE_DAY)
-    return RoomPlans((working, free), Week({}, free_day_plan_id=free.plan_id))
+    first = week.day_types[0].type_id
+    by_type: Mapping[str, str] = {
+        kind.type_id: (working if kind.type_id == first else free).plan_id
+        for kind in week.day_types
+    }
+    return RoomPlans((working, free), RoomWeek(by_type, free.plan_id, {}))

@@ -4,7 +4,6 @@ import probatio
 import pytest
 from homeassistant.helpers import config_validation as cv
 
-from custom_components.weekheat.domain.days import KeywordRule
 from custom_components.weekheat.domain.exercise import ExerciseSettings
 from custom_components.weekheat.domain.room import RoomConfig
 from custom_components.weekheat.flows.forms import (
@@ -20,8 +19,8 @@ from custom_components.weekheat.storage.settings import DayOptions
 from ..runtime.home import ROOM
 from .card import AUTOMATION, ROOM_INPUTS
 
-RULES = (KeywordRule("Homeoffice", "Home-Office"),)  # a keyword rule with a plan
-DAY = DayOptions("binary_sensor.w", keyword_rules=RULES)  # day settings, filled in
+# Day settings, filled in.
+DAY = DayOptions("binary_sensor.w", "calendar.a", "calendar.f", ("calendar.k",))
 CARD = CardAutomation(AUTOMATION, "Weekheat Bad", ROOM_INPUTS, is_on=True)  # a found card room
 
 

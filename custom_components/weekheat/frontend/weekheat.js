@@ -654,6 +654,8 @@ var CODES = [
   "unknown_room",
   "plans_changed",
   "plans_invalid",
+  "week_changed",
+  "week_invalid",
   "invalid_order",
   "no_calendar",
   "read_only",
@@ -763,7 +765,19 @@ var NOW = shape({
   plan_today: orNull(isString),
   next_change: orNull(shape({ at: isString, setpoint_c: isNumber }))
 });
-var PLANS = shape({ plans: listOf(shape({ id: isString, name: isString })), free_day: isString });
+function recordOf(check) {
+  return (value) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return "an object";
+    const wrong = Object.entries(value).find(([, item]) => check(item));
+    return wrong ? `${wrong[0]}: ${check(wrong[1])}` : "";
+  };
+}
+var PLANS = shape({
+  plans: listOf(shape({ id: isString, name: isString })),
+  day_types: recordOf(isString),
+  holiday: isString,
+  own_weekdays: recordOf(isString)
+});
 var ROOM = shape({
   id: isString,
   name: isString,
@@ -782,7 +796,13 @@ var ROOM = shape({
 });
 var DAY = shape({
   date: isString,
-  label: shape({ day_type: isString, reason: isString, words: orNull(isString) })
+  label: shape({ day_type: isString, reason: isString, words: orNull(isString) }),
+  exception: orNull(shape({ kind: isString })),
+  rooms: listOf(shape({ room_id: isString, plan_id: isString, reason: isString }))
+});
+var WEEK = shape({
+  day_types: listOf(shape({ id: isString, name: isString })),
+  weekdays: recordOf(isString)
 });
 var SNAPSHOT = shape({
   version: isString,
@@ -790,7 +810,9 @@ var SNAPSHOT = shape({
   is_admin: isBoolean,
   limits: shape({ min_c: isNumber, max_c: isNumber, step_c: isNumber, off_c: isNumber }),
   rooms: listOf(ROOM),
-  days: listOf(DAY)
+  days: listOf(DAY),
+  week: orNull(WEEK),
+  week_revision: orNull(isString)
 });
 function readSnapshot(received) {
   const problem = SNAPSHOT(received);
@@ -897,9 +919,24 @@ var Gateway = class {
     return answer.revision;
   }
   /**
+   * Save the home's week (administrators), edited from `revision`.
+   * @param {string} revision
+   * @param {import('./messages.js').WeekJson} week
+   * @returns {Promise<string>} its new revision
+   */
+  async saveWeek(revision, week) {
+    if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
+    const message = { type: "weekheat/week/save", revision, week };
+    const answer = (
+      /** @type {{revision: string}} */
+      await this.hass.callWS(message)
+    );
+    return answer.revision;
+  }
+  /**
    * Make an exception a day's, or remove the day's exception (null): every user may.
    * @param {string} date ISO 8601
-   * @param {{is_free: boolean, plan_name?: string, note?: string} | null} exception
+   * @param {ExceptionSent | null} exception
    * @returns {Promise<void>}
    */
   async setException(date, exception) {
@@ -966,14 +1003,11 @@ function flush(ctx) {
 // frontend/src/state/actions/days.js
 function formOf(ctx, date) {
   const day = ctx.store.state.snapshot?.days.find((each) => each.date === date);
-  const label = day?.label;
-  if (label?.reason !== "reason_exception") return { date, pick: "auto", note: "" };
-  const kind = label.day_type === "free_day" ? "free" : "working";
-  return {
-    date,
-    pick: label.plan_name ? `plan:${label.plan_name}` : kind,
-    note: label.words ?? ""
-  };
+  const exception = day?.exception;
+  if (!exception) return { date, pick: "auto", note: "" };
+  const named = exception.kind === "day_type" ? "type" : exception.kind;
+  const pick = exception.name ? `${named}:${exception.name}` : exception.kind;
+  return { date, pick, note: exception.note ?? "" };
 }
 function toggleDay(ctx, date) {
   const open = ctx.store.state.ui.day;
@@ -983,11 +1017,14 @@ function editDay(ctx, change) {
   const open = ctx.store.state.ui.day;
   if (open) ctx.store.updateUi({ day: { ...open, ...change } });
 }
+var KINDS = { week: "week", holiday: "holiday", type: "day_type", plan: "plan" };
 function exceptionOf({ pick, note }) {
   if (pick === "auto") return null;
-  const named = pick.startsWith("plan:") ? { plan_name: pick.slice(5) } : {};
+  const at2 = pick.indexOf(":");
+  const kind = KINDS[at2 < 0 ? pick : pick.slice(0, at2)] ?? "week";
+  const named = at2 < 0 ? {} : { name: pick.slice(at2 + 1) };
   const said = note.trim() ? { note: note.trim() } : {};
-  return { is_free: pick === "free", ...named, ...said };
+  return { kind, ...named, ...said };
 }
 async function saveDay(ctx) {
   const form = ctx.store.state.ui.day;
@@ -997,31 +1034,6 @@ async function saveDay(ctx) {
   ctx.store.update({ saving: null });
   if (saved) ctx.store.updateUi({ day: null });
   return saved;
-}
-
-// frontend/src/state/actions/order.js
-function toggleArranging(ctx) {
-  const { ui } = ctx.store.state;
-  ctx.store.updateUi({ arranging: !ui.arranging, open: null });
-}
-function moved(ids, id, places) {
-  const from = ids.indexOf(id);
-  const to = from + places;
-  if (from < 0 || to < 0 || to >= ids.length) return null;
-  const rest = ids.filter((each) => each !== id);
-  return [...rest.slice(0, to), id, ...rest.slice(to)];
-}
-async function moveRoom(ctx, id, places) {
-  const order = moved(
-    roomsInOrder(ctx.store.state).map((room) => room.id),
-    id,
-    places
-  );
-  if (!order) return false;
-  ctx.store.update({ order });
-  const sent = await attempt(ctx, () => ctx.gateway.setOrder(order));
-  if (!sent && ctx.store.state.order === order) ctx.store.update({ order: null });
-  return sent;
 }
 
 // frontend/src/domain/time.js
@@ -1037,6 +1049,100 @@ function clockText(minute) {
 function minuteIn(moment, timeZone) {
   const options = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone };
   return toMinute(new Intl.DateTimeFormat("en-GB", options).format(moment));
+}
+
+// frontend/src/domain/plans.js
+var WEEK2 = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+function nameKey(name) {
+  const folded = name.toLowerCase().replaceAll("\xDF", "ss").normalize("NFKD");
+  return [...folded].filter((char) => /[\p{L}\p{N}]/u.test(char)).join("");
+}
+function periodProblems(periods, limits) {
+  const starts = periods.map((period) => toMinute(period.start));
+  const found = /* @__PURE__ */ new Set();
+  if (!periods.length || starts[0] !== 0) found.add("first");
+  if (starts.some((start, i7) => i7 > 0 && start <= starts[i7 - 1])) found.add("order");
+  if (starts.some((start) => !(start >= 0 && start < DAY_MINUTES))) found.add("time");
+  const outside = (value) => value == null || value < limits.min_c || value > limits.max_c;
+  if (periods.some((period) => !period.off && outside(period.temperature)))
+    found.add("temperature");
+  return [...found];
+}
+function nameProblems(room) {
+  const keys = room.plans.map((plan) => nameKey(plan.name));
+  const found = [];
+  if (!keys.every(Boolean)) found.push("no_name");
+  if (keys.some((key, i7) => key && keys.indexOf(key) !== i7)) found.push("same_name");
+  if (new Set(room.plans.map((plan) => plan.id)).size < room.plans.length) found.push("same_id");
+  return found;
+}
+function weekProblems(room) {
+  const ids = new Set(room.plans.map((plan) => plan.id));
+  const byType = Object.values(room.day_types);
+  const own = Object.entries(room.own_weekdays);
+  const found = [];
+  if (byType.some((id) => !ids.has(id)) || own.some(([day, id]) => !WEEK2.includes(day) || !ids.has(id)))
+    found.push("week");
+  if (!ids.has(room.holiday)) found.push("holiday");
+  return found;
+}
+function emptyKeyword(room) {
+  return room.plans.some((plan) => (plan.keywords ?? []).some((keyword) => !nameKey(keyword)));
+}
+function plansProblems(room, limits) {
+  if (!room.plans.length) return ["no_plan"];
+  const periods = room.plans.some((plan) => periodProblems(plan.periods, limits).length);
+  return [
+    ...nameProblems(room),
+    ...weekProblems(room),
+    ...periods ? ["periods"] : [],
+    ...emptyKeyword(room) ? ["keyword"] : []
+  ];
+}
+function planNames(rooms) {
+  const names = rooms.flatMap((room) => room.plans.map((plan) => plan.name));
+  return names.filter(
+    (name, i7) => nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i7
+  );
+}
+function typeOf(week, day) {
+  return week.weekdays[day] || (week.day_types[0]?.id ?? "");
+}
+function dayPlanOf(room, week, day) {
+  const ids = new Set(room.plans.map((plan) => plan.id));
+  const own = room.own_weekdays[day];
+  if (own && ids.has(own)) return own;
+  const byType = room.day_types[typeOf(week, day)];
+  return byType && ids.has(byType) ? byType : room.plans[0]?.id;
+}
+function usesOf(room, week, id) {
+  const types = week.day_types.filter((kind) => room.day_types[kind.id] === id);
+  const days = WEEK2.filter((day) => room.own_weekdays[day] === id);
+  return { types: types.map((kind) => kind.id), days, holiday: room.holiday === id };
+}
+function isInUse(room, week, id) {
+  const uses = usesOf(room, week, id);
+  return uses.types.length > 0 || uses.days.length > 0 || uses.holiday;
+}
+function samePlans(one, other) {
+  return canonical(one) === canonical(other);
+}
+function sorted(record) {
+  return Object.entries(record).sort(([a3], [b3]) => a3 < b3 ? -1 : 1);
+}
+function canonical(room) {
+  const period = (each) => [
+    each.start,
+    each.off ? "off" : each.temperature
+  ];
+  const plans = room.plans.map((plan) => [
+    plan.id,
+    plan.name,
+    plan.periods.map(period),
+    plan.keywords ?? []
+  ]);
+  const week = [sorted(room.day_types), room.holiday, sorted(room.own_weekdays)];
+  return JSON.stringify([plans, week]);
 }
 
 // frontend/src/domain/plan-edit.js
@@ -1077,9 +1183,19 @@ function withNewPlan(room, plan) {
 function withoutPlan(room, id) {
   return { ...room, plans: room.plans.filter((plan) => plan.id !== id) };
 }
-function withDayPlan(room, day, id) {
-  if (day === "free") return { ...room, free_day: id };
-  return { ...room, week: { ...room.week, [day]: id } };
+function withDayPlan(room, slot, id) {
+  if (slot === "holiday") return { ...room, holiday: id };
+  if (slot.startsWith("type:"))
+    return { ...room, day_types: { ...room.day_types, [slot.slice(5)]: id } };
+  const own = { ...room.own_weekdays, [slot]: id };
+  if (!id) delete own[slot];
+  return { ...room, own_weekdays: own };
+}
+function withKeyword(plan, { add, remove }) {
+  const keywords = (plan.keywords ?? []).filter((keyword) => keyword !== remove);
+  const wanted = add?.trim() ?? "";
+  const known = keywords.some((keyword) => nameKey(keyword) === nameKey(wanted));
+  return { ...plan, keywords: nameKey(wanted) && !known ? [...keywords, wanted] : keywords };
 }
 var BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function newPlanId(now, random) {
@@ -1088,68 +1204,110 @@ function newPlanId(now, random) {
   return [...time, ...rest].join("");
 }
 
-// frontend/src/domain/plans.js
-var WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-function nameKey(name) {
-  const folded = name.toLowerCase().replaceAll("\xDF", "ss").normalize("NFKD");
-  return [...folded].filter((char) => /[\p{L}\p{N}]/u.test(char)).join("");
-}
-function periodProblems(periods, limits) {
-  const starts = periods.map((period) => toMinute(period.start));
-  const found = /* @__PURE__ */ new Set();
-  if (!periods.length || starts[0] !== 0) found.add("first");
-  if (starts.some((start, i7) => i7 > 0 && start <= starts[i7 - 1])) found.add("order");
-  if (starts.some((start) => !(start >= 0 && start < DAY_MINUTES))) found.add("time");
-  const outside = (value) => value == null || value < limits.min_c || value > limits.max_c;
-  if (periods.some((period) => !period.off && outside(period.temperature)))
-    found.add("temperature");
-  return [...found];
-}
-function nameProblems(room) {
-  const keys = room.plans.map((plan) => nameKey(plan.name));
+// frontend/src/domain/week.js
+function weekProblems2(week) {
+  if (!week.day_types.length) return ["no_type"];
+  const keys = week.day_types.map((kind) => nameKey(kind.name));
+  const ids = new Set(week.day_types.map((kind) => kind.id));
+  const days = Object.keys(week.weekdays);
   const found = [];
-  if (!keys.every(Boolean)) found.push("no_name");
-  if (keys.some((key, i7) => key && keys.indexOf(key) !== i7)) found.push("same_name");
-  if (new Set(room.plans.map((plan) => plan.id)).size < room.plans.length) found.push("same_id");
+  if (!keys.every(Boolean)) found.push("no_type_name");
+  if (keys.some((key, i7) => key && keys.indexOf(key) !== i7)) found.push("same_type_name");
+  if (ids.size < week.day_types.length) found.push("same_type_id");
+  const complete = days.length === WEEK2.length && WEEK2.every((day) => days.includes(day));
+  if (!complete || Object.values(week.weekdays).some((id) => !ids.has(id))) found.push("weekdays");
   return found;
 }
-function weekProblems(room) {
-  const ids = new Set(room.plans.map((plan) => plan.id));
-  const days = Object.entries(room.week);
-  const found = [];
-  if (days.some(([day, id]) => !WEEK.includes(day) || !ids.has(id))) found.push("week");
-  if (!ids.has(room.free_day)) found.push("free_day");
-  return found;
+function sameWeek(one, other) {
+  const text = (week) => JSON.stringify([week.day_types, WEEK2.map((day) => week.weekdays[day] ?? null)]);
+  return text(one) === text(other);
 }
-function plansProblems(room, limits) {
-  if (!room.plans.length) return ["no_plan"];
-  const periods = room.plans.some((plan) => periodProblems(plan.periods, limits).length);
-  return [...nameProblems(room), ...weekProblems(room), ...periods ? ["periods"] : []];
+function daysOfType(week, id) {
+  return WEEK2.filter((day) => week.weekdays[day] === id);
 }
-function planNames(rooms) {
-  const names = rooms.flatMap((room) => room.plans.map((plan) => plan.name));
-  return names.filter(
-    (name, i7) => nameKey(name) && names.findIndex((other) => nameKey(other) === nameKey(name)) === i7
+function withTypeName(week, id, name) {
+  const day_types = week.day_types.map((kind) => kind.id === id ? { ...kind, name } : kind);
+  return { ...week, day_types };
+}
+function withNewType(week, kind) {
+  return { ...week, day_types: [...week.day_types, kind] };
+}
+function withoutType(week, id) {
+  return { ...week, day_types: week.day_types.filter((kind) => kind.id !== id) };
+}
+function withWeekday(week, day, id) {
+  return { ...week, weekdays: { ...week.weekdays, [day]: id } };
+}
+
+// frontend/src/state/actions/week.js
+function weekOf(state) {
+  return state.week?.week ?? state.snapshot?.week ?? null;
+}
+function edit(ctx, change) {
+  const { state } = ctx.store;
+  const saved = state.snapshot?.week;
+  if (!saved) return;
+  const draft = state.week && !state.week.savedAs ? state.week : null;
+  const base = draft ?? { revision: state.snapshot?.week_revision ?? "", week: saved };
+  ctx.store.update({ week: { revision: base.revision, week: change(base.week), savedAs: null } });
+}
+function toggleWeek(ctx) {
+  const open = ctx.store.state.ui.editingWeek;
+  if (open) ctx.store.update({ week: null });
+  ctx.store.updateUi({ editingWeek: !open });
+}
+function editWeek(ctx, change) {
+  if (change.rename) {
+    const { id, name } = change.rename;
+    edit(ctx, (week) => withTypeName(week, id, name));
+  } else if (change.add != null) {
+    const id = newPlanId(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
+    edit(ctx, (week) => withNewType(week, { id, name: change.add ?? "" }));
+  } else if (change.remove) {
+    const id = change.remove;
+    edit(ctx, (week) => withoutType(week, id));
+  } else if (change.day) {
+    const { day, id } = change.day;
+    edit(ctx, (week) => withWeekday(week, day, id));
+  }
+}
+async function saveWeek(ctx) {
+  const draft = ctx.store.state.week;
+  if (!draft || draft.savedAs || ctx.store.state.saving) return false;
+  ctx.store.update({ saving: "week" });
+  let revision = "";
+  const saved = await attempt(ctx, async () => {
+    revision = await ctx.gateway.saveWeek(draft.revision, draft.week);
+  });
+  const week = saved ? { ...draft, savedAs: revision } : ctx.store.state.week;
+  ctx.store.update({ saving: null, week });
+  if (saved) ctx.store.updateUi({ editingWeek: false });
+  return saved;
+}
+
+// frontend/src/state/actions/order.js
+function toggleArranging(ctx) {
+  const { ui } = ctx.store.state;
+  ctx.store.updateUi({ arranging: !ui.arranging, open: null });
+}
+function moved(ids, id, places) {
+  const from = ids.indexOf(id);
+  const to = from + places;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  const rest = ids.filter((each) => each !== id);
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
+}
+async function moveRoom(ctx, id, places) {
+  const order = moved(
+    roomsInOrder(ctx.store.state).map((room) => room.id),
+    id,
+    places
   );
-}
-function dayPlanOf(room, day) {
-  return room.week[day] ?? room.plans[0]?.id;
-}
-function usesOf(room, id) {
-  const days = WEEK.filter((day) => dayPlanOf(room, day) === id);
-  return { days, freeDays: room.free_day === id };
-}
-function samePlans(one, other) {
-  return canonical(one) === canonical(other);
-}
-function canonical(room) {
-  const period = (each) => [
-    each.start,
-    each.off ? "off" : each.temperature
-  ];
-  const plans = room.plans.map((plan) => [plan.id, plan.name, plan.periods.map(period)]);
-  const week = WEEK.map((day) => dayPlanOf(room, day) ?? null);
-  return JSON.stringify([plans, week, room.free_day]);
+  if (!order) return false;
+  ctx.store.update({ order });
+  const sent = await attempt(ctx, () => ctx.gateway.setOrder(order));
+  if (!sent && ctx.store.state.order === order) ctx.store.update({ order: null });
+  return sent;
 }
 
 // frontend/src/state/drafts.js
@@ -1176,7 +1334,7 @@ function shownPlan(state, room) {
 }
 
 // frontend/src/state/actions/plans.js
-function edit(ctx, id, change) {
+function edit2(ctx, id, change) {
   const { state } = ctx.store;
   const room = findRoom(state, id);
   if (!room) return;
@@ -1203,7 +1361,10 @@ function rename(ctx, plan) {
   ctx.store.updateUi({ renaming: plan });
 }
 function setDayPlan(ctx, id, { day, plan }) {
-  edit(ctx, id, (plans) => withDayPlan(plans, day, plan));
+  edit2(ctx, id, (plans) => withDayPlan(plans, day, plan));
+}
+function changeKeyword(ctx, { room, plan }, change) {
+  edit2(ctx, room, (plans) => withPlan(plans, plan, (each) => withKeyword(each, change)));
 }
 function toggleAdding(ctx, id, template) {
   const { adding } = ctx.store.state.ui;
@@ -1231,21 +1392,20 @@ function addPlan(ctx) {
   if (!adding || !adding.name.trim() || !template) return null;
   const id = newPlanId(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
   const plan = { id, name: adding.name.trim(), periods: template.periods };
-  edit(ctx, adding.room, (plans) => withNewPlan(plans, plan));
+  edit2(ctx, adding.room, (plans) => withNewPlan(plans, plan));
   choosePlan(ctx, adding.room, id);
   return id;
 }
 function removePlan(ctx, id, plan) {
   const room = findRoom(ctx.store.state, id);
-  if (!room) return false;
-  const uses = usesOf(plansOf(ctx.store.state, room), plan);
-  if (uses.days.length || uses.freeDays) return false;
+  const week = weekOf(ctx.store.state);
+  if (!room || !week || isInUse(plansOf(ctx.store.state, room), week, plan)) return false;
   const asking = `delete:${plan}`;
   if (ctx.store.state.ui.confirming !== asking) {
     ctx.store.updateUi({ confirming: asking });
     return false;
   }
-  edit(ctx, id, (plans) => withoutPlan(plans, plan));
+  edit2(ctx, id, (plans) => withoutPlan(plans, plan));
   ctx.store.updateUi({ confirming: null, plan: { ...ctx.store.state.ui.plan, [id]: "" } });
   return true;
 }
@@ -1273,17 +1433,17 @@ async function save(ctx, id) {
 // frontend/src/state/actions/periods.js
 function stepPeriod(ctx, at2, steps) {
   const limits = limitsOf(ctx.store.state);
-  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => stepped(period, steps, limits)));
+  edit2(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => stepped(period, steps, limits)));
 }
 function setStart(ctx, at2, minute) {
   const start = clockText(minute);
-  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => ({ ...period, start })));
+  edit2(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => ({ ...period, start })));
 }
 function setOff(ctx, at2, off) {
-  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => switchedOff(period, off)));
+  edit2(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => switchedOff(period, off)));
 }
 function addPeriod(ctx, plan) {
-  edit(ctx, plan.room, (plans) => withPlan(plans, plan.plan, withNewPeriod));
+  edit2(ctx, plan.room, (plans) => withPlan(plans, plan.plan, withNewPeriod));
   const shown = ctx.store.state.drafts[plan.room]?.plans.plans.find(
     (each) => each.id === plan.plan
   );
@@ -1291,11 +1451,11 @@ function addPeriod(ctx, plan) {
   ctx.store.updateUi({ period: { ...plan, index } });
 }
 function deletePeriod(ctx, at2) {
-  edit(ctx, at2.room, (plans) => withPlan(plans, at2.plan, (plan) => withoutPeriod(plan, at2.index)));
+  edit2(ctx, at2.room, (plans) => withPlan(plans, at2.plan, (plan) => withoutPeriod(plan, at2.index)));
   ctx.store.updateUi({ period: null });
 }
 function setName(ctx, plan, name) {
-  edit(ctx, plan.room, (plans) => withPlan(plans, plan.plan, (each) => ({ ...each, name })));
+  edit2(ctx, plan.room, (plans) => withPlan(plans, plan.plan, (each) => ({ ...each, name })));
 }
 
 // frontend/src/state/actions/index.js
@@ -1307,11 +1467,19 @@ function bindActions(ctx, shell) {
     ...controlActions(ctx),
     ...planActions(ctx),
     ...periodActions(ctx),
+    ...dayActions(ctx)
+  };
+}
+function dayActions(ctx) {
+  return {
     toggleDay: (date) => toggleDay(ctx, date),
     editDay: (change) => editDay(ctx, change),
     saveDay: () => void saveDay(ctx),
     toggleArranging: () => toggleArranging(ctx),
-    moveRoom: (id, places) => void moveRoom(ctx, id, places)
+    moveRoom: (id, places) => void moveRoom(ctx, id, places),
+    toggleWeek: () => toggleWeek(ctx),
+    editWeek: (change) => editWeek(ctx, change),
+    saveWeek: () => void saveWeek(ctx)
   };
 }
 function controlActions(ctx) {
@@ -1344,6 +1512,12 @@ function planActions(ctx) {
     rename: (plan) => rename(ctx, plan),
     setName: (plan, name) => setName(ctx, plan, name),
     setDayPlan: (id, choice) => setDayPlan(ctx, id, choice),
+    changeKeyword: (ref, change) => changeKeyword(ctx, ref, change),
+    ...draftActions(ctx)
+  };
+}
+function draftActions(ctx) {
+  return {
     toggleAdding: (id, template) => toggleAdding(ctx, id, template),
     setAdding: (change) => setAdding(ctx, change),
     addPlan: () => void addPlan(ctx),
@@ -1392,10 +1566,11 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, arranging: false, confirming: null },
+    ui: { ...ui, adding: null, day: null, arranging: false, editingWeek: false, confirming: null },
     pending: null,
     drag: null,
     drafts: {},
+    week: null,
     saving: null,
     order: null,
     message: null
@@ -1432,8 +1607,8 @@ var Store = class {
     this.update({ ui: { ...this.state.ui, ...changes } });
   }
   /**
-   * A new snapshot: it replaces the last one and clears an error. A saved draft and a sent order
-   * go once the snapshot has them.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft, a saved week and
+   * a sent order go once the snapshot has them.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
@@ -1443,7 +1618,10 @@ var Store = class {
     );
     const ids = snapshot.rooms.map((room) => room.id).join();
     const order = this.state.order?.join() === ids ? null : this.state.order;
-    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept), order });
+    const { week } = this.state;
+    const weekKept = week?.savedAs && week.savedAs === snapshot.week_revision ? null : week;
+    const drafts = Object.fromEntries(kept);
+    this.update({ snapshot, error: null, drafts, week: weekKept, order });
   }
   /**
    * The subscription failed or a snapshot did not fit; the last snapshot stays shown.
@@ -1574,13 +1752,8 @@ var de_default = {
   today: "Heute",
   tomorrow: "Morgen",
   wd_short: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
-  working_day: "Werktag",
-  free_day: "Freier Tag",
-  reason_weekday: "",
-  reason_weekend: "Wochenende",
   reason_holiday: "Feiertag",
   reason_exception: "Ausnahme",
-  reason_keyword: "Kalender",
   state_paused: "Pausiert",
   state_exercise: "Ventilpflege",
   state_off: "Aus",
@@ -1617,7 +1790,6 @@ var de_default = {
   tab_plan: "Plan",
   tab_week: "Woche",
   wd_long: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
-  free_days: "Freie Tage",
   used_on: "Verwendet am",
   not_used: "In der Woche nicht verwendet",
   in_use: "In Verwendung",
@@ -1635,20 +1807,16 @@ var de_default = {
   cancel: "Abbrechen",
   save: "Speichern",
   saving: "Speichert \u2026",
-  week_help: "Welchen Plan jeder Werktag verwendet; freie Tage (Wochenende, Feiertage, Ausnahmen) verwenden den Plan f\xFCr freie Tage.",
   problem_no_plan: "Ein Raum braucht mindestens einen Plan.",
   problem_no_name: "Jeder Plan braucht einen Namen.",
   problem_same_name: "Zwei Pl\xE4ne haben denselben Namen.",
   problem_same_id: "Zwei Pl\xE4ne haben dieselbe ID.",
   problem_periods: "Ein Zeitraum passt nicht: der erste beginnt um 00:00, die Zeiten steigen, Temperaturen von {min} bis {max} \xB0C.",
-  problem_week: "Die Woche nennt einen Plan, den es nicht mehr gibt.",
-  problem_free_day: "Freie Tage brauchen einen Plan.",
   error_plans_changed: "Die Pl\xE4ne wurden inzwischen anderswo gespeichert. Abbrechen zeigt sie, dann erneut bearbeiten.",
   error_plans_invalid: "Weekheat hat die Pl\xE4ne nicht gespeichert: sie passen nicht.",
   error_unknown_room: "Diesen Raum gibt es nicht mehr.",
   error_not_running: "Weekheat l\xE4uft nicht.",
   error_unauthorized: "Das d\xFCrfen nur Administratoren.",
-  as_decided: "Wie die Regeln entscheiden",
   day_is: "Der Tag ist",
   note: "Notiz",
   error_no_calendar: "Es gibt keinen Ausnahmen-Kalender. W\xE4hle einen unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat \u2192 Konfigurieren.",
@@ -1666,7 +1834,41 @@ var de_default = {
   card_room: "Raum",
   card_layout: "Darstellung",
   layout_dial: "Regler",
-  layout_sliders: "Schieberegler"
+  layout_sliders: "Schieberegler",
+  reason_keyword: "Stichwort",
+  week_help: "Welchen Plan der Raum an jedem Tagtyp und an Feiertagen verwendet. Ausnahmen und Stichw\xF6rter aus dem Kalender gehen vor.",
+  holidays: "Feiertage",
+  own_weekdays: "Eigene Wochentage",
+  own_help: "Ein Wochentag mit eigenem Plan verwendet ihn statt des Plans seines Tagtyps.",
+  like_week: "Wie die Woche",
+  like_holiday: "Wie ein Feiertag",
+  like_type: "Wie ein {name}",
+  no_exception: "Keine Ausnahme",
+  exception_help: "Eine Ausnahme gilt nur f\xFCr diesen Tag und geht allem anderen vor.",
+  why_exception: "Ausnahme",
+  why_keyword: "Stichwort \u201E{keyword}\u201C",
+  why_holiday: "Feiertag",
+  why_own_weekday: "Eigener Plan des Wochentags",
+  why_day_type: "Nach der Woche",
+  keywords_label: "Verwenden, wenn im Kalender steht:",
+  add_keyword: "Stichwort",
+  add: "Hinzuf\xFCgen",
+  home_week: "Woche",
+  home_week_help: "Welcher Wochentag welcher Tagtyp ist. Jeder Raum w\xE4hlt in seiner Woche den Plan f\xFCr jeden Tagtyp; ein neuer Tagtyp verwendet zuerst den Plan des ersten.",
+  add_day_type: "Tagtyp",
+  day_type_name: "Name des Tagtyps",
+  no_weekday: "an keinem Wochentag",
+  edit: "Bearbeiten",
+  problem_week: "Die Woche nennt einen Plan, den es nicht mehr gibt.",
+  problem_holiday: "Feiertage brauchen einen Plan.",
+  problem_keyword: "Ein Stichwort ist leer.",
+  problem_no_type: "Die Woche braucht mindestens einen Tagtyp.",
+  problem_no_type_name: "Jeder Tagtyp braucht einen Namen.",
+  problem_same_type_name: "Zwei Tagtypen haben denselben Namen.",
+  problem_same_type_id: "Zwei Tagtypen haben dieselbe ID.",
+  problem_weekdays: "Jeder Wochentag braucht einen Tagtyp.",
+  error_week_changed: "Die Woche wurde inzwischen anderswo gespeichert. Abbrechen zeigt sie, dann erneut bearbeiten.",
+  error_week_invalid: "Weekheat hat die Woche nicht gespeichert: sie passt nicht."
 };
 
 // frontend/src/i18n/en.js
@@ -1677,13 +1879,8 @@ var en_default = {
   today: "Today",
   tomorrow: "Tomorrow",
   wd_short: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-  working_day: "Working day",
-  free_day: "Free day",
-  reason_weekday: "",
-  reason_weekend: "Weekend",
   reason_holiday: "Public holiday",
   reason_exception: "Exception",
-  reason_keyword: "Calendar",
   state_paused: "Paused",
   state_exercise: "Valve exercise",
   state_off: "Off",
@@ -1720,7 +1917,6 @@ var en_default = {
   tab_plan: "Plan",
   tab_week: "Week",
   wd_long: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-  free_days: "Free days",
   used_on: "Used on",
   not_used: "Not used in the week",
   in_use: "In use",
@@ -1738,20 +1934,16 @@ var en_default = {
   cancel: "Cancel",
   save: "Save",
   saving: "Saving \u2026",
-  week_help: "Which plan each working day uses; free days (weekends, public holidays, exceptions) use the free-day plan.",
   problem_no_plan: "A room needs at least one plan.",
   problem_no_name: "Every plan needs a name.",
   problem_same_name: "Two plans have the same name.",
   problem_same_id: "Two plans have the same id.",
   problem_periods: "A plan has a period that does not fit: the first starts at 00:00, the times increase, temperatures from {min} to {max} \xB0C.",
-  problem_week: "The week names a plan that no longer exists.",
-  problem_free_day: "Free days need a plan.",
   error_plans_changed: "The plans were saved elsewhere meanwhile. Cancel to see them, then edit again.",
   error_plans_invalid: "Weekheat did not save the plans: they do not fit.",
   error_unknown_room: "This room no longer exists.",
   error_not_running: "Weekheat is not running.",
   error_unauthorized: "Only administrators can do that.",
-  as_decided: "As the rules decide",
   day_is: "The day is",
   note: "Note",
   error_no_calendar: "There is no exceptions calendar. Choose one under Settings \u2192 Devices & services \u2192 Weekheat \u2192 Configure.",
@@ -1769,7 +1961,41 @@ var en_default = {
   card_room: "Room",
   card_layout: "Layout",
   layout_dial: "Dial",
-  layout_sliders: "Sliders"
+  layout_sliders: "Sliders",
+  reason_keyword: "Keyword",
+  week_help: "Which plan the room uses on each day type and on public holidays. Exceptions and keywords from the calendar come first.",
+  holidays: "Public holidays",
+  own_weekdays: "Own weekdays",
+  own_help: "A weekday with its own plan uses it instead of its day type\u2019s plan.",
+  like_week: "Like the week",
+  like_holiday: "Like a holiday",
+  like_type: "Like a {name}",
+  no_exception: "No exception",
+  exception_help: "An exception holds for this day only and comes before anything else.",
+  why_exception: "Exception",
+  why_keyword: "Keyword \u201C{keyword}\u201D",
+  why_holiday: "Public holiday",
+  why_own_weekday: "The weekday\u2019s own plan",
+  why_day_type: "As the week says",
+  keywords_label: "Use when the calendar says:",
+  add_keyword: "Keyword",
+  add: "Add",
+  home_week: "Week",
+  home_week_help: "Which weekday is which day type. Each room picks its plan for each day type in its week; a new day type first uses the plan of the first one.",
+  add_day_type: "Day type",
+  day_type_name: "Day type name",
+  no_weekday: "on no weekday",
+  edit: "Edit",
+  problem_week: "The week names a plan that no longer exists.",
+  problem_holiday: "Public holidays need a plan.",
+  problem_keyword: "A keyword is empty.",
+  problem_no_type: "The week needs at least one day type.",
+  problem_no_type_name: "Every day type needs a name.",
+  problem_same_type_name: "Two day types have the same name.",
+  problem_same_type_id: "Two day types have the same id.",
+  problem_weekdays: "Every weekday needs a day type.",
+  error_week_changed: "The week was saved elsewhere meanwhile. Cancel to see it, then edit again.",
+  error_week_invalid: "Weekheat did not save the week: it does not fit."
 };
 
 // frontend/src/i18n/text.js
@@ -1783,6 +2009,13 @@ function textsFor(lang) {
 }
 function fill(text, values) {
   return text.replace(/\{(\w+)\}/g, (all, key) => key in values ? String(values[key]) : all);
+}
+function textOf(texts, key) {
+  const found = (
+    /** @type {Record<string, unknown>} */
+    texts[key]
+  );
+  return typeof found === "string" ? found : key;
 }
 
 // frontend/src/version.js
@@ -1833,13 +2066,16 @@ function keepingFocus(use) {
 function choices(model) {
   const { text, state } = model;
   const rooms = (state.snapshot?.rooms ?? []).map((room) => room.plans);
-  const plans = planNames(rooms).map((name) => [`plan:${name}`, `${text.plan}: ${name}`]);
-  return [
-    ["auto", text.as_decided],
-    ["working", text.working_day],
-    ["free", text.free_day],
-    ...plans
+  const types = (weekOf(state)?.day_types ?? []).map((kind) => kind.name);
+  const fixed = [
+    ["auto", text.no_exception],
+    ["week", text.like_week],
+    ["holiday", text.like_holiday]
   ];
+  const like = types.map((name) => [`type:${name}`, fill(text.like_type, { name })]);
+  const plans = planNames(rooms).map((name) => [`plan:${name}`, `${text.plan}: ${name}`]);
+  return [...fixed, .../** @type {Array<[string, string]>} */
+  [...like, ...plans]];
 }
 function pickButtons(model, form) {
   const button = ([value, label]) => {
@@ -1856,10 +2092,24 @@ function noteField(model, form) {
   return b2`<label class="field">${model.text.note}
     <input type="text" .value=${form.note} @input=${note} /></label>`;
 }
-function dayForm(model, form) {
+function roomPlans(model, day) {
+  const { text, state } = model;
+  const row = (room) => {
+    const found = day.rooms.find((each) => each.room_id === room.id);
+    if (!found) return A;
+    const plan = room.plans.plans.find((each) => each.id === found.plan_id);
+    const why = fill(textOf(text, `why_${found.reason}`), { keyword: found.keyword ?? "" });
+    return b2`<li><span>${room.name}</span><span>${plan?.name ?? ""}</span>
+      <span class="dim small">${why}</span></li>`;
+  };
+  return b2`<ul class="room-days">${roomsInOrder(state).map(row)}</ul>`;
+}
+function dayForm(model, form, day) {
   const { text, actions, state } = model;
   const saving = state.saving === form.date;
-  return b2`<div class="panel">${pickButtons(model, form)}${noteField(model, form)}
+  return b2`<div class="panel">${roomPlans(model, day)}
+    <p class="dim small">${text.exception_help}</p>
+    ${pickButtons(model, form)}${noteField(model, form)}
     <div class="actions"><span class="grow"></span>
       <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
       <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>
@@ -1877,27 +2127,27 @@ function dayName(model, date) {
   return text.wd_short[weekdayOf(date)];
 }
 function reasonOf(model, day) {
-  const { reason, words, plan_name: plan } = day.label;
-  return [model.text[reason], words, plan].filter(Boolean).join(" \xB7 ");
+  const { reason, words } = day.label;
+  if (reason === "normal") return "";
+  return [textOf(model.text, `reason_${reason}`), words].filter(Boolean).join(" \xB7 ");
 }
 function dayRow(model, day) {
-  const { text, format } = model;
-  const free = day.label.day_type === "free_day";
+  const { format } = model;
   const reason = reasonOf(model, day);
-  const exception = day.label.reason === "reason_exception" ? "exception" : "";
+  const exception = day.label.reason === "exception" ? "exception" : "";
   return b2`<span class="day-name">${dayName(model, day.date)}</span>
     <span class="dim">${formatDayMonth(day.date, format)}</span>
-    <span class="day-type ${exception}">${free ? text.free_day : text.working_day}</span>
+    <span class="day-type ${exception}">${day.label.day_type}</span>
     ${reason ? b2`<span class="dim day-reason">${reason}</span>` : A}`;
 }
 function dayView(model, day) {
   const form = model.state.ui.day;
   const open = form?.date === day.date;
-  const free = day.label.day_type === "free_day";
-  return b2`<li class="day ${free ? "free" : ""}">
+  const special = day.label.reason !== "normal";
+  return b2`<li class="day ${special ? "special" : ""}">
     <button class="day-button" aria-expanded=${open}
       @click=${() => model.actions.toggleDay(day.date)}>${dayRow(model, day)}</button>
-    ${open && form ? dayForm(model, form) : A}
+    ${open && form ? dayForm(model, form, day) : A}
   </li>`;
 }
 function daysView(model, days) {
@@ -2026,6 +2276,154 @@ function arrangeRow(model, room, { first, last }) {
 function arrangeView(model, rooms) {
   const row = (room, index) => arrangeRow(model, room, { first: index === 0, last: index === rooms.length - 1 });
   return b2`<ul class="rooms">${c4(rooms, (room) => room.id, row)}</ul>`;
+}
+
+// frontend/src/views/save-bar.js
+function problemsText(model, problems) {
+  if (!problems.length) return A;
+  const { text, state } = model;
+  const limits = {
+    min: state.snapshot?.limits.min_c ?? "",
+    max: state.snapshot?.limits.max_c ?? ""
+  };
+  const texts = text;
+  const words = problems.map((code) => {
+    const own = texts[`problem_${code}`];
+    return fill(typeof own === "string" ? own : code, limits);
+  });
+  return b2`<p class="error" role="alert">${words.join(" ")}</p>`;
+}
+function saveBar(model, room) {
+  const { text, state, actions } = model;
+  if (!isDirty(state, room)) return A;
+  const problems = problemsOf(state, room);
+  const saving = state.saving === room.id;
+  return b2`${problemsText(model, problems)}
+    <div class="save-bar"><span>${text.unsaved}</span><span class="grow"></span>
+      <button class="btn flat" @click=${() => actions.discard(room.id)}>${text.cancel}</button>
+      <button class="btn" ?disabled=${problems.length > 0 || saving}
+        @click=${() => actions.save(room.id)}>${saving ? text.saving : text.save}</button>
+    </div>`;
+}
+
+// frontend/src/views/week.js
+var WEEK_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+function planSelect(model, room, { slot, label, selected, same }) {
+  const { state, actions } = model;
+  const change = onValue((plan) => actions.setDayPlan(room.id, { day: slot, plan }));
+  const option = (id, name) => b2`<option value=${id} ?selected=${id === selected}>${name}</option>`;
+  const plans = plansOf(state, room).plans.map((plan) => option(plan.id, plan.name));
+  return b2`<select aria-label=${label} ?disabled=${!state.snapshot?.is_admin} @change=${change}>
+    ${same == null ? A : option("", same)}${plans}</select>`;
+}
+function typeRows(model, room, week) {
+  const plans = plansOf(model.state, room);
+  const row = (slot) => b2`<label class="week-row">
+    <span>${slot.label}</span>${planSelect(model, room, slot)}</label>`;
+  const types = week.day_types.map(
+    (kind) => row({
+      slot: `type:${kind.id}`,
+      label: kind.name,
+      selected: plans.day_types[kind.id] ?? plans.plans[0]?.id ?? ""
+    })
+  );
+  const holiday = { slot: "holiday", label: model.text.holidays, selected: plans.holiday };
+  return b2`${types}${row(holiday)}`;
+}
+function ownDay(model, room, { day, week }) {
+  const { text } = model;
+  const plans = plansOf(model.state, room);
+  const index = WEEK_INDEX[day] ?? 0;
+  const byType = { ...plans, own_weekdays: {} };
+  const planName = plans.plans.find((plan) => plan.id === dayPlanOf(byType, week, day))?.name;
+  const same = `${text.like_week}: ${planName ?? ""}`;
+  const selected = plans.own_weekdays[day] ?? "";
+  const select = planSelect(model, room, { slot: day, label: text.wd_long[index], selected, same });
+  return b2`<label class="week-day ${selected ? "own" : ""}">
+    <span>${text.wd_short[index]}</span>${select}</label>`;
+}
+function weekView(model, room) {
+  const { text } = model;
+  const week = weekOf(model.state);
+  if (!week) return A;
+  return b2`<p class="dim small">${text.week_help}</p>
+    <div class="week-types">${typeRows(model, room, week)}</div>
+    <h3 class="small-head">${text.own_weekdays}</h3>
+    <p class="dim small">${text.own_help}</p>
+    <div class="week">${WEEK2.map((day) => ownDay(model, room, { day, week }))}</div>
+    ${saveBar(model, room)}`;
+}
+
+// frontend/src/views/home-week.js
+function short(model, day) {
+  return model.text.wd_short[WEEK_INDEX[day] ?? 0];
+}
+function summary(model, week) {
+  const line = (kind) => {
+    const days = daysOfType(week, kind.id).map((day) => short(model, day));
+    return b2`<li><span class="type-name">${kind.name}</span>
+      <span class="dim">${days.length ? days.join(" ") : model.text.no_weekday}</span></li>`;
+  };
+  return b2`<ul class="home-week">${week.day_types.map(line)}</ul>`;
+}
+function typeRow(model, { week, kind }) {
+  const { text, actions } = model;
+  const rename2 = onValue((name) => actions.editWeek({ rename: { id: kind.id, name } }));
+  const used = daysOfType(week, kind.id).length > 0;
+  const remove = b2`<button class="link" @click=${() => actions.editWeek({ remove: kind.id })}>
+    ${text.delete}</button>`;
+  return b2`<div class="type-row"><input type="text" aria-label=${text.day_type_name}
+      .value=${kind.name} @input=${rename2} />${used ? A : remove}</div>`;
+}
+function dayRow2(model, { week, day }) {
+  const change = onValue((id) => model.actions.editWeek({ day: { day, id } }));
+  const options = week.day_types.map(
+    (kind) => b2`<option value=${kind.id} ?selected=${week.weekdays[day] === kind.id}>
+        ${kind.name}</option>`
+  );
+  const label = model.text.wd_long[WEEK_INDEX[day] ?? 0];
+  return b2`<label class="week-day"><span>${short(model, day)}</span>
+    <select aria-label=${label} @change=${change}>${options}</select></label>`;
+}
+function problemsText2(model, problems) {
+  if (!problems.length) return A;
+  const words = problems.map((code) => textOf(model.text, `problem_${code}`));
+  return b2`<p class="error" role="alert">${words.join(" ")}</p>`;
+}
+function editor(model, week) {
+  const { text, actions } = model;
+  const types = week.day_types.map((kind) => typeRow(model, { week, kind }));
+  return b2`<div class="panel"><p class="dim small">${text.home_week_help}</p>${types}
+      <button class="btn flat" @click=${() => actions.editWeek({ add: "" })}>
+        + ${text.add_day_type}</button>
+      <div class="week">${WEEK2.map((day) => dayRow2(model, { week, day }))}</div>
+      ${saveRow(model, week)}
+    </div>`;
+}
+function saveRow(model, week) {
+  const { text, actions, state } = model;
+  const problems = weekProblems2(week);
+  const saved = state.snapshot?.week;
+  const changed = saved ? !sameWeek(saved, week) : false;
+  const saving = state.saving === "week";
+  return b2`${problemsText2(model, problems)}
+    <div class="actions"><span class="grow"></span>
+      <button class="btn flat" @click=${actions.toggleWeek}>${text.cancel}</button>
+      <button class="btn" ?disabled=${!changed || problems.length > 0 || saving}
+        @click=${actions.saveWeek}>${saving ? text.saving : text.save}</button></div>`;
+}
+function homeWeekView(model) {
+  const { text, state, actions } = model;
+  const week = weekOf(state);
+  if (!week) return A;
+  const open = state.ui.editingWeek;
+  const button = b2`<button class="link" aria-expanded=${open} @click=${actions.toggleWeek}>
+    ${text.edit}</button>`;
+  return b2`<section aria-labelledby="week">
+    <div class="section-head"><h2 id="week">${text.home_week}</h2>
+      ${state.snapshot?.is_admin && !open ? button : A}</div>
+    ${open ? editor(model, week) : summary(model, week)}
+  </section>`;
 }
 
 // frontend/src/views/pointer.js
@@ -2397,9 +2795,9 @@ function segment(model, chart, index) {
   const style = `left:${start / DAY_MINUTES * 100}%;width:${width}%`;
   const inside = bar(model, period, width);
   if (!chart.editable) return b2`<div class=${classes} style=${style}>${inside}</div>`;
-  const edit2 = () => model.actions.togglePeriod({ ...chart.plan, index });
+  const edit3 = () => model.actions.togglePeriod({ ...chart.plan, index });
   return b2`<button class=${classes} style=${style} aria-label=${periodName(model, period)}
-    @click=${edit2}>${inside}</button>`;
+    @click=${edit3}>${inside}</button>`;
 }
 function chartView(model, chart) {
   const now = chart.now == null ? A : b2`<div class="chart-now"
@@ -2448,8 +2846,8 @@ function periodRow(model, list, index) {
   const inside = b2`<span>${formatMinute(toMinute(period.start), model.format)}</span>
     <span class="grow"></span><span>${what}</span>`;
   if (!list.editable) return b2`<div class="period-row">${inside}</div>`;
-  const edit2 = () => model.actions.togglePeriod({ ...list.plan, index });
-  return b2`<button class="period-row" aria-expanded="false" @click=${edit2}>${inside}</button>`;
+  const edit3 = () => model.actions.togglePeriod({ ...list.plan, index });
+  return b2`<button class="period-row" aria-expanded="false" @click=${edit3}>${inside}</button>`;
 }
 function stepper(model, period, at2) {
   const { text, actions } = model;
@@ -2488,32 +2886,47 @@ function periodList(model, list) {
   return b2`<div class="period-list">${list.periods.map(row)}</div>`;
 }
 
-// frontend/src/views/save-bar.js
-function problemsText(model, problems) {
-  if (!problems.length) return A;
-  const { text, state } = model;
-  const limits = {
-    min: state.snapshot?.limits.min_c ?? "",
-    max: state.snapshot?.limits.max_c ?? ""
-  };
-  const texts = text;
-  const words = problems.map((code) => {
-    const own = texts[`problem_${code}`];
-    return fill(typeof own === "string" ? own : code, limits);
-  });
-  return b2`<p class="error" role="alert">${words.join(" ")}</p>`;
+// frontend/src/views/keywords.js
+function chip(model, ref, { keyword, editable }) {
+  const remove = () => model.actions.changeKeyword(ref, { remove: keyword });
+  const button = b2`<button class="chip-remove" aria-label=${`${model.text.delete} ${keyword}`}
+    @click=${remove}>×</button>`;
+  return b2`<span class="chip">${keyword}${editable ? button : A}</span>`;
 }
-function saveBar(model, room) {
-  const { text, state, actions } = model;
-  if (!isDirty(state, room)) return A;
-  const problems = problemsOf(state, room);
-  const saving = state.saving === room.id;
-  return b2`${problemsText(model, problems)}
-    <div class="save-bar"><span>${text.unsaved}</span><span class="grow"></span>
-      <button class="btn flat" @click=${() => actions.discard(room.id)}>${text.cancel}</button>
-      <button class="btn" ?disabled=${problems.length > 0 || saving}
-        @click=${() => actions.save(room.id)}>${saving ? text.saving : text.save}</button>
-    </div>`;
+function addField(model, ref) {
+  const { text } = model;
+  const add = (input) => addFrom(model, ref, input);
+  const key = (event) => {
+    if (event.key === "Enter") add(
+      /** @type {Element} */
+      event.target
+    );
+  };
+  const click = (event) => add(
+    /** @type {Element} */
+    event.currentTarget.previousElementSibling
+  );
+  return b2`<span class="keyword-add"><input type="text" aria-label=${text.add_keyword}
+      placeholder=${text.add_keyword} @keydown=${key} /><button class="btn flat"
+      @click=${click}>${text.add}</button></span>`;
+}
+function addFrom(model, ref, field) {
+  const input = (
+    /** @type {HTMLInputElement | null} */
+    field
+  );
+  const typed = input?.value ?? "";
+  if (!typed.trim() || !input) return;
+  model.actions.changeKeyword(ref, { add: typed });
+  input.value = "";
+}
+function keywordsView(model, { room, plan, editable }) {
+  const keywords = plan.keywords ?? [];
+  if (!keywords.length && !editable) return A;
+  const ref = { room, plan: plan.id };
+  const chips = keywords.map((keyword) => chip(model, ref, { keyword, editable }));
+  return b2`<div class="keywords"><span class="dim small">${model.text.keywords_label}</span>
+    <div class="chips">${chips}${editable ? addField(model, ref) : A}</div></div>`;
 }
 
 // frontend/src/views/plan.js
@@ -2534,12 +2947,15 @@ function planButtons(model, room, shown) {
 }
 function usedOn(model, room, id) {
   const { text } = model;
-  const { days, freeDays } = usesOf(plansOf(model.state, room), id);
-  const names = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]);
-  const uses = [...names.length ? [names.join(" ")] : [], ...freeDays ? [text.free_days] : []];
-  return uses.length ? `${text.used_on}: ${uses.join(" \xB7 ")}` : text.not_used;
+  const week = weekOf(model.state);
+  if (!week) return "";
+  const { types, days, holiday } = usesOf(plansOf(model.state, room), week, id);
+  const named = week.day_types.filter((kind) => types.includes(kind.id));
+  const dayNames = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]).join(" ");
+  const uses = [...named.map((kind) => kind.name), dayNames, holiday ? text.holidays : ""];
+  const found = uses.filter(Boolean);
+  return found.length ? `${text.used_on}: ${found.join(" \xB7 ")}` : text.not_used;
 }
-var WEEK_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 function planActions2(model, room, plan) {
   const { text, actions, state } = model;
   const ref = { room: room.id, plan: plan.id };
@@ -2554,8 +2970,9 @@ function planActions2(model, room, plan) {
 }
 function deleteButton(model, room, plan) {
   const { text, actions, state } = model;
-  const { days, freeDays } = usesOf(plansOf(state, room), plan.id);
-  if (days.length || freeDays) return b2`<span class="dim small">${text.in_use}</span>`;
+  const week = weekOf(state);
+  if (!week || isInUse(plansOf(state, room), week, plan.id))
+    return b2`<span class="dim small">${text.in_use}</span>`;
   const asking = state.ui.confirming === `delete:${plan.id}`;
   return b2`<button class="link ${asking ? "asking" : ""}"
     @click=${() => actions.removePlan(room.id, plan.id)}>
@@ -2570,13 +2987,14 @@ function planDetail(model, room, plan) {
   const { state } = model;
   const editable = Boolean(state.snapshot?.is_admin);
   const ref = { room: room.id, plan: plan.id };
-  const edit2 = state.ui.period;
-  const editing = edit2?.room === room.id && edit2.plan === plan.id ? edit2.index : null;
+  const edit3 = state.ui.period;
+  const editing = edit3?.room === room.id && edit3.plan === plan.id ? edit3.index : null;
   const now = plan.name === room.now.plan_today ? model.minute : null;
   const shown = { plan: ref, periods: plan.periods, editable };
   return b2`<p class="dim small">${usedOn(model, room, plan.id)}</p>
     ${chartView(model, { ...shown, now, selected: editing })}
     ${periodList(model, { ...shown, editing })}
+    ${keywordsView(model, { room: room.id, plan, editable })}
     ${editable ? planActions2(model, room, plan) : A}`;
 }
 function planView(model, room) {
@@ -2585,34 +3003,6 @@ function planView(model, room) {
   if (model.state.ui.adding?.room === room.id) return b2`${buttons}${addPlanForm(model, room)}`;
   const detail = shown ? planDetail(model, room, shown) : A;
   return b2`${buttons}${detail}${saveBar(model, room)}`;
-}
-
-// frontend/src/views/week.js
-var WEEK_INDEX2 = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-function planSelect(model, room, { day, label }) {
-  const { state, actions } = model;
-  const plans = plansOf(state, room);
-  const selected = day === "free" ? plans.free_day : dayPlanOf(plans, day);
-  const change = onValue((plan) => actions.setDayPlan(room.id, { day, plan }));
-  const options = plans.plans.map(
-    (plan) => b2`<option value=${plan.id} ?selected=${plan.id === selected}>${plan.name}</option>`
-  );
-  return b2`<select aria-label=${label} ?disabled=${!state.snapshot?.is_admin} @change=${change}>
-    ${options}</select>`;
-}
-function weekDay(model, room, day) {
-  const index = WEEK_INDEX2[day] ?? 0;
-  const label = model.text.wd_long[index];
-  return b2`<label class="week-day"><span>${model.text.wd_short[index]}</span>
-    ${planSelect(model, room, { day, label })}</label>`;
-}
-function weekView(model, room) {
-  const { text } = model;
-  const free = planSelect(model, room, { day: "free", label: text.free_days });
-  return b2`<p class="dim small">${text.week_help}</p>
-    <div class="week">${WEEK.map((day) => weekDay(model, room, day))}</div>
-    <label class="week-row"><span>${text.free_days}</span>${free}</label>
-    ${saveBar(model, room)}`;
 }
 
 // frontend/src/views/tabs.js
@@ -2719,7 +3109,7 @@ function content(model) {
   const { text } = model;
   if (!snapshot) return b2`<p class="note">${text.loading}</p>`;
   if (!snapshot.running) return b2`<p class="note">${text.not_running}</p>`;
-  return b2`<section aria-labelledby="rooms">
+  return b2`${homeWeekView(model)}<section aria-labelledby="rooms">
       ${roomsHeading(model)}${roomsList(model)}
     </section>
     <section aria-labelledby="days">
@@ -3152,7 +3542,7 @@ var PLAN_STYLES = i`
   }
   .week {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 6px 10px;
     margin: 8px 0;
   }
@@ -3168,6 +3558,71 @@ var PLAN_STYLES = i`
   }
   .week-day select {
     flex: 1;
+    min-width: 0;
+  }
+  .week-day.own span {
+    font-weight: 600;
+    color: var(--primary-color);
+  }
+  .week-types {
+    margin: 4px 0 12px;
+  }
+  .small-head {
+    font-size: 0.95em;
+    font-weight: 500;
+    margin: 12px 0 2px;
+  }
+  .type-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 4px 0;
+  }
+  .type-row input,
+  .keyword-add input {
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 6px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
+  .keywords {
+    margin: 10px 0 4px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 14px;
+    padding: 3px 4px 3px 10px;
+    background: color-mix(in srgb, var(--primary-color) 15%, transparent);
+    font-size: 0.9em;
+  }
+  .chip-remove {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: 12px;
+  }
+  .keyword-add {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .keyword-add input {
+    width: 10em;
   }
   .week-row {
     justify-content: space-between;
@@ -3293,10 +3748,37 @@ var PAGE_STYLES = i`
     margin: 20px 0 8px;
   }
   .rooms,
-  .days {
+  .days,
+  .home-week {
     background: var(--card-background-color, #fff);
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
+  }
+  .home-week {
+    list-style: none;
+    margin: 0;
+    padding: 4px 16px;
+  }
+  .home-week li {
+    display: flex;
+    gap: 12px;
+    padding: 6px 0;
+  }
+  .type-name {
+    font-weight: 500;
+    min-width: 8em;
+  }
+  .room-days {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  .room-days li {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr;
+    gap: 8px;
+    padding: 3px 0;
+    align-items: baseline;
   }
   .section-head {
     display: flex;
@@ -3363,8 +3845,8 @@ var PAGE_STYLES = i`
   .day-name {
     font-weight: 500;
   }
-  .day.free .day-type {
-    color: var(--wh-free);
+  .day.special .day-reason {
+    color: var(--primary-color);
   }
   .day-type.exception::after {
     content: ' ✎';

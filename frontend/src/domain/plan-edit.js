@@ -1,6 +1,7 @@
 // Changing a room's plans and week while they are a draft: each function returns a new draft and
 // never changes the one it is given (guideline F2).
 
+import { nameKey } from './plans.js';
 import { clockText, DAY_MINUTES, toMinute } from './time.js';
 
 /** @typedef {import('../api/messages.js').PeriodJson} PeriodJson */
@@ -107,15 +108,33 @@ export function withoutPlan(room, id) {
 }
 
 /**
- * The room with a weekday's plan chosen ('free' for free days).
+ * The room with a plan chosen for a slot of its week: 'holiday', 'type:<day type id>', or a
+ * weekday ("mon" … "sun") for its own plan, where '' goes back to the week's.
  * @param {PlansJson} room
- * @param {string} day "mon" … "sun", or "free"
+ * @param {string} slot
  * @param {string} id the plan
  * @returns {PlansJson}
  */
-export function withDayPlan(room, day, id) {
-  if (day === 'free') return { ...room, free_day: id };
-  return { ...room, week: { ...room.week, [day]: id } };
+export function withDayPlan(room, slot, id) {
+  if (slot === 'holiday') return { ...room, holiday: id };
+  if (slot.startsWith('type:'))
+    return { ...room, day_types: { ...room.day_types, [slot.slice(5)]: id } };
+  const own = { ...room.own_weekdays, [slot]: id };
+  if (!id) delete own[slot];
+  return { ...room, own_weekdays: own };
+}
+
+/**
+ * A plan with a keyword added (unless it has it already, compared as names are) or removed.
+ * @param {PlanJson} plan
+ * @param {{add?: string, remove?: string}} change
+ * @returns {PlanJson}
+ */
+export function withKeyword(plan, { add, remove }) {
+  const keywords = (plan.keywords ?? []).filter((keyword) => keyword !== remove);
+  const wanted = add?.trim() ?? '';
+  const known = keywords.some((keyword) => nameKey(keyword) === nameKey(wanted));
+  return { ...plan, keywords: nameKey(wanted) && !known ? [...keywords, wanted] : keywords };
 }
 
 /** Crockford's base 32, the alphabet of ULIDs. */

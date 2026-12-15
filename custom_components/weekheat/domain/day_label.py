@@ -1,41 +1,34 @@
-"""How a decided day is shown: a working day or a free day, the rule behind it as a text key, and
-the words from the calendars (decisions.md, round 2, points 6 and 7).
+"""How a decided day is shown home-wide: what makes it what it is, and the words that say why
+(decisions.md, round 12, point 8).
 
-*Grund* shows the holiday's name, an exception's note, or the title of the event a keyword was
-found in; without such words, the rule's own text ("Wochenende", "Ausnahme"). The
-runtime turns the keys into texts in Home Assistant's language.
+*Heute* and *Morgen* show the reason: normal, holiday, keyword or exception. *Grund* shows the
+day type's name on a normal day, the holiday's name, the title of the event a keyword was found
+in, or the exception's note (its title without one); the runtime turns the reasons into texts in
+Home Assistant's language. Which plan each room uses is `plans.py`'s.
 """
 
 from dataclasses import dataclass
 from enum import StrEnum
 
 from .days import Day, DayKind
-
-
-class DayType(StrEnum):
-    """A working day or a free day (the sensors' states)."""
-
-    WORKING = "working_day"  # a working day
-    FREE = "free_day"  # a free day
+from .week import HomeWeek
 
 
 class DayReason(StrEnum):
-    """The rule that decided a day, as the key of its text."""
+    """What makes a day what it is, home-wide (the sensors' states and their texts' keys)."""
 
-    WEEKDAY = "reason_weekday"  # no rule applied: an ordinary weekday
-    WEEKEND = "reason_weekend"  # not a workday of the Workday sensor
-    HOLIDAY = "reason_holiday"  # a public holiday
-    EXCEPTION = "reason_exception"  # an exception in the exceptions calendar
-    KEYWORD = "reason_keyword"  # a keyword in a calendar
+    NORMAL = "normal"  # nothing special: the week decides
+    HOLIDAY = "holiday"  # a public holiday
+    KEYWORD = "keyword"  # a keyword of some room's plan is in the calendar
+    EXCEPTION = "exception"  # an exception in the exceptions calendar
 
 
-# The reason of each rule.
+# The reason of each kind of day.
 REASONS = {
-    DayKind.PLAIN: DayReason.WEEKDAY,
-    DayKind.WEEKEND: DayReason.WEEKEND,
+    DayKind.NORMAL: DayReason.NORMAL,
     DayKind.HOLIDAY: DayReason.HOLIDAY,
-    DayKind.EXCEPTION: DayReason.EXCEPTION,
     DayKind.KEYWORD: DayReason.KEYWORD,
+    DayKind.EXCEPTION: DayReason.EXCEPTION,
 }
 
 
@@ -43,14 +36,16 @@ REASONS = {
 class DayLabel:
     """What is shown of a decided day."""
 
-    day_type: DayType  # a working day or a free day
-    reason: DayReason  # the rule that decided it
-    words: str | None  # the calendars' words for it; None: the reason's text stands alone
-    plan_name: str | None  # the plan an exception or keyword names; None: the usual one
+    reason: DayReason  # what makes it what it is
+    words: str | None  # the words for it; None: the reason's text stands alone
+    day_type: str  # the name of the day type the week gives it
 
 
-def day_label(day: Day) -> DayLabel:
+def day_label(day: Day, week: HomeWeek) -> DayLabel:
     """How a decided day is shown."""
-    words = day.note if day.kind is DayKind.EXCEPTION else day.detail
-    day_type = DayType.FREE if day.is_free else DayType.WORKING
-    return DayLabel(day_type, REASONS[day.kind], (words or "").strip() or None, day.plan_name)
+    named = next((kind for kind in week.day_types if kind.type_id == day.day_type_id), None)
+    type_name = named.name if named else week.day_types[0].name
+    words = {DayKind.NORMAL: type_name, DayKind.EXCEPTION: day.note or day.detail}.get(
+        day.kind, day.detail
+    )
+    return DayLabel(REASONS[day.kind], (words or "").strip() or None, type_name)

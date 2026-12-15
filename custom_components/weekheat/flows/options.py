@@ -67,7 +67,9 @@ class WeekheatOptionsFlow(OptionsFlow):
         if user_input is None:
             schema = import_schema(left, with_settings=False)
             return self.async_show_form(step_id="card", data_schema=schema)
-        prepared = await async_prepare(self.hass, chosen(left, user_input[ROOMS]))
+        prepared = await async_prepare(
+            self.hass, chosen(left, user_input[ROOMS]), entry.runtime_data.store
+        )
         await async_store(entry.runtime_data.store, prepared)
         for room in prepared:
             self.hass.config_entries.async_add_subentry(entry, room.as_subentry())

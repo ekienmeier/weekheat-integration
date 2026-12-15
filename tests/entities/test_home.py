@@ -38,35 +38,39 @@ async def summaries(home: Home, start: datetime, end: datetime) -> list[str]:
 
 
 async def test_an_ordinary_week_starts_with_two_working_days(home: Home) -> None:
-    """Monday and Tuesday: working days, because they are weekdays."""
+    """Monday and Tuesday: normal days, named by their day type."""
     await home.start()
-    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("working_day", "Weekday")
-    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("working_day", "Weekday")
+    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("normal", "Wochentag")
+    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("normal", "Wochentag")
     assert shown(home, CALENDAR) == "on"
-    assert await summaries(home, START, START + timedelta(days=2)) == ["Working day"] * 3
+    found = await summaries(home, START, START + timedelta(days=7))
+    assert found[4:7] == ["Wochentag", "Wochenende", "Wochenende"]
 
 
-async def test_the_days_show_why_they_are_free(home: Home) -> None:
-    """An exception with a note today, a holiday tomorrow, the weekend in the calendar."""
+async def test_the_days_show_why_they_are_special(home: Home) -> None:
+    """An exception with a note today, a holiday tomorrow; a normal day shows just its type."""
     home.all_day(EXCEPTIONS, "Freier Tag – Christtag", MONDAY)
     home.holidays.add(TUESDAY)
     await home.start()
-    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("free_day", "Christtag")
-    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("free_day", "Public holiday")
-    found = await summaries(home, START, START + timedelta(days=7))
-    assert found[:2] == ["Free day · Christtag", "Free day · Public holiday"]
-    assert found[5:7] == ["Free day · Weekend"] * 2
+    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("exception", "Christtag")
+    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("holiday", "Public holiday")
+    found = await summaries(home, START, START + timedelta(days=3))
+    assert found[:3] == ["Exception · Christtag", "Public holiday", "Wochentag"]
 
 
 async def test_a_keywords_plan_shows_in_the_calendar(home: Home) -> None:
-    """Homeoffice in the family calendar: a working day with the plan Homeoffice, in German."""
+    """A title with Bad's keyword "schulfrei" makes a keyword day and Bad's plan the keyword's;
+    a title with no room's keyword changes nothing; in German."""
     home.hass.config.language = "de"
-    home.all_day(FAMILY, "Homeoffice", MONDAY)
+    home.all_day(FAMILY, "Schulfrei!", MONDAY)
+    home.all_day(FAMILY, "Homeoffice", TUESDAY)
     await home.start()
-    assert shown(home, "sensor.weekheat_grund_heute") == "Homeoffice"
+    assert shown(home, "sensor.weekheat_heute") == "keyword"
+    assert shown(home, "sensor.weekheat_grund_heute") == "Schulfrei!"
     assert shown(home, "sensor.weekheat_grund_morgen") == "Wochentag"
-    assert await summaries(home, START, START + timedelta(hours=1)) == ["Werktag · Homeoffice"]
-    assert shown(home, "sensor.bad_plan_heute") == "Werktag"  # Bad has no plan Homeoffice
+    found = await summaries(home, START, START + timedelta(days=1))
+    assert found == ["Stichwort · Schulfrei!", "Wochentag"]
+    assert shown(home, "sensor.bad_plan_heute") == "Freier Tag"
 
 
 async def test_the_days_follow_a_new_exception(home: Home) -> None:
@@ -74,7 +78,7 @@ async def test_the_days_follow_a_new_exception(home: Home) -> None:
     await home.start()
     home.all_day(EXCEPTIONS, "Freier Tag", MONDAY)
     await home.at("05:16")
-    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("free_day", "Exception")
+    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("exception", "Freier Tag")
 
 
 async def test_the_home_is_a_service_device(home: Home) -> None:

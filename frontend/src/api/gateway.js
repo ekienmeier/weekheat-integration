@@ -26,6 +26,13 @@ import { readSnapshot } from './messages.js';
  *   `{code, message}`
  */
 
+/**
+ * @typedef {object} ExceptionSent A day's exception as `weekheat/exception/set` takes it.
+ * @property {import('./messages.js').ExceptionKind} kind what it makes of the day
+ * @property {string} [name] the day type's or plan's name
+ * @property {string} [note] its note
+ */
+
 /** Calls to Home Assistant, through the current `hass` object. */
 export class Gateway {
   /** A gateway without Home Assistant yet. */
@@ -130,9 +137,22 @@ export class Gateway {
   }
 
   /**
+   * Save the home's week (administrators), edited from `revision`.
+   * @param {string} revision
+   * @param {import('./messages.js').WeekJson} week
+   * @returns {Promise<string>} its new revision
+   */
+  async saveWeek(revision, week) {
+    if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
+    const message = { type: 'weekheat/week/save', revision, week };
+    const answer = /** @type {{revision: string}} */ (await this.hass.callWS(message));
+    return answer.revision;
+  }
+
+  /**
    * Make an exception a day's, or remove the day's exception (null): every user may.
    * @param {string} date ISO 8601
-   * @param {{is_free: boolean, plan_name?: string, note?: string} | null} exception
+   * @param {ExceptionSent | null} exception
    * @returns {Promise<void>}
    */
   async setException(date, exception) {

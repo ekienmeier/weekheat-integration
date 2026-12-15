@@ -67,8 +67,8 @@ async def test_a_thermostat_that_does_not_answer_is_tried_again(home: Home) -> N
     assert home.take() == [(A, 21.0)]
 
 
-async def test_a_holiday_uses_the_free_day_plan(home: Home) -> None:
-    """Monday a holiday: at 08:00 the free-day plan's 21 °C, not Werktag's 17 °C."""
+async def test_a_holiday_uses_the_holiday_plan(home: Home) -> None:
+    """Monday a holiday: at 08:00 the holiday plan's 21 °C (Freier Tag), not Werktag's 17 °C."""
     home.holidays.add(MONDAY)
     await home.start()
     await home.at("08:00")
@@ -76,7 +76,8 @@ async def test_a_holiday_uses_the_free_day_plan(home: Home) -> None:
 
 
 async def test_an_exception_takes_effect_with_the_next_decision(home: Home) -> None:
-    """An exception "Freier Tag" for today: the 08:15 decision switches to the free-day plan."""
+    """An exception "Freier Tag" (as a holiday) for today: the 08:15 decision switches to the
+    holiday plan."""
     await home.start()
     await home.at("08:00")
     assert home.setpoint(A) == 17.0
@@ -113,15 +114,16 @@ async def test_unloading_stops_everything(home: Home) -> None:
     assert home.take() == []
 
 
-async def test_without_day_settings_the_weekday_decides(home: Home) -> None:
+async def test_without_day_settings_the_week_decides(home: Home) -> None:
     """Before *Configure*: Monday is a working day (08:00: 17 °C)."""
     await home.start(options=False)
     await home.at("08:00")
     assert home.setpoint(A) == 17.0
 
 
-async def test_a_keyword_event_makes_the_day_free(home: Home) -> None:
-    """A "Schulfrei" event in the family calendar: the free-day plan's 21 °C at 08:00."""
+async def test_a_keyword_event_uses_the_plan_with_the_keyword(home: Home) -> None:
+    """A "Schulfrei" event in the family calendar: Freier Tag (it has the keyword), 21 °C at
+    08:00."""
     home.all_day(FAMILY, "Schulfrei (Herbst)", MONDAY)
     await home.start()
     await home.at("08:00")

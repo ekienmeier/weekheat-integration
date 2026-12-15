@@ -26,7 +26,10 @@ import { VERSION } from '../version.js';
  * @property {(id: string, plan: string) => void} choosePlan show one of a room's plans
  * @property {(plan: string | null) => void} rename start or stop renaming a plan
  * @property {(plan: PlanRef, name: string) => void} setName rename a plan
- * @property {(id: string, choice: {day: string, plan: string}) => void} setDayPlan a day's plan
+ * @property {(id: string, choice: {day: string, plan: string}) => void} setDayPlan the plan of a
+ *   slot of the room's week ('holiday', 'type:<id>', or a weekday's own)
+ * @property {(plan: PlanRef, change: {add?: string, remove?: string}) => void} changeKeyword add
+ *   or remove a plan's keyword
  * @property {(id: string, template: string) => void} toggleAdding open or close the new-plan form
  * @property {(change: {name?: string, template?: string}) => void} setAdding change that form
  * @property {() => void} addPlan add the plan of that form
@@ -52,12 +55,15 @@ import { VERSION } from '../version.js';
  */
 
 /**
- * @typedef {object} DayActions What the day list and the room order may do.
+ * @typedef {object} DayActions What the day list, the room order and the home's week may do.
  * @property {(date: string) => void} toggleDay open a day's exception form, or close it
  * @property {(change: {pick?: string, note?: string}) => void} editDay change the form
  * @property {() => void} saveDay set the form's exception
  * @property {() => void} toggleArranging start or stop reordering the rooms
  * @property {(id: string, places: number) => void} moveRoom move a room up (-1) or down (1)
+ * @property {() => void} toggleWeek open the home's week editor, or close it
+ * @property {(change: import('./actions/week.js').WeekChange) => void} editWeek change the week
+ * @property {() => void} saveWeek save the home's week
  */
 
 /** @typedef {BaseActions & PlanActions & PeriodActions & DayActions} Actions */

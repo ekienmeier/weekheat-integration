@@ -8,7 +8,7 @@ it to the sub-entry's id when it starts (`WeekheatStore.async_adopt`).
 
 import logging
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -17,18 +17,24 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util.ulid import ulid_now
 
 from ..const import SUBENTRY_ROOM
+from ..domain.card_week import KeywordRule, with_rules
+from ..domain.room import RoomConfig
+from ..domain.week import HomeWeek
 from ..runtime.card_reader import (
     CardAutomation,
     async_card_room,
     card_automations,
     day_script_inputs,
 )
+from ..runtime.day_sources import workdays
+from ..runtime.entry import async_home_week
 from ..storage.card_import import (
     CardImportError,
     as_list,
     import_day_options,
     import_exercise,
     import_room,
+    import_rules,
 )
 from ..storage.codec import RoomRecord
 from ..storage.settings import THERMOSTATS, encode_day_options, encode_exercise, encode_room
@@ -75,28 +81,46 @@ def chosen(
     return [automation for automation in automations if automation.entity_id in entity_ids]
 
 
-async def async_prepare_one(hass: HomeAssistant, automation: CardAutomation) -> PreparedRoom | None:
-    """One card room as a sub-entry with its record; None (and a warning) if it cannot be
-    imported (it has no plan)."""
+async def async_prepare_one(
+    hass: HomeAssistant,
+    automation: CardAutomation,
+    week: tuple[HomeWeek, tuple[str, ...]],
+    rules: tuple[KeywordRule, ...],
+) -> PreparedRoom | None:
+    """One card room as a sub-entry with its record, its week in the home's `week` (with the
+    card's workdays) and the day script's `rules` as keywords on its plans; None (and a warning)
+    if it cannot be imported (it has no plan)."""
     try:
-        imported = import_room(await async_card_room(hass, automation), ulid_now)
+        imported = import_room(await async_card_room(hass, automation), ulid_now, week)
     except CardImportError as error:
         _LOGGER.warning("Weekheat cannot import %s: %s", automation.entity_id, error)
         return None
-    subentry = ConfigSubentryData(
-        data=encode_room(imported.config),
+    record = replace(imported.record, plans=with_rules(imported.record.plans, rules))
+    return PreparedRoom(room_subentry(imported.config, automation.entity_id), record)
+
+
+def room_subentry(config: RoomConfig, automation_id: str) -> ConfigSubentryData:
+    """An imported room's sub-entry, its automation's entity id as the unique id."""
+    return ConfigSubentryData(
+        data=encode_room(config),
         subentry_type=SUBENTRY_ROOM,
-        title=imported.config.name,
-        unique_id=automation.entity_id,
+        title=config.name,
+        unique_id=automation_id,
     )
-    return PreparedRoom(subentry, imported.record)
 
 
 async def async_prepare(
-    hass: HomeAssistant, automations: Iterable[CardAutomation]
+    hass: HomeAssistant, automations: Iterable[CardAutomation], store: WeekheatStore
 ) -> list[PreparedRoom]:
-    """The ticked card rooms that can be imported, as sub-entries with records."""
-    prepared = [await async_prepare_one(hass, automation) for automation in automations]
+    """The ticked card rooms that can be imported, as sub-entries with records. The home gets its
+    week from the card's Workday sensor if it has none yet (decisions.md, round 12, point 9)."""
+    inputs = day_script_inputs(hass) or {}
+    card_workdays = workdays(hass, import_day_options(inputs))
+    week = (await async_home_week(hass, store, card_workdays), card_workdays)
+    rules = import_rules(inputs)
+    prepared = [
+        await async_prepare_one(hass, automation, week, rules) for automation in automations
+    ]
     return [room for room in prepared if room is not None]
 
 

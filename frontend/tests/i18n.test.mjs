@@ -7,10 +7,11 @@ import en from '../src/i18n/en.js';
 import { fill, languageOf, textsFor } from '../src/i18n/text.js';
 
 /**
- * Keys used through a computed name: `state_${state}`, the days' reasons, a room's tabs, the
- * plans' problems, Weekheat's error codes and the card's layouts.
+ * Keys used through a computed name: `state_${state}`, the days' reasons, the rooms' reasons for
+ * a day's plan, a room's tabs, the plans' and the week's problems, Weekheat's error codes and the
+ * card's layouts.
  */
-const COMPUTED = /^(state_|reason_|tab_|problem_|error_|layout_)/;
+const COMPUTED = /^(state_|reason_|why_|tab_|problem_|error_|layout_)/;
 
 /**
  * Every source file's text, joined.

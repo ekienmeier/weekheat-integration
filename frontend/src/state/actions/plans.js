@@ -2,11 +2,19 @@
 // saving the whole draft at once (`weekheat/plans/save`), refused when the room was saved
 // meanwhile.
 
-import { newPlanId, withDayPlan, withNewPlan, withoutPlan } from '../../domain/plan-edit.js';
-import { usesOf } from '../../domain/plans.js';
+import {
+  newPlanId,
+  withDayPlan,
+  withKeyword,
+  withNewPlan,
+  withoutPlan,
+  withPlan,
+} from '../../domain/plan-edit.js';
+import { isInUse } from '../../domain/plans.js';
 import { plansOf } from '../drafts.js';
 import { findRoom } from '../selectors.js';
 import { attempt } from './attempt.js';
+import { weekOf } from './week.js';
 
 /** @typedef {import('../context.js').Context} Context */
 /** @typedef {import('../../api/messages.js').PlansJson} PlansJson */
@@ -72,13 +80,24 @@ export function rename(ctx, plan) {
 }
 
 /**
- * Choose a weekday's plan, or the free days' ('free').
+ * Choose the plan of a slot of the room's week: 'holiday', 'type:<id>', or a weekday's own plan
+ * ('' goes back to the week's).
  * @param {Context} ctx
  * @param {string} id the room
  * @param {{day: string, plan: string}} choice
  */
 export function setDayPlan(ctx, id, { day, plan }) {
   edit(ctx, id, (plans) => withDayPlan(plans, day, plan));
+}
+
+/**
+ * Add a keyword to a plan, or remove one.
+ * @param {Context} ctx
+ * @param {{room: string, plan: string}} ref
+ * @param {{add?: string, remove?: string}} change
+ */
+export function changeKeyword(ctx, { room, plan }, change) {
+  edit(ctx, room, (plans) => withPlan(plans, plan, (each) => withKeyword(each, change)));
 }
 
 /**
@@ -138,8 +157,8 @@ export function addPlan(ctx) {
 }
 
 /**
- * Delete a plan from the draft: the first press asks, the second deletes. A plan the week or the
- * free days use cannot be deleted.
+ * Delete a plan from the draft: the first press asks, the second deletes. A plan the room's week
+ * or holidays use cannot be deleted.
  * @param {Context} ctx
  * @param {string} id the room
  * @param {string} plan
@@ -147,9 +166,8 @@ export function addPlan(ctx) {
  */
 export function removePlan(ctx, id, plan) {
   const room = findRoom(ctx.store.state, id);
-  if (!room) return false;
-  const uses = usesOf(plansOf(ctx.store.state, room), plan);
-  if (uses.days.length || uses.freeDays) return false;
+  const week = weekOf(ctx.store.state);
+  if (!room || !week || isInUse(plansOf(ctx.store.state, room), week, plan)) return false;
   const asking = `delete:${plan}`;
   if (ctx.store.state.ui.confirming !== asking) {
     ctx.store.updateUi({ confirming: asking });

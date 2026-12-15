@@ -1,56 +1,53 @@
-"""The plan a room uses on a day (domain/plans.py), with the cases of weekheat-card's plan names."""
+"""The plan a room uses on a day (domain/plans.py): exception, keyword, holiday, own weekday, day
+type (decisions.md, round 12, point 4)."""
+
+from dataclasses import replace
+from itertools import count
 
 import pytest
 
-from custom_components.weekheat.domain.days import Day, DayKind
+from custom_components.weekheat.domain.days import Day
+from custom_components.weekheat.domain.exceptions import ExceptionDay, ExceptionKind
 from custom_components.weekheat.domain.periods import Period
 from custom_components.weekheat.domain.plans import (
     STARTER_FREE_DAY,
     STARTER_WORKING_DAY,
     Plan,
+    PlanChoice,
+    PlanReason,
     RoomPlans,
-    Week,
     match_plan,
-    name_key,
+    plan_choice,
     plan_for_day,
+    room_keywords,
+    starter_plans,
 )
+from custom_components.weekheat.domain.week import DayType, HomeWeek
 
+from .homes import WEEK, WEEKDAY, WEEKEND, plain_day, room_week
 from .test_days import MONDAY, SATURDAY
 
-WORKING = Plan("werktag", "Werktag", STARTER_WORKING_DAY)  # the week's plan
-FREE = Plan("frei", "Freier Tag", STARTER_FREE_DAY)  # the free-day plan
-# A plan a day can name (Friday's in the week).
-OFFICE = Plan("office", "Home office", (Period(0, 19.5),))
-SHORT = Plan("kurz", "Kurzer Werktag", STARTER_WORKING_DAY)  # a plan whose name ends like WORKING's
-# A room with all four plans; the week has Monday and Friday only.
-ROOM = RoomPlans(
-    plans=(WORKING, FREE, OFFICE, SHORT),
-    week=Week({"mon": "werktag", "fri": "office"}, free_day_plan_id="frei"),
-)
-FRIDAY = MONDAY.replace(day=20)  # Friday of the test week
-TUESDAY = MONDAY.replace(day=17)  # Tuesday of the test week (not in the week)
+WORKING = Plan("werktag", "Werktag", STARTER_WORKING_DAY)  # the Wochentag plan
+FREE = Plan("wochenende", "Wochenende", STARTER_FREE_DAY, ("ferien",))  # Wochenende, holidays
+# A plan for sick days and home office, in this order before SICK.
+OFFICE = Plan("office", "Home office", (Period(0, 19.5),), ("Home Office", "krank"))
+SICK = Plan("krank", "Krank", (Period(0, 22),), ("krank",))  # a plan only for sick days
+SHORT = Plan("kurz", "Kurzer Werktag", STARTER_WORKING_DAY)  # Wednesday's own plan
+# The test room: Wednesday its own; holidays use FREE.
+ROOM = RoomPlans((WORKING, FREE, OFFICE, SICK, SHORT), room_week("werktag", "wochenende"))
+# The test room with Wednesday's own plan.
+OWN = replace(ROOM, week=room_week("werktag", "wochenende", {"wed": "kurz"}))
+WEDNESDAY = MONDAY.replace(day=18)  # Wednesday of the test week
 
 
-def day(on: str | None = None, *, is_free: bool = False, plan_name: str | None = None) -> Day:
-    """A decided day: Monday unless `on` is "fri", "tue" or "sat"."""
-    dates = {"fri": FRIDAY, "tue": TUESDAY, "sat": SATURDAY}
-    kind = DayKind.EXCEPTION if plan_name else DayKind.PLAIN
-    return Day(dates.get(on or "", MONDAY), is_free=is_free, kind=kind, plan_name=plan_name)
+def day(on: Day | None = None, **changes: object) -> Day:
+    """A normal Monday (or `on`), with changes."""
+    return replace(on or plain_day(MONDAY), **changes)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize(
-    ("name", "key"),
-    [
-        ("Home office", "homeoffice"),
-        ("home-office", "homeoffice"),
-        ("Straße", "strasse"),
-        ("Éß_Büro 2", "essburo2"),
-        ("  ", ""),
-    ],
-)
-def test_names_compare_without_case_accents_spaces_and_punctuation(name: str, key: str) -> None:
-    """Round 3, point 3."""
-    assert name_key(name) == key
+def exception(kind: ExceptionKind, name: str | None = None) -> ExceptionDay:
+    """An exception of a kind."""
+    return ExceptionDay(kind, name)
 
 
 @pytest.mark.parametrize("name", ["Homeoffice", "home office", "HOME-OFFICE", "Home_Office"])
@@ -66,33 +63,101 @@ def test_a_part_of_a_name_finds_nothing(name: str) -> None:
     assert match_plan("Werktag", ROOM.plans) == WORKING
 
 
-def test_the_first_plan_of_a_name_wins() -> None:
-    """Two plans whose names compare equal: the first in the room's order."""
-    twin = Plan("twin", "home-office", (Period(0, 22),))
-    assert match_plan("Homeoffice", (OFFICE, twin)) == OFFICE
-
-
-# Decided days and the plan the room uses on each.
+# Days and the room's choice on each.
 CASES = {
-    "a working day uses the week": (day(), WORKING),
-    "a weekday the week has another plan for": (day("fri"), OFFICE),
-    "a weekday missing in the week uses the first plan": (day("tue"), WORKING),
-    "a free day uses the free-day plan": (day(is_free=True), FREE),
-    "a free Saturday": (day("sat", is_free=True), FREE),
-    "a named plan wins over the week": (day(plan_name="Homeoffice"), OFFICE),
-    "a named plan wins over a free day": (day(is_free=True, plan_name="Homeoffice"), OFFICE),
-    "a name the room lacks leaves the week": (day("fri", plan_name="Sauna"), OFFICE),
+    "a Wochentag uses its day type's plan": (
+        ROOM,
+        day(),
+        PlanChoice(WORKING, PlanReason.DAY_TYPE),
+    ),
+    "a Wochenende": (ROOM, plain_day(SATURDAY), PlanChoice(FREE, PlanReason.DAY_TYPE)),
+    "an own weekday": (OWN, plain_day(WEDNESDAY), PlanChoice(SHORT, PlanReason.OWN_WEEKDAY)),
+    "a holiday": (ROOM, day(is_holiday=True), PlanChoice(FREE, PlanReason.HOLIDAY)),
+    "a holiday beats an own weekday": (
+        OWN,
+        day(plain_day(WEDNESDAY), is_holiday=True),
+        PlanChoice(FREE, PlanReason.HOLIDAY),
+    ),
+    "the first plan with a keyword": (
+        ROOM,
+        day(titles=("Zahnarzt", "Mama krank")),
+        PlanChoice(OFFICE, PlanReason.KEYWORD, "krank"),
+    ),
+    "a keyword beats a holiday and the weekend": (
+        ROOM,
+        day(plain_day(SATURDAY), is_holiday=True, titles=("Home-Office",)),
+        PlanChoice(OFFICE, PlanReason.KEYWORD, "Home Office"),
+    ),
+    "a keyword on the Wochenende plan": (
+        ROOM,
+        day(titles=("Herbstferien",)),
+        PlanChoice(WORKING, PlanReason.DAY_TYPE),
+    ),
+    "an exception naming a plan": (
+        ROOM,
+        day(exception=exception(ExceptionKind.PLAN, "krank"), titles=("Home Office",)),
+        PlanChoice(SICK, PlanReason.EXCEPTION),
+    ),
+    "an exception naming a plan the room lacks": (
+        ROOM,
+        day(exception=exception(ExceptionKind.PLAN, "Sauna"), titles=("krank",)),
+        PlanChoice(OFFICE, PlanReason.KEYWORD, "krank"),
+    ),
+    "an exception as a holiday": (
+        ROOM,
+        day(exception=exception(ExceptionKind.HOLIDAY)),
+        PlanChoice(FREE, PlanReason.EXCEPTION),
+    ),
+    "an exception as the week, on a holiday with a keyword": (
+        OWN,
+        day(
+            plain_day(WEDNESDAY),
+            exception=exception(ExceptionKind.WEEK),
+            is_holiday=True,
+            titles=("krank",),
+        ),
+        PlanChoice(SHORT, PlanReason.EXCEPTION),
+    ),
+    "an exception naming a day type": (
+        ROOM,
+        day(exception=exception(ExceptionKind.DAY_TYPE, "x"), exception_type_id=WEEKEND.type_id),
+        PlanChoice(FREE, PlanReason.EXCEPTION),
+    ),
+    "an exception naming an unknown day type goes by the week": (
+        ROOM,
+        day(exception=exception(ExceptionKind.DAY_TYPE, "Ferien")),
+        PlanChoice(WORKING, PlanReason.EXCEPTION),
+    ),
 }
 
 
-@pytest.mark.parametrize(("decided", "plan"), CASES.values(), ids=CASES.keys())
-def test_the_plan_a_room_uses_on_a_day(decided: Day, plan: Plan) -> None:
-    """weekheat-card's design, *Plans and week*."""
-    assert plan_for_day(ROOM, decided) == plan
+@pytest.mark.parametrize(("room", "decided", "choice"), CASES.values(), ids=CASES.keys())
+def test_the_plan_a_room_uses_on_a_day(room: RoomPlans, decided: Day, choice: PlanChoice) -> None:
+    """Round 12, point 4."""
+    assert plan_choice(room, decided) == choice
+    assert plan_for_day(room, decided) == choice.plan
 
 
 def test_a_plan_the_week_lost_falls_back_to_the_first() -> None:
-    """A week or free-day plan id that no longer exists heats by the room's first plan."""
-    lost = RoomPlans(ROOM.plans, Week({"mon": "gone"}, free_day_plan_id="gone"))
+    """A day type, own weekday or holiday plan id that no longer exists: the first plan."""
+    lost = replace(ROOM, week=room_week("gone", "gone", {"wed": "gone"}))
     assert plan_for_day(lost, day()) == WORKING
-    assert plan_for_day(lost, day(is_free=True)) == WORKING
+    assert plan_for_day(lost, plain_day(WEDNESDAY)) == WORKING
+    assert plan_for_day(lost, day(is_holiday=True)) == WORKING
+
+
+def test_the_keywords_of_all_rooms_each_once() -> None:
+    """In the rooms' and plans' order."""
+    other = RoomPlans((replace(SICK, keywords=("krank", "Reha")),), ROOM.week)
+    assert room_keywords([ROOM, other]) == ("ferien", "Home Office", "krank", "Reha")
+
+
+def test_a_new_room_heats_its_working_plan_on_the_first_day_type() -> None:
+    """The free-day plan on every other day type and on holidays."""
+    ids = count()
+    short = DayType("ks", "Kurzer Schultag")
+    week = HomeWeek((WEEKDAY, WEEKEND, short), WEEK.type_id_by_weekday)
+    room = starter_plans(lambda: f"p{next(ids)}", "Werktag", "Freier Tag", week)
+    assert [plan.name for plan in room.plans] == ["Werktag", "Freier Tag"]
+    assert dict(room.week.plan_id_by_day_type) == {"wt": "p0", "we": "p1", "ks": "p1"}
+    assert (room.week.holiday_plan_id, dict(room.week.own_weekdays)) == ("p1", {})

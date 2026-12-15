@@ -5,6 +5,7 @@
 | `weekheat/subscribe` | every user: the snapshot, now and after every change |
 | `weekheat/exception/set` | every user: set or remove a day's exception |
 | `weekheat/plans/save` | administrators: a room's plans and week, from a revision |
+| `weekheat/week/save` | administrators: the home's day types and week, from a revision |
 | `weekheat/rooms/order` | administrators: the rooms' order (round 8, point 1) |
 
 Each checks the message's shape, hands on to the runtime and answers with an error code the
@@ -27,11 +28,12 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import VolDictType
 
 from ..const import DOMAIN
-from ..domain.exceptions import ExceptionDay
+from ..domain.exceptions import ExceptionDay, ExceptionKind
 from ..runtime.entry import WeekheatConfigEntry, WeekheatRuntime
 from ..runtime.exception_writer import ExceptionsCalendarError, async_set_exception
 from ..runtime.room import PlansChangedError, PlansInvalidError, RoomRunner
-from ..storage.codec import decode_plans
+from ..runtime.week_writer import WeekChangedError, WeekInvalidError, async_save_week
+from ..storage.codec import decode_plans, decode_week
 from .messages import Snapshot
 from .panel import async_version
 from .subscription import Subscription
@@ -52,23 +54,34 @@ PLAN: Final = probatio.Schema(
         probatio.Required("id"): cv.string,
         probatio.Required("name"): str,
         probatio.Required("periods"): [PERIOD],
+        probatio.Optional("keywords"): [str],
     }
 )
 # A room's plans and week as the frontend sends them (`PlansJson`).
 PLANS: Final = probatio.Schema(
     {
         probatio.Required("plans"): [PLAN],
-        probatio.Required("week"): {cv.string: cv.string},
-        probatio.Required("free_day"): cv.string,
+        probatio.Required("day_types"): {cv.string: cv.string},
+        probatio.Required("holiday"): cv.string,
+        probatio.Required("own_weekdays"): {cv.string: cv.string},
     }
 )
-# A day's exception as the frontend sends it; a plan name makes it a working day with that plan.
+# The home's week as the frontend sends it (`WeekJson`).
+WEEK: Final = probatio.Schema(
+    {
+        probatio.Required("day_types"): [
+            {probatio.Required("id"): cv.string, probatio.Required("name"): str}
+        ],
+        probatio.Required("weekdays"): {cv.string: cv.string},
+    }
+)
+# A day's exception as the frontend sends it: its kind, the day type's or plan's name, a note.
 EXCEPTION: Final = probatio.Any(
     None,
     probatio.Schema(
         {
-            probatio.Required("is_free"): bool,
-            probatio.Optional("plan_name"): probatio.Any(None, str),
+            probatio.Required("kind"): probatio.In([kind.value for kind in ExceptionKind]),
+            probatio.Optional("name"): probatio.Any(None, str),
             probatio.Optional("note"): probatio.Any(None, str),
         }
     ),
@@ -88,6 +101,12 @@ SAVE_PLANS: Final[VolDictType] = {
     probatio.Required("room_id"): cv.string,
     probatio.Required("revision"): cv.string,
     probatio.Required("plans"): PLANS,
+}
+# The message of `weekheat/week/save`; `revision` is the one the frontend started from.
+SAVE_WEEK: Final[VolDictType] = {
+    probatio.Required("type"): "weekheat/week/save",
+    probatio.Required("revision"): cv.string,
+    probatio.Required("week"): WEEK,
 }
 # The message of `weekheat/rooms/order`.
 SET_ORDER: Final[VolDictType] = {
@@ -166,13 +185,16 @@ async def ws_set_exception(
 
 
 def exception_day(sent: dict[str, Any] | None) -> ExceptionDay | None:
-    """An exception as the frontend sent it; a plan name makes the day a working day."""
+    """An exception as the frontend sent it; one that needs a name and has none is none."""
     if sent is None:
         return None
-    plan_name = (sent.get("plan_name") or "").strip() or None
+    kind = ExceptionKind(sent["kind"])
+    name = (sent.get("name") or "").strip() or None
     note = (sent.get("note") or "").strip() or None
+    if kind in {ExceptionKind.DAY_TYPE, ExceptionKind.PLAN} and name is None:
+        return None
     return ExceptionDay(
-        is_free=sent["is_free"] and plan_name is None, plan_name=plan_name, note=note
+        kind, name if kind in {ExceptionKind.DAY_TYPE, ExceptionKind.PLAN} else None, note
     )
 
 
@@ -192,6 +214,26 @@ async def ws_save_plans(
         connection.send_error(msg["id"], "plans_changed", "The plans were saved meanwhile")
     except PlansInvalidError as error:
         connection.send_error(msg["id"], "plans_invalid", ",".join(sorted(error.problems)))
+    else:
+        connection.send_result(msg["id"], {"revision": revision})
+
+
+@require_admin
+@websocket_command(SAVE_WEEK)
+@async_response
+async def ws_save_week(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Store the home's week; answers with its new revision."""
+    runtime = running(hass, connection, msg["id"])
+    if runtime is None:
+        return
+    try:
+        revision = await async_save_week(runtime, decode_week(msg["week"]), msg["revision"])
+    except WeekChangedError:
+        connection.send_error(msg["id"], "week_changed", "The week was saved meanwhile")
+    except WeekInvalidError as error:
+        connection.send_error(msg["id"], "week_invalid", ",".join(sorted(error.problems)))
     else:
         connection.send_result(msg["id"], {"revision": revision})
 
@@ -217,4 +259,4 @@ async def ws_set_order(
 
 
 # Every command, registered by `async_setup_api`.
-COMMANDS: Final = (ws_subscribe, ws_set_exception, ws_save_plans, ws_set_order)
+COMMANDS: Final = (ws_subscribe, ws_set_exception, ws_save_plans, ws_save_week, ws_set_order)

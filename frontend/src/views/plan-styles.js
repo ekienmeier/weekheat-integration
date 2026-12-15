@@ -131,7 +131,7 @@ export const PLAN_STYLES = css`
   }
   .week {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 6px 10px;
     margin: 8px 0;
   }
@@ -147,6 +147,71 @@ export const PLAN_STYLES = css`
   }
   .week-day select {
     flex: 1;
+    min-width: 0;
+  }
+  .week-day.own span {
+    font-weight: 600;
+    color: var(--primary-color);
+  }
+  .week-types {
+    margin: 4px 0 12px;
+  }
+  .small-head {
+    font-size: 0.95em;
+    font-weight: 500;
+    margin: 12px 0 2px;
+  }
+  .type-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 4px 0;
+  }
+  .type-row input,
+  .keyword-add input {
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 6px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
+  .keywords {
+    margin: 10px 0 4px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 14px;
+    padding: 3px 4px 3px 10px;
+    background: color-mix(in srgb, var(--primary-color) 15%, transparent);
+    font-size: 0.9em;
+  }
+  .chip-remove {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: 12px;
+  }
+  .keyword-add {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .keyword-add input {
+    width: 10em;
   }
   .week-row {
     justify-content: space-between;

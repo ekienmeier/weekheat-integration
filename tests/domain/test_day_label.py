@@ -2,29 +2,37 @@
 
 from datetime import date
 
-from custom_components.weekheat.domain.day_label import DayLabel, DayReason, DayType, day_label
+from custom_components.weekheat.domain.day_label import DayLabel, DayReason, day_label
 from custom_components.weekheat.domain.days import Day, DayKind
+from custom_components.weekheat.domain.exceptions import ExceptionDay, ExceptionKind
 
-DAY = date(2026, 12, 25)  # Christmas
+from .homes import WEEK, WEEKDAY, WEEKEND
+
+DAY = date(2026, 12, 25)  # Christmas, a Friday
 
 
-def test_an_exception_shows_its_note_not_its_title() -> None:
-    """ "Freier Tag – Christtag": the note; "Freier Tag" alone: no words."""
-    noted = Day(
-        DAY, is_free=True, kind=DayKind.EXCEPTION, detail="Freier Tag – x", note="Christtag"
+def test_a_normal_day_shows_its_day_type() -> None:
+    """The day type's name is the words; an unknown day type shows the first."""
+    assert day_label(Day(DAY, WEEKEND.type_id), WEEK) == DayLabel(
+        DayReason.NORMAL, "Wochenende", "Wochenende"
     )
-    assert day_label(noted) == DayLabel(DayType.FREE, DayReason.EXCEPTION, "Christtag", None)
-    bare = Day(DAY, is_free=True, kind=DayKind.EXCEPTION, detail="Freier Tag")
-    assert day_label(bare).words is None
+    assert day_label(Day(DAY, "gone"), WEEK).day_type == WEEKDAY.name
 
 
-def test_a_keyword_shows_its_event_and_plan() -> None:
-    """A keyword's event title and the plan it names."""
-    day = Day(DAY, is_free=False, kind=DayKind.KEYWORD, plan_name="Homeoffice", detail=" HO ")
-    assert day_label(day) == DayLabel(DayType.WORKING, DayReason.KEYWORD, "HO", "Homeoffice")
+def test_an_exception_shows_its_note_else_its_title() -> None:
+    """ "Feiertag – Christtag": the note; "Plan: Krank" alone: the title."""
+    noted = ExceptionDay(ExceptionKind.HOLIDAY, note="Christtag")
+    day = Day(DAY, "wt", DayKind.EXCEPTION, noted, detail="Feiertag – Christtag")
+    assert day_label(day, WEEK) == DayLabel(DayReason.EXCEPTION, "Christtag", "Wochentag")
+    bare = Day(DAY, "wt", DayKind.EXCEPTION, ExceptionDay(ExceptionKind.PLAN, "Krank"))
+    assert day_label(Day(**{**bare.__dict__, "detail": "Plan: Krank"}), WEEK).words == (
+        "Plan: Krank"
+    )
 
 
-def test_a_holiday_without_a_name_has_no_words() -> None:
-    """The Workday sensor's holiday without a holiday calendar."""
-    day = Day(DAY, is_free=True, kind=DayKind.HOLIDAY)
-    assert day_label(day) == DayLabel(DayType.FREE, DayReason.HOLIDAY, None, None)
+def test_a_keyword_shows_its_event_and_a_holiday_its_name() -> None:
+    """The keyword event's title; a holiday without a name has no words."""
+    keyword = Day(DAY, "wt", DayKind.KEYWORD, detail=" Mama krank ")
+    assert day_label(keyword, WEEK) == DayLabel(DayReason.KEYWORD, "Mama krank", "Wochentag")
+    holiday = Day(DAY, "wt", DayKind.HOLIDAY, is_holiday=True)
+    assert day_label(holiday, WEEK) == DayLabel(DayReason.HOLIDAY, None, "Wochentag")

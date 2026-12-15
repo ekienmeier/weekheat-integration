@@ -393,6 +393,7 @@ class RoomRunner:
         if problems := plans_problems(plans):
             raise PlansInvalidError(problems)
         await self.store.async_save_now(self.room_id, replace(record, plans=plans))
+        await self.keeper.async_refresh()  # its keywords may make other days keyword days
         self.notify()
         await self.async_run(RunCause())
         return plans_revision(plans)

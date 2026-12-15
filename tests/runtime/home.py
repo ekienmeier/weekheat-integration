@@ -1,14 +1,16 @@
 """A test home in Home Assistant's harness, for the runtime's tests.
 
 The room "Bad" (sub-entry id "bad") has two fake thermostats that take a setpoint at once (unless
-made unavailable or told to ignore writes), a window, and the starter plans. Workday counts Monday
-to Friday unless a date is a holiday; the calendars answer from `events`. The home starts on
-Monday 2026-11-16 at 05:00 in Vienna; `at` moves the time and lets every timer fire.
+made unavailable or told to ignore writes), a window, and the starter plans, its "Freier Tag" with
+the keyword "schulfrei"; the home's week is the domain tests' (Monday to Friday "Wochentag").
+Workday counts Monday to Friday unless a date is a holiday; the calendars answer from `events`.
+The home starts on Monday 2026-11-16 at 05:00 in Vienna; `at` moves the time and lets every timer
+fire.
 """
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -29,13 +31,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.weekheat.const import DOMAIN, SUBENTRY_ROOM
 from custom_components.weekheat.domain.constants import OFF_C
-from custom_components.weekheat.domain.days import KeywordRule
 from custom_components.weekheat.domain.exercise import ExerciseSettings
 from custom_components.weekheat.domain.room import RoomConfig
 from custom_components.weekheat.storage.codec import RoomRecord, encode_store
 from custom_components.weekheat.storage.settings import DayOptions, encode_options, encode_room
 from custom_components.weekheat.storage.store import STORE_KEY, STORE_MINOR_VERSION, STORE_VERSION
 
+from ..domain.homes import WEEK
 from ..domain.room_sim import STARTER
 from .thermostats import Behaviour, FakeThermostat, async_install
 
@@ -49,13 +51,11 @@ ROOM = RoomConfig("Bad", (A, B), windows=(WINDOW,), window_delay_seconds=30)  # 
 START = datetime(2026, 11, 16, 5, 0, tzinfo=ZoneInfo("Europe/Vienna"))  # Monday 05:00
 ZONE = "Europe/Vienna"  # the home's time zone
 MONDAY = START.date()  # the first day
-# The day settings: in the family calendar, "schulfrei" makes a day free and "Homeoffice" a
-# working day with the plan Homeoffice.
-DAY = DayOptions(
-    WORKDAY,
-    EXCEPTIONS,
-    keyword_calendars=(FAMILY,),
-    keyword_rules=(KeywordRule("schulfrei"), KeywordRule("homeoffice", "Homeoffice")),
+# The day settings: Workday, the exceptions calendar and the family calendar for keywords.
+DAY = DayOptions(WORKDAY, EXCEPTIONS, keyword_calendars=(FAMILY,))
+# The room's plans: the starter plans, "Freier Tag" used on days with "schulfrei".
+BAD_PLANS = replace(
+    STARTER, plans=(STARTER.plans[0], replace(STARTER.plans[1], keywords=("schulfrei",)))
 )
 
 
@@ -168,10 +168,19 @@ class Home:
         *,
         options: bool = True,
         unique_id: str | None = None,
+        legacy: dict[str, Any] | None = None,
+        keep_store: bool = False,
     ) -> MockConfigEntry:
-        """Set Weekheat up with the room; the stored records default to the starter plans."""
-        self.store({"bad": RoomRecord(STARTER)} if rooms is None else rooms)
-        settings = encode_options(DAY, self.exercise) if options else {}
+        """Set Weekheat up with the room; the stored records default to the starter plans (unless
+        `keep_store` leaves the store as it was put), `legacy` adds old options."""
+        if not keep_store:
+            self.store({"bad": RoomRecord(BAD_PLANS)} if rooms is None else rooms)
+        settings = {**(encode_options(DAY, self.exercise) if options else {}), **(legacy or {})}
+        return await self.set_up(settings, unique_id)
+
+    async def set_up(self, settings: dict[str, Any], unique_id: str | None) -> MockConfigEntry:
+        """Add Weekheat's entry with these options (Bad's sub-entry with this unique id) and set
+        it up."""
         subentries = [{**SUBENTRIES[0], "unique_id": unique_id}, *SUBENTRIES[1:]]
         self.entry = MockConfigEntry(domain=DOMAIN, options=settings, subentries_data=subentries)
         self.entry.add_to_hass(self.hass)
@@ -181,7 +190,7 @@ class Home:
 
     def store(self, rooms: dict[str, RoomRecord]) -> None:
         """Put records into Weekheat's store, before Weekheat starts."""
-        data = encode_store(rooms, list(rooms))
+        data = encode_store(rooms, list(rooms), WEEK)
         self.hass_storage[STORE_KEY] = {
             "version": STORE_VERSION,
             "minor_version": STORE_MINOR_VERSION,

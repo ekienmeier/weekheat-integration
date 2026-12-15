@@ -7,6 +7,7 @@ import { DAY_MINUTES, toMinute } from './time.js';
 /** @typedef {import('../api/messages.js').PeriodJson} PeriodJson */
 /** @typedef {import('../api/messages.js').PlansJson} PlansJson */
 /** @typedef {import('../api/messages.js').Limits} Limits */
+/** @typedef {import('../api/messages.js').WeekJson} WeekJson */
 
 /** The weekdays as the week names them, Monday first. */
 export const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -56,17 +57,31 @@ function nameProblems(room) {
 }
 
 /**
- * A week or free-day plan that points at nothing.
+ * A week or holiday plan that points at nothing.
  * @param {PlansJson} room
  * @returns {string[]}
  */
 function weekProblems(room) {
   const ids = new Set(room.plans.map((plan) => plan.id));
-  const days = Object.entries(room.week);
+  const byType = Object.values(room.day_types);
+  const own = Object.entries(room.own_weekdays);
   const found = [];
-  if (days.some(([day, id]) => !WEEK.includes(day) || !ids.has(id))) found.push('week');
-  if (!ids.has(room.free_day)) found.push('free_day');
+  if (
+    byType.some((id) => !ids.has(id)) ||
+    own.some(([day, id]) => !WEEK.includes(day) || !ids.has(id))
+  )
+    found.push('week');
+  if (!ids.has(room.holiday)) found.push('holiday');
   return found;
+}
+
+/**
+ * Whether a plan has an empty keyword.
+ * @param {PlansJson} room
+ * @returns {boolean}
+ */
+function emptyKeyword(room) {
+  return room.plans.some((plan) => (plan.keywords ?? []).some((keyword) => !nameKey(keyword)));
 }
 
 /**
@@ -79,7 +94,12 @@ function weekProblems(room) {
 export function plansProblems(room, limits) {
   if (!room.plans.length) return ['no_plan'];
   const periods = room.plans.some((plan) => periodProblems(plan.periods, limits).length);
-  return [...nameProblems(room), ...weekProblems(room), ...(periods ? ['periods'] : [])];
+  return [
+    ...nameProblems(room),
+    ...weekProblems(room),
+    ...(periods ? ['periods'] : []),
+    ...(emptyKeyword(room) ? ['keyword'] : []),
+  ];
 }
 
 /**
@@ -97,25 +117,55 @@ export function planNames(rooms) {
 }
 
 /**
- * The plan a weekday uses on working days: the week's, else the room's first plan (as
- * domain/plans.py decides).
- * @param {PlansJson} room
+ * The day type id of a weekday: the week's, else its first day type's (domain/week.py).
+ * @param {WeekJson} week
  * @param {string} day "mon" … "sun"
- * @returns {string | undefined} the plan's id
+ * @returns {string}
  */
-export function dayPlanOf(room, day) {
-  return room.week[day] ?? room.plans[0]?.id;
+export function typeOf(week, day) {
+  return week.weekdays[day] || (week.day_types[0]?.id ?? '');
 }
 
 /**
- * The weekdays a plan is used on, and whether free days use it.
+ * The plan a weekday uses when nothing else applies: the room's own for it, else the room's plan
+ * for the weekday's day type, else its first plan (as domain/plans.py, `week_choice`, decides).
  * @param {PlansJson} room
- * @param {string} id the plan
- * @returns {{days: string[], freeDays: boolean}}
+ * @param {WeekJson} week the home's week
+ * @param {string} day "mon" … "sun"
+ * @returns {string | undefined} the plan's id
  */
-export function usesOf(room, id) {
-  const days = WEEK.filter((day) => dayPlanOf(room, day) === id);
-  return { days, freeDays: room.free_day === id };
+export function dayPlanOf(room, week, day) {
+  const ids = new Set(room.plans.map((plan) => plan.id));
+  const own = room.own_weekdays[day];
+  if (own && ids.has(own)) return own;
+  const byType = room.day_types[typeOf(week, day)];
+  return byType && ids.has(byType) ? byType : room.plans[0]?.id;
+}
+
+/**
+ * Where a plan is used: the day types it is the room's plan for (of the home's week), the
+ * weekdays it is the room's own plan for, and whether holidays use it.
+ * @param {PlansJson} room
+ * @param {WeekJson} week the home's week
+ * @param {string} id the plan
+ * @returns {{types: string[], days: string[], holiday: boolean}}
+ */
+export function usesOf(room, week, id) {
+  const types = week.day_types.filter((kind) => room.day_types[kind.id] === id);
+  const days = WEEK.filter((day) => room.own_weekdays[day] === id);
+  return { types: types.map((kind) => kind.id), days, holiday: room.holiday === id };
+}
+
+/**
+ * Is a plan used by the room's week or holidays (and so cannot be deleted)?
+ * @param {PlansJson} room
+ * @param {WeekJson} week
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function isInUse(room, week, id) {
+  const uses = usesOf(room, week, id);
+  return uses.types.length > 0 || uses.days.length > 0 || uses.holiday;
 }
 
 /**
@@ -129,6 +179,15 @@ export function samePlans(one, other) {
 }
 
 /**
+ * An object's entries sorted by key, the same for the same content.
+ * @param {Record<string, string>} record
+ * @returns {string[][]}
+ */
+function sorted(record) {
+  return Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+/**
  * A room's plans and week as one text, the same for the same content.
  * @param {PlansJson} room
  * @returns {string}
@@ -138,7 +197,12 @@ function canonical(room) {
     each.start,
     each.off ? 'off' : each.temperature,
   ];
-  const plans = room.plans.map((plan) => [plan.id, plan.name, plan.periods.map(period)]);
-  const week = WEEK.map((day) => dayPlanOf(room, day) ?? null);
-  return JSON.stringify([plans, week, room.free_day]);
+  const plans = room.plans.map((plan) => [
+    plan.id,
+    plan.name,
+    plan.periods.map(period),
+    plan.keywords ?? [],
+  ]);
+  const week = [sorted(room.day_types), room.holiday, sorted(room.own_weekdays)];
+  return JSON.stringify([plans, week]);
 }

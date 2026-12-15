@@ -12,8 +12,10 @@ schemas in `commands.py`.
 from dataclasses import dataclass
 
 from ..domain.day_label import DayLabel
+from ..domain.exceptions import ExceptionDay
+from ..domain.plans import PlanReason
 from ..domain.status import RoomStatus, ThermostatStatus
-from ..storage.codec import PlansJson
+from ..storage.codec import PlansJson, WeekJson
 
 
 @dataclass(frozen=True)
@@ -79,11 +81,23 @@ class RoomMessage:
 
 
 @dataclass(frozen=True)
+class RoomDayMessage:
+    """The plan a room uses on a decided day, and why (`domain/plans.py`, `plan_choice`)."""
+
+    room_id: str  # the room's sub-entry id
+    plan_id: str  # the plan's id in the room's plans
+    reason: PlanReason  # why the room uses it
+    keyword: str | None  # the keyword found, for the reason "keyword"
+
+
+@dataclass(frozen=True)
 class DayMessage:
     """A decided day as the frontend shows it."""
 
     date: str  # the date, ISO 8601
     label: DayLabel  # what is shown of it
+    exception: ExceptionDay | None  # the exception set for it; None: none
+    rooms: list[RoomDayMessage]  # each room's plan, in the rooms' order
 
 
 @dataclass(frozen=True)
@@ -96,3 +110,5 @@ class Snapshot:
     limits: Limits  # the heating's limits
     rooms: list[RoomMessage]  # the rooms in their order
     days: list[DayMessage]  # the decided days from today on
+    week: WeekJson | None  # the home's week; None while Weekheat does not run
+    week_revision: str | None  # its revision, which `weekheat/week/save` must name

@@ -1,52 +1,45 @@
 """A room simulated around `domain/control/`, for the scenarios of weekheat-card's blueprint tests.
 
 The room "Bad" has two thermostats and the starter plans (Werktag: 06:00 21 °C, 07:00 17 °C,
-17:00 21 °C, 21:00 18 °C, 22:00 Off; Freier Tag on Saturdays and Sundays). The home starts on
-Monday 2026-11-16 at 05:00 in Vienna. Thermostats take every setpoint written to them at once,
-unless they are unavailable. Each method does what the runtime will do: read, decide, write,
+17:00 21 °C, 21:00 18 °C, 22:00 Off; Freier Tag on Saturdays, Sundays and holidays). The home
+starts on Monday 2026-11-16 at 05:00 in Vienna. Thermostats take every setpoint written to them at
+once, unless they are unavailable. Each method does what the runtime will do: read, decide, write,
 confirm.
 """
 
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from custom_components.weekheat.domain.constants import OFF_C
 from custom_components.weekheat.domain.control.context import Cause, RunCause
 from custom_components.weekheat.domain.control.memory import RoomMemory, RoomRun, confirm_write
 from custom_components.weekheat.domain.control.run import decide_run
-from custom_components.weekheat.domain.days import Day, DayKind
 from custom_components.weekheat.domain.periods import minute_of_day
 from custom_components.weekheat.domain.plans import (
     STARTER_FREE_DAY,
     STARTER_WORKING_DAY,
     Plan,
     RoomPlans,
-    Week,
 )
 from custom_components.weekheat.domain.room import RoomConfig, RoomReadings, ThermostatReading
 from custom_components.weekheat.domain.schedule import wanted_setpoint
+
+from .homes import plain_day, room_week
 
 A, B, C = "climate.bad_a", "climate.bad_b", "climate.bad_c"  # the thermostats
 WINDOW = "binary_sensor.bad_window"  # the room's window, in rooms that have one
 SENSOR = "sensor.bad_temperature"  # the room sensor, in rooms that have one
 BAD = RoomConfig("Bad", (A, B))  # the room without windows and room sensor
 START = datetime(2026, 11, 16, 5, 0, tzinfo=ZoneInfo("Europe/Vienna"))  # Monday, 05:00
-FREE_WEEKDAYS = (5, 6)  # Saturday and Sunday, as `date.weekday()` counts them
-# The starter plans: Werktag on every working day, Freier Tag on free days.
+# The starter plans: Werktag on Wochentag, Freier Tag on Wochenende and holidays.
 STARTER = RoomPlans(
     plans=(
         Plan("werktag", "Werktag", STARTER_WORKING_DAY),
         Plan("frei", "Freier Tag", STARTER_FREE_DAY),
     ),
-    week=Week({}, free_day_plan_id="frei"),
+    week=room_week("werktag", "frei"),
 )
-
-
-def plain_day(day: date) -> Day:
-    """A day decided by its weekday alone: Saturday and Sunday free."""
-    is_free = day.weekday() in FREE_WEEKDAYS
-    return Day(day, is_free=is_free, kind=DayKind.WEEKEND if is_free else DayKind.PLAIN)
 
 
 @dataclass

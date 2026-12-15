@@ -30,8 +30,8 @@ from .flows.importing import (
 from .flows.options import WeekheatOptionsFlow
 from .flows.room import RoomFlow
 from .runtime.card_reader import CardAutomation
+from .runtime.entry import async_open_store
 from .storage.settings import DayOptions, encode_day_options
-from .storage.store import WeekheatStore
 
 TITLE = "Weekheat"  # the config entry's title in Devices & services
 
@@ -61,7 +61,7 @@ class WeekheatConfigFlow(ConfigFlow, domain=DOMAIN):
             schema = import_schema(self._found, with_settings=True)
             return self.async_show_form(step_id="card", data_schema=schema)
         rooms = chosen(self._found, user_input[ROOMS])
-        self._prepared = await async_prepare(self.hass, rooms)
+        self._prepared = await async_prepare(self.hass, rooms, await async_open_store(self.hass))
         if user_input[CARD_SETTINGS]:
             return await self._async_create(card_options(self.hass, rooms or self._found))
         return await self.async_step_days()
@@ -74,9 +74,7 @@ class WeekheatConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _async_create(self, options: dict[str, Any]) -> ConfigFlowResult:
         """Store the imported rooms' records and create the entry with its rooms."""
-        store = WeekheatStore(self.hass)
-        await store.async_load()
-        await async_store(store, self._prepared)
+        await async_store(await async_open_store(self.hass), self._prepared)
         subentries = [room.subentry for room in self._prepared]
         return self.async_create_entry(title=TITLE, data={}, options=options, subentries=subentries)
 

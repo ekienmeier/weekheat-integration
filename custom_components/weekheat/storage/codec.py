@@ -1,10 +1,11 @@
 """The JSON of Weekheat's store, and its conversion to the domain's dataclasses and back.
 
 The store holds one record per room, by the room's sub-entry id: its plans, week, memory and its
-two switches (decisions.md, round 4); and the rooms' order (round 8, point 1). A room's plans and
-week have the same JSON in the store and in the frontend's messages, with a revision that changes
-whenever they do. Periods are kept readably, `{"start": "06:00",
-"temperature": 21}` or `{"start": "22:00", "off": true}` (round 4, point 5). This is the one place
+two switches (decisions.md, round 4); the rooms' order (round 8, point 1); and the home's week
+with its day types (round 12). A room's plans and week, and the home's week, have the same JSON
+in the store and in the frontend's messages, each with a revision that changes whenever they do.
+Periods are kept readably, `{"start": "06:00", "temperature": 21}` or `{"start": "22:00",
+"off": true}` (round 4, point 5). This is the one place
 where that JSON is read and written (guideline A5); this module does not load or save files (see
 `store.py`).
 """
@@ -16,13 +17,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NotRequired, TypedDict
 
-from ..domain.constants import MINUTES_PER_HOUR, OFF_C
+from ..domain.card_week import card_room_week
+from ..domain.constants import MINUTES_PER_HOUR, OFF_C, USUAL_WORKDAYS
 from ..domain.control.memory import RoomMemory
 from ..domain.periods import Period
-from ..domain.plans import Plan, RoomPlans, Week
+from ..domain.plans import Plan, RoomPlans, RoomWeek
+from ..domain.week import DayType, HomeWeek, week_for
 
-REVISION_LENGTH = 16  # the hex digits of a plans revision: plenty for one room's few saves
+REVISION_LENGTH = 16  # the hex digits of a revision: plenty for the few saves of a room or week
 ORDER_MINOR_VERSION = 2  # the store's minor version that added the rooms' order
+WEEK_MINOR_VERSION = 3  # the store's minor version that added day types and the home's week
+# The ids of the two day types a store older than WEEK_MINOR_VERSION is given.
+MIGRATED_TYPE_IDS = ("weekday", "weekend")
 
 
 class PeriodJson(TypedDict):
@@ -39,6 +45,7 @@ class PlanJson(TypedDict):
     id: str  # its id, a ULID (round 4, point 4)
     name: str  # its name
     periods: list[PeriodJson]  # its periods, the first at 00:00
+    keywords: NotRequired[list[str]]  # its keywords (since 1.3; missing: none)
 
 
 class MemoryJson(TypedDict):
@@ -54,8 +61,23 @@ class PlansJson(TypedDict):
     """A room's plans and week, as stored and as the frontend sends and gets them."""
 
     plans: list[PlanJson]  # its plans, in its order
-    week: dict[str, str]  # the plan id for a working day, by weekday key
-    free_day: str  # the free-day plan's id
+    day_types: dict[str, str]  # the plan id by the home's day type id
+    holiday: str  # the holiday plan's id
+    own_weekdays: dict[str, str]  # the plan id by weekday key where the room has its own
+
+
+class DayTypeJson(TypedDict):
+    """A day type as stored."""
+
+    id: str  # its id
+    name: str  # its name
+
+
+class WeekJson(TypedDict):
+    """The home's week, as stored and as the frontend sends and gets it."""
+
+    day_types: list[DayTypeJson]  # the day types, in their order
+    weekdays: dict[str, str]  # the day type id by weekday key
 
 
 class RoomJson(PlansJson):
@@ -71,6 +93,7 @@ class StoreJson(TypedDict):
 
     rooms: dict[str, RoomJson]  # the records, by the room's sub-entry id
     order: list[str]  # the rooms' sub-entry ids in the order they are shown (since 1.2)
+    week: NotRequired[WeekJson]  # the home's week (since 1.3; missing until Weekheat starts)
 
 
 @dataclass(frozen=True)
@@ -112,13 +135,19 @@ def decode_period(stored: PeriodJson) -> Period:
 def encode_plan(plan: Plan) -> PlanJson:
     """A plan as stored."""
     periods = [encode_period(period) for period in plan.periods]
-    return {"id": plan.plan_id, "name": plan.name, "periods": periods}
+    return {
+        "id": plan.plan_id,
+        "name": plan.name,
+        "periods": periods,
+        "keywords": list(plan.keywords),
+    }
 
 
 def decode_plan(stored: PlanJson) -> Plan:
     """A stored plan."""
     periods = tuple(decode_period(period) for period in stored["periods"])
-    return Plan(stored["id"], stored["name"], periods)
+    keywords = tuple(str(keyword) for keyword in stored.get("keywords", ()))
+    return Plan(stored["id"], stored["name"], periods, keywords)
 
 
 def encode_memory(memory: RoomMemory) -> MemoryJson:
@@ -148,22 +177,46 @@ def encode_plans(plans: RoomPlans) -> PlansJson:
     week = plans.week
     return {
         "plans": [encode_plan(plan) for plan in plans.plans],
-        "week": dict(week.plan_id_by_weekday),
-        "free_day": week.free_day_plan_id,
+        "day_types": dict(week.plan_id_by_day_type),
+        "holiday": week.holiday_plan_id,
+        "own_weekdays": dict(week.own_weekdays),
     }
 
 
 def decode_plans(stored: PlansJson) -> RoomPlans:
     """A room's plans and week from JSON."""
     plans = tuple(decode_plan(plan) for plan in stored["plans"])
-    return RoomPlans(plans, Week(dict(stored["week"]), free_day_plan_id=stored["free_day"]))
+    week = RoomWeek(dict(stored["day_types"]), stored["holiday"], dict(stored["own_weekdays"]))
+    return RoomPlans(plans, week)
+
+
+def encode_week(week: HomeWeek) -> WeekJson:
+    """The home's week as JSON."""
+    types: list[DayTypeJson] = [{"id": kind.type_id, "name": kind.name} for kind in week.day_types]
+    return {"day_types": types, "weekdays": dict(week.type_id_by_weekday)}
+
+
+def decode_week(stored: WeekJson) -> HomeWeek:
+    """The home's week from JSON."""
+    types = tuple(DayType(kind["id"], kind["name"]) for kind in stored["day_types"])
+    return HomeWeek(types, dict(stored["weekdays"]))
+
+
+def revision(value: object) -> str:
+    """A short fingerprint of some JSON: it changes whenever the JSON does, so a save made from an
+    older state can be refused."""
+    text = json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:REVISION_LENGTH]
+
+
+def week_revision(week: HomeWeek) -> str:
+    """The revision of the home's week."""
+    return revision(encode_week(week))
 
 
 def plans_revision(plans: RoomPlans) -> str:
-    """A short fingerprint of a room's plans and week: it changes whenever they do, so a save made
-    from an older state can be refused."""
-    text = json.dumps(encode_plans(plans), sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(text.encode()).hexdigest()[:REVISION_LENGTH]
+    """The revision of a room's plans and week."""
+    return revision(encode_plans(plans))
 
 
 def encode_room(record: RoomRecord) -> RoomJson:
@@ -186,10 +239,15 @@ def decode_room(stored: RoomJson) -> RoomRecord:
     )
 
 
-def encode_store(records: Mapping[str, RoomRecord], order: list[str]) -> StoreJson:
-    """All records and the rooms' order as the store's JSON."""
+def encode_store(
+    records: Mapping[str, RoomRecord], order: list[str], week: HomeWeek | None
+) -> StoreJson:
+    """All records, the rooms' order and the home's week as the store's JSON."""
     rooms = {room_id: encode_room(record) for room_id, record in records.items()}
-    return {"rooms": rooms, "order": order}
+    stored: StoreJson = {"rooms": rooms, "order": order}
+    if week is not None:
+        stored["week"] = encode_week(week)
+    return stored
 
 
 def decode_store(stored: StoreJson) -> dict[str, RoomRecord]:
@@ -197,9 +255,40 @@ def decode_store(stored: StoreJson) -> dict[str, RoomRecord]:
     return {room_id: decode_room(room) for room_id, room in stored["rooms"].items()}
 
 
-def migrate_store(minor_version: int, stored: dict[str, Any]) -> dict[str, Any]:
+def stored_week(stored: StoreJson) -> HomeWeek | None:
+    """The home's week in the store's JSON; None if it has none yet."""
+    week = stored.get("week")
+    return decode_week(week) if week is not None else None
+
+
+def migrated_room(room: dict[str, Any], week: HomeWeek) -> dict[str, Any]:
+    """A room of a store before 1.3 (a working-day plan per weekday and a free-day plan) with its
+    week in the home's week (`card_room_week`, Monday to Friday as workdays)."""
+    old = (dict(room.pop("week")), str(room.pop("free_day")), str(room["plans"][0]["id"]))
+    migrated = card_room_week(old, USUAL_WORKDAYS, week)
+    return {
+        **room,
+        "day_types": dict(migrated.plan_id_by_day_type),
+        "holiday": migrated.holiday_plan_id,
+        "own_weekdays": dict(migrated.own_weekdays),
+    }
+
+
+def migrate_store(
+    minor_version: int, stored: dict[str, Any], type_names: tuple[str, str]
+) -> dict[str, Any]:
     """The store's JSON of an older minor version, brought up to date: 1.1 had no order, so the
-    rooms keep the order they were stored in."""
+    rooms keep the order they were stored in; before 1.3 the home had no week, so it gets two day
+    types named `type_names` (Monday to Friday, Saturday and Sunday) and every room its week in
+    them."""
     if minor_version < ORDER_MINOR_VERSION:
-        return {**stored, "order": list(stored["rooms"])}
+        stored = {**stored, "order": list(stored["rooms"])}
+    if minor_version < WEEK_MINOR_VERSION:
+        types = (
+            DayType(MIGRATED_TYPE_IDS[0], type_names[0]),
+            DayType(MIGRATED_TYPE_IDS[1], type_names[1]),
+        )
+        week = week_for(*types, frozenset(USUAL_WORKDAYS))
+        rooms = {key: migrated_room(dict(room), week) for key, room in stored["rooms"].items()}
+        stored = {**stored, "rooms": rooms, "week": encode_week(week)}
     return stored

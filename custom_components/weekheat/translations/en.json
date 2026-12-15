@@ -6,7 +6,7 @@
     "step": {
       "user": {
         "title": "Set up Weekheat",
-        "description": "Weekheat runs heating plans for your rooms: day plans, a week, working days and free days. Rooms are added after the setup."
+        "description": "Weekheat runs heating plans for your rooms: day plans, a week with day types, holidays and keywords from your calendars. Rooms are added after the setup."
       },
       "card": {
         "title": "Import from weekheat-card",
@@ -18,20 +18,18 @@
       },
       "days": {
         "title": "Day settings",
-        "description": "Where Weekheat learns which days are working days and free days. Every field may stay empty: without Workday, Monday to Friday are working days and there are no holidays.",
+        "description": "Where Weekheat learns holidays, exceptions and keywords. The week (which weekday is which day type) is set on the Weekheat page. Every field may stay empty.",
         "data": {
           "workday_sensor": "Workday sensor",
           "exceptions_calendar": "Exceptions calendar",
           "holiday_calendar": "Holiday calendar",
-          "keyword_calendars": "Keyword calendars",
-          "keyword_rules": "Keyword rules"
+          "keyword_calendars": "Keyword calendars"
         },
         "data_description": {
-          "workday_sensor": "The Workday sensor that knows the weekends and public holidays.",
-          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Freier Tag – Urlaub\".",
-          "holiday_calendar": "A calendar that names the holidays, for the reason shown.",
-          "keyword_calendars": "Calendars searched for keywords, in this order.",
-          "keyword_rules": "One per line: a keyword makes the day free; \"keyword: plan\" makes it a working day with that plan."
+          "workday_sensor": "A Workday sensor: a working day it says \"no\" to is a holiday.",
+          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Holiday – Vacation\" or \"Plan: Home office\".",
+          "holiday_calendar": "A calendar of public holidays: each event in it is a holiday, its title the reason shown.",
+          "keyword_calendars": "Calendars searched for the plans' keywords, in this order."
         }
       }
     }
@@ -48,12 +46,13 @@
     "log_not_reported": "{message}; not reported: {thermostats}",
     "log_exercise": "valve exercise",
     "plan_working_day": "Working day",
-    "plan_free_day": "Free day",
-    "reason_weekday": "Weekday",
-    "reason_weekend": "Weekend",
+    "plan_free_day": "Weekend",
+    "day_type_weekday": "Weekday",
+    "day_type_weekend": "Weekend",
+    "reason_normal": "Normal",
     "reason_holiday": "Public holiday",
-    "reason_exception": "Exception",
-    "reason_keyword": "Calendar"
+    "reason_keyword": "Keyword",
+    "reason_exception": "Exception"
   },
   "issues": {
     "missing_room_entity": {
@@ -81,20 +80,18 @@
       },
       "days": {
         "title": "Day settings",
-        "description": "Where Weekheat learns which days are working days and free days. Every field may stay empty: without Workday, Monday to Friday are working days and there are no holidays.",
+        "description": "Where Weekheat learns holidays, exceptions and keywords. The week (which weekday is which day type) is set on the Weekheat page. Every field may stay empty.",
         "data": {
           "workday_sensor": "Workday sensor",
           "exceptions_calendar": "Exceptions calendar",
           "holiday_calendar": "Holiday calendar",
-          "keyword_calendars": "Keyword calendars",
-          "keyword_rules": "Keyword rules"
+          "keyword_calendars": "Keyword calendars"
         },
         "data_description": {
-          "workday_sensor": "The Workday sensor that knows the weekends and public holidays.",
-          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Freier Tag – Urlaub\".",
-          "holiday_calendar": "A calendar that names the holidays, for the reason shown.",
-          "keyword_calendars": "Calendars searched for keywords, in this order.",
-          "keyword_rules": "One per line: a keyword makes the day free; \"keyword: plan\" makes it a working day with that plan."
+          "workday_sensor": "A Workday sensor: a working day it says \"no\" to is a holiday.",
+          "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Holiday – Vacation\" or \"Plan: Home office\".",
+          "holiday_calendar": "A calendar of public holidays: each event in it is a holiday, its title the reason shown.",
+          "keyword_calendars": "Calendars searched for the plans' keywords, in this order."
         }
       },
       "exercise": {
@@ -212,15 +209,19 @@
       "today": {
         "name": "Today",
         "state": {
-          "working_day": "Working day",
-          "free_day": "Free day"
+          "normal": "Normal",
+          "holiday": "Public holiday",
+          "keyword": "Keyword",
+          "exception": "Exception"
         }
       },
       "tomorrow": {
         "name": "Tomorrow",
         "state": {
-          "working_day": "Working day",
-          "free_day": "Free day"
+          "normal": "Normal",
+          "holiday": "Public holiday",
+          "keyword": "Keyword",
+          "exception": "Exception"
         }
       },
       "reason_today": {

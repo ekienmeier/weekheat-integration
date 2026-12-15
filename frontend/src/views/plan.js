@@ -1,15 +1,18 @@
 // An opened room's *Plan* view: a button per plan (today's marked), the plan chosen as a day chart
-// and a period list, where it is used, and for administrators the editor: periods, renaming,
-// deleting, a new plan, and the save bar.
+// and a period list, where it is used, its keywords, and for administrators the editor: periods,
+// keywords, renaming, deleting, a new plan, and the save bar.
 
 import { onValue } from './events.js';
 import { html, nothing } from 'lit';
-import { usesOf } from '../domain/plans.js';
+import { isInUse, usesOf } from '../domain/plans.js';
+import { weekOf } from '../state/actions/week.js';
 import { plansOf, shownPlan } from '../state/drafts.js';
 import { chartView } from './chart.js';
 import { addPlanForm } from './plan-form.js';
 import { periodList } from './periods.js';
+import { keywordsView } from './keywords.js';
 import { saveBar } from './save-bar.js';
+import { WEEK_INDEX } from './week.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../api/messages.js').RoomMessage} RoomMessage */
@@ -39,7 +42,7 @@ function planButtons(model, room, shown) {
 }
 
 /**
- * Where a plan is used: its weekdays, and free days.
+ * Where a plan is used: its day types, the weekdays it is the room's own plan for, and holidays.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @param {string} id the plan
@@ -47,14 +50,15 @@ function planButtons(model, room, shown) {
  */
 function usedOn(model, room, id) {
   const { text } = model;
-  const { days, freeDays } = usesOf(plansOf(model.state, room), id);
-  const names = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]);
-  const uses = [...(names.length ? [names.join(' ')] : []), ...(freeDays ? [text.free_days] : [])];
-  return uses.length ? `${text.used_on}: ${uses.join(' · ')}` : text.not_used;
+  const week = weekOf(model.state);
+  if (!week) return '';
+  const { types, days, holiday } = usesOf(plansOf(model.state, room), week, id);
+  const named = week.day_types.filter((kind) => types.includes(kind.id));
+  const dayNames = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]).join(' ');
+  const uses = [...named.map((kind) => kind.name), dayNames, holiday ? text.holidays : ''];
+  const found = uses.filter(Boolean);
+  return found.length ? `${text.used_on}: ${found.join(' · ')}` : text.not_used;
 }
-
-/** @type {Record<string, number>} a weekday's index in the texts' weekday lists (Sunday 0) */
-const WEEK_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 
 /**
  * Admin: add a period, rename or delete the plan, and its name while renaming.
@@ -77,7 +81,7 @@ function planActions(model, room, plan) {
 }
 
 /**
- * Delete, as a two-step button; a plan the week uses cannot be deleted.
+ * Delete, as a two-step button; a plan the room's week or holidays use cannot be deleted.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @param {PlanJson} plan
@@ -85,8 +89,9 @@ function planActions(model, room, plan) {
  */
 function deleteButton(model, room, plan) {
   const { text, actions, state } = model;
-  const { days, freeDays } = usesOf(plansOf(state, room), plan.id);
-  if (days.length || freeDays) return html`<span class="dim small">${text.in_use}</span>`;
+  const week = weekOf(state);
+  if (!week || isInUse(plansOf(state, room), week, plan.id))
+    return html`<span class="dim small">${text.in_use}</span>`;
   const asking = state.ui.confirming === `delete:${plan.id}`;
   return html`<button class="link ${asking ? 'asking' : ''}"
     @click=${() => actions.removePlan(room.id, plan.id)}>
@@ -124,6 +129,7 @@ function planDetail(model, room, plan) {
   return html`<p class="dim small">${usedOn(model, room, plan.id)}</p>
     ${chartView(model, { ...shown, now, selected: editing })}
     ${periodList(model, { ...shown, editing })}
+    ${keywordsView(model, { room: room.id, plan, editable })}
     ${editable ? planActions(model, room, plan) : nothing}`;
 }
 

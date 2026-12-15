@@ -52,8 +52,9 @@ class RoomFlow(ConfigSubentryFlow):
         key = ulid_now()
         entry: WeekheatConfigEntry = self._get_entry()
         if entry.state is ConfigEntryState.LOADED:
-            record = await async_new_record(self.hass, is_scheduled=is_scheduled)
-            await entry.runtime_data.store.async_save_now(key, record)
+            store = entry.runtime_data.store
+            record = await async_new_record(self.hass, store, is_scheduled=is_scheduled)
+            await store.async_save_now(key, record)
         config = self._config
         return self.async_create_entry(title=config.name, data=encode_room(config), unique_id=key)
 

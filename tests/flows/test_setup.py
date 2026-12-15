@@ -38,11 +38,15 @@ async def test_the_cards_room_is_imported_paused(home: Home) -> None:
 
 
 async def test_the_cards_settings_are_taken_over(home: Home) -> None:
-    """The day script's inputs become the day settings, the automation's the valve exercise."""
+    """The day script's inputs become the day settings, the automation's the valve exercise; its
+    keyword rules become the room's keywords (one without a plan: the free-day plan's)."""
     install_card(home)
     entry = created(await async_setup_steps(home, {}, {ROOMS: [AUTOMATION], CARD_SETTINGS: True}))
     assert (entry.options[WORKDAY_SENSOR], entry.options[EXERCISE_WEEKDAY]) == (WORKDAY, "wed")
-    assert entry.options[KEYWORD_RULES] == [{"keyword": "schulfrei", "plan": None}]
+    assert KEYWORD_RULES not in entry.options
+    record = entry.runtime_data.store.record(next(iter(entry.subentries)))
+    assert record is not None
+    assert [plan.keywords for plan in record.plans.plans] == [(), ("schulfrei",)]
 
 
 async def test_without_the_cards_settings_the_day_settings_follow(home: Home) -> None:

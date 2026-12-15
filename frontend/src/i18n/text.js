@@ -39,3 +39,14 @@ export function textsFor(lang) {
 export function fill(text, values) {
   return text.replace(/\{(\w+)\}/g, (all, key) => (key in values ? String(values[key]) : all));
 }
+
+/**
+ * The text of a key made at run time (e.g. `reason_${reason}`); the key itself if there is none.
+ * @param {Texts} texts
+ * @param {string} key
+ * @returns {string}
+ */
+export function textOf(texts, key) {
+  const found = /** @type {Record<string, unknown>} */ (texts)[key];
+  return typeof found === 'string' ? found : key;
+}

@@ -1,8 +1,9 @@
 """The snapshot: everything the frontend shows (decisions.md, round 7, point 2).
 
 The rooms in their order (each with its entities, switches, status, today's plan, next change,
-plans and their revision), the decided days with their labels, the heating's limits and the
-integration's version (guideline F10); the shapes are in `messages.py`. This module computes
+plans and their revision), the decided days with their labels, exceptions and each room's plan,
+the home's week with its revision, the heating's limits and the integration's version (guideline
+F10); the shapes are in `messages.py`. This module computes
 nothing the runtime does not already know.
 """
 
@@ -14,6 +15,8 @@ from homeassistant.util import dt as dt_util
 
 from ..domain.constants import MAX_C, MIN_C, OFF_C, PLAN_STEP_C
 from ..domain.day_label import day_label
+from ..domain.days import Day
+from ..domain.plans import plan_choice
 from ..domain.status import (
     RoomStatus,
     StatusInput,
@@ -24,11 +27,12 @@ from ..runtime.entry import WeekheatRuntime
 from ..runtime.ids import BACK_KEY, MAIN_KEY, SCHEDULE_KEY, entity_id_of
 from ..runtime.room import RoomRunner
 from ..runtime.room_view import plan_today, upcoming_change
-from ..storage.codec import encode_plans, plans_revision
+from ..storage.codec import encode_plans, encode_week, plans_revision, week_revision
 from .messages import (
     DayMessage,
     Limits,
     NextChange,
+    RoomDayMessage,
     RoomEntities,
     RoomMessage,
     RoomNow,
@@ -99,10 +103,27 @@ def room_message(hass: HomeAssistant, room: RoomRunner) -> RoomMessage | None:
     )
 
 
+def room_days(runtime: WeekheatRuntime, day: Day) -> list[RoomDayMessage]:
+    """Each room's plan on a day, and why, in the rooms' order."""
+    found = []
+    for room in ordered(runtime):
+        if (record := room.record()) is not None:
+            choice = plan_choice(record.plans, day)
+            reason, keyword = choice.reason, choice.keyword
+            found.append(RoomDayMessage(room.room_id, choice.plan.plan_id, reason, keyword))
+    return found
+
+
 def day_messages(runtime: WeekheatRuntime) -> list[DayMessage]:
-    """The decided days from today on, as shown (`domain/day_label.py`)."""
+    """The decided days from today on, as shown (`domain/day_label.py`), with each room's plan."""
     days = runtime.keeper.days_from(dt_util.now().date())
-    return [DayMessage(day.day.isoformat(), day_label(day)) for day in days]
+    week = runtime.keeper.week
+    return [
+        DayMessage(
+            day.day.isoformat(), day_label(day, week), day.exception, room_days(runtime, day)
+        )
+        for day in days
+    ]
 
 
 def snapshot(
@@ -118,6 +139,8 @@ def snapshot(
         limits=LIMITS,
         rooms=[room for room in rooms if room is not None],
         days=day_messages(runtime) if runtime else [],
+        week=encode_week(runtime.keeper.week) if runtime else None,
+        week_revision=week_revision(runtime.keeper.week) if runtime else None,
     )
 
 

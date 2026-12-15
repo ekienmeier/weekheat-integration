@@ -1,10 +1,12 @@
-// The sidebar page: its title, a notice when something is wrong, the rooms and the next days.
+// The sidebar page: its title, a notice when something is wrong, the home's week, the rooms and
+// the next days.
 
 import { html, nothing } from 'lit';
 import { fill } from '../i18n/text.js';
 import { daysView } from './days.js';
 import { roomsInOrder } from '../state/selectors.js';
 import { arrangeView } from './arrange.js';
+import { homeWeekView } from './home-week.js';
 import { roomsView } from './rooms.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
@@ -69,7 +71,7 @@ function roomsList(model) {
 }
 
 /**
- * The content: the rooms and the next days, or why there are none.
+ * The content: the home's week, the rooms and the next days, or why there are none.
  * @param {ViewModel} model
  * @returns {unknown}
  */
@@ -78,7 +80,7 @@ function content(model) {
   const { text } = model;
   if (!snapshot) return html`<p class="note">${text.loading}</p>`;
   if (!snapshot.running) return html`<p class="note">${text.not_running}</p>`;
-  return html`<section aria-labelledby="rooms">
+  return html`${homeWeekView(model)}<section aria-labelledby="rooms">
       ${roomsHeading(model)}${roomsList(model)}
     </section>
     <section aria-labelledby="days">

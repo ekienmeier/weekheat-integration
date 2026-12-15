@@ -6,10 +6,11 @@ from zoneinfo import ZoneInfo
 from custom_components.weekheat.domain.constants import OFF_C
 from custom_components.weekheat.domain.days import Day
 from custom_components.weekheat.domain.periods import Period
-from custom_components.weekheat.domain.plans import Plan, RoomPlans, Week
+from custom_components.weekheat.domain.plans import Plan, RoomPlans
 from custom_components.weekheat.domain.schedule import Change, next_change, wanted_setpoint
 
-from .room_sim import STARTER, plain_day
+from .homes import plain_day, room_week
+from .room_sim import STARTER
 
 VIENNA = ZoneInfo("Europe/Vienna")  # the home's time zone
 MONDAY = date(2026, 11, 16)  # a plain working day
@@ -47,14 +48,14 @@ def test_a_change_at_midnight_counts() -> None:
     """Friday 23:00 Off, Saturday's free-day plan starts with 16 °C at 00:00."""
     friday = MONDAY + timedelta(days=4)
     free = Plan("frei", "Freier Tag", (Period(0, 16),))
-    room = RoomPlans((STARTER.plans[0], free), Week({}, free_day_plan_id="frei"))
+    room = RoomPlans((STARTER.plans[0], free), room_week("werktag", "frei"))
     change = next_change(room, days_from(friday, 2), at(friday, 23))
     assert change == Change(at(friday + timedelta(days=1), 0), 16.0)
 
 
 def test_no_change_within_the_days_given() -> None:
     """A plan that is 20 °C all day has no next change."""
-    steady = RoomPlans((Plan("p", "Immer", (Period(0, 20),)),), Week({}, free_day_plan_id="p"))
+    steady = RoomPlans((Plan("p", "Immer", (Period(0, 20),)),), room_week("p", "p"))
     assert next_change(steady, days_from(MONDAY, 3), at(MONDAY, 8)) is None
 
 
@@ -62,7 +63,7 @@ def test_a_period_in_the_skipped_hour_comes_an_hour_later() -> None:
     """On 2027-03-28 02:00–03:00 does not exist in Vienna: a 02:30 period's timer is at 03:30."""
     sunday = date(2027, 3, 28)
     night = Plan("p", "Nacht", (Period(0, 18), Period(150, 21)))
-    room = RoomPlans((night,), Week({}, free_day_plan_id="p"))
+    room = RoomPlans((night,), room_week("p", "p"))
     change = next_change(room, days_from(sunday, 1), at(sunday, 1))
     assert change is not None
     assert change.at.utcoffset() == timedelta(hours=2)
@@ -73,7 +74,7 @@ def test_a_period_in_the_doubled_hour_is_at_its_first() -> None:
     """On 2026-10-25 02:00–03:00 comes twice in Vienna: a 02:30 period starts at the first."""
     sunday = date(2026, 10, 25)
     night = Plan("p", "Nacht", (Period(0, 18), Period(150, 21)))
-    room = RoomPlans((night,), Week({}, free_day_plan_id="p"))
+    room = RoomPlans((night,), room_week("p", "p"))
     change = next_change(room, days_from(sunday, 1), at(sunday, 1))
     assert change is not None
     assert change.at.utcoffset() == timedelta(hours=2)

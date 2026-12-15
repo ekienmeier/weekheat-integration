@@ -38,10 +38,37 @@ const PAGE_STYLES = css`
     margin: 20px 0 8px;
   }
   .rooms,
-  .days {
+  .days,
+  .home-week {
     background: var(--card-background-color, #fff);
     border-radius: var(--ha-card-border-radius, 12px);
     border: 1px solid var(--divider-color, #e0e0e0);
+  }
+  .home-week {
+    list-style: none;
+    margin: 0;
+    padding: 4px 16px;
+  }
+  .home-week li {
+    display: flex;
+    gap: 12px;
+    padding: 6px 0;
+  }
+  .type-name {
+    font-weight: 500;
+    min-width: 8em;
+  }
+  .room-days {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  .room-days li {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr;
+    gap: 8px;
+    padding: 3px 0;
+    align-items: baseline;
   }
   .section-head {
     display: flex;
@@ -108,8 +135,8 @@ const PAGE_STYLES = css`
   .day-name {
     font-weight: 500;
   }
-  .day.free .day-type {
-    color: var(--wh-free);
+  .day.special .day-reason {
+    color: var(--primary-color);
   }
   .day-type.exception::after {
     content: ' ✎';

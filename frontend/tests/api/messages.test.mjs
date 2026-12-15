@@ -42,3 +42,16 @@ test('nulls where the contract allows them, and extra fields, are accepted', () 
   snapshot.newer = 'from a newer Weekheat';
   assert.equal(readSnapshot(snapshot).rooms[0].now.status, null);
 });
+
+test("a room's week and the home's week are checked value by value", () => {
+  const ownWrong = example();
+  ownWrong.rooms[0].plans.own_weekdays = { tue: 3 };
+  assert.throws(() => readSnapshot(ownWrong), /own_weekdays: tue: a string/);
+  const weekWrong = example();
+  weekWrong.week.weekdays = [];
+  assert.throws(() => readSnapshot(weekWrong), /week: weekdays: an object/);
+  const stopped = example();
+  stopped.week = null;
+  stopped.week_revision = null;
+  assert.equal(readSnapshot(stopped).week, null);
+});

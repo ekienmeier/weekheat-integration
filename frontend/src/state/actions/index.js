@@ -2,11 +2,13 @@
 
 import { dismiss } from './attempt.js';
 import { editDay, saveDay, toggleDay } from './days.js';
+import { editWeek, saveWeek, toggleWeek } from './week.js';
 import { moveRoom, toggleArranging } from './order.js';
 import { dragTo, endDrag, setTarget, stepTarget, WRITE_DELAY } from './control.js';
 import { addPeriod, deletePeriod, setName, setOff, setStart, stepPeriod } from './periods.js';
 import {
   addPlan,
+  changeKeyword,
   chooseTab,
   choosePlan,
   discard,
@@ -46,11 +48,25 @@ export function bindActions(ctx, shell) {
     ...controlActions(ctx),
     ...planActions(ctx),
     ...periodActions(ctx),
+    ...dayActions(ctx),
+  };
+}
+
+/**
+ * The day list's, the room order's and the home week's actions of a context.
+ * @param {import('../context.js').Context} ctx
+ * @returns {import('../view-model.js').DayActions}
+ */
+function dayActions(ctx) {
+  return {
     toggleDay: (date) => toggleDay(ctx, date),
     editDay: (change) => editDay(ctx, change),
     saveDay: () => void saveDay(ctx),
     toggleArranging: () => toggleArranging(ctx),
     moveRoom: (id, places) => void moveRoom(ctx, id, places),
+    toggleWeek: () => toggleWeek(ctx),
+    editWeek: (change) => editWeek(ctx, change),
+    saveWeek: () => void saveWeek(ctx),
   };
 }
 
@@ -101,6 +117,19 @@ function planActions(ctx) {
     rename: (plan) => rename(ctx, plan),
     setName: (plan, name) => setName(ctx, plan, name),
     setDayPlan: (id, choice) => setDayPlan(ctx, id, choice),
+    changeKeyword: (ref, change) => changeKeyword(ctx, ref, change),
+    ...draftActions(ctx),
+  };
+}
+
+/**
+ * The actions of a context that add, delete, save or throw away plans.
+ * @param {import('../context.js').Context} ctx
+ * @returns {Pick<import('../view-model.js').PlanActions, 'toggleAdding' | 'setAdding' | 'addPlan'
+ *   | 'removePlan' | 'discard' | 'save'>}
+ */
+function draftActions(ctx) {
+  return {
     toggleAdding: (id, template) => toggleAdding(ctx, id, template),
     setAdding: (change) => setAdding(ctx, change),
     addPlan: () => void addPlan(ctx),

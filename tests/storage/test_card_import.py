@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from custom_components.weekheat.domain.constants import DAY_MINUTES, OFF_C
-from custom_components.weekheat.domain.days import KeywordRule
+from custom_components.weekheat.domain.card_week import KeywordRule
+from custom_components.weekheat.domain.constants import DAY_MINUTES, OFF_C, USUAL_WORKDAYS
 from custom_components.weekheat.domain.exercise import ExerciseSettings
 from custom_components.weekheat.domain.periods import Period
 from custom_components.weekheat.domain.plans import STARTER_FREE_DAY, STARTER_WORKING_DAY
@@ -26,15 +26,19 @@ from custom_components.weekheat.storage.card_import import (
     import_day_options,
     import_exercise,
     import_room,
+    import_rules,
     imported_memory,
     plan_name,
 )
 from custom_components.weekheat.storage.codec import clock_text
 
+from ..domain.homes import WEEK, WEEKDAY, WEEKEND
+
 A, B = "climate.bad_a", "climate.bad_b"  # the room's thermostats
 WERKTAG = "schedule.weekheat_bad_werktag"  # its working-day plan
 FREI = "schedule.weekheat_bad_freier_tag"  # its free-day plan
 OFF = Period(0, OFF_C, is_off=True)  # Off from 00:00
+HOME = (WEEK, USUAL_WORKDAYS)  # the home's week and the card's workdays
 
 
 def blocks(periods: tuple[Period, ...]) -> tuple[dict[str, Any], ...]:
@@ -75,8 +79,9 @@ INPUTS = {
 
 
 def test_a_room_is_imported_paused_with_its_plans_and_week() -> None:
-    """Name, devices, plans (without the room's name), week and free-day plan carry over."""
-    imported = import_room(CardRoom("bad", INPUTS, SCHEDULES), ids())
+    """Name, devices, plans (without the room's name) and the week carry over: Wochentag the plan
+    most workdays had, Friday its own, the free-day plan on Wochenende and holidays."""
+    imported = import_room(CardRoom("bad", INPUTS, SCHEDULES), ids(), HOME)
     windows = ("binary_sensor.fenster",)
     config = RoomConfig("Bad", (A, B), windows, 45, room_sensor="sensor.bad_t", margin_c=0.7)
     assert imported.config == config
@@ -84,24 +89,26 @@ def test_a_room_is_imported_paused_with_its_plans_and_week() -> None:
     names = [(plan.plan_id, plan.name) for plan in plans.plans]
     assert names == [("p1", "Werktag"), ("p2", "Freier Tag")]
     assert plans.plans[0].periods == STARTER_WORKING_DAY
-    assert dict(plans.week.plan_id_by_weekday) == {"mon": "p1", "fri": "p2"}
-    assert plans.week.free_day_plan_id == "p2"
+    by_type = {WEEKDAY.type_id: "p1", WEEKEND.type_id: "p2"}
+    assert dict(plans.week.plan_id_by_day_type) == by_type
+    assert (plans.week.holiday_plan_id, dict(plans.week.own_weekdays)) == ("p2", {"fri": "p2"})
     assert (imported.record.is_scheduled, imported.record.is_heating_on) == (False, True)
 
 
 def test_a_room_without_settings_gets_the_defaults() -> None:
     """Only thermostats and a plan: the alias as name, no free-day plan (the first plan)."""
     inputs = {"thermostats": A, "plans": WERKTAG}
-    imported = import_room(CardRoom("Gästezimmer", inputs, SCHEDULES, is_heating_on=False), ids())
+    room = CardRoom("Gästezimmer", inputs, SCHEDULES, is_heating_on=False)
+    imported = import_room(room, ids(), HOME)
     assert imported.config == RoomConfig("Gästezimmer", (A,))
-    assert imported.record.plans.week.free_day_plan_id == "p1"
+    assert imported.record.plans.week.holiday_plan_id == "p1"
     assert imported.record.is_heating_on is False
 
 
 def test_a_room_without_a_plan_found_is_refused() -> None:
     """Its schedule helpers are gone: nothing to heat by."""
     with pytest.raises(CardImportError, match="Bad: no plan found"):
-        import_room(CardRoom("bad", {**INPUTS, "plans": ["schedule.gone"]}, SCHEDULES), ids())
+        import_room(CardRoom("bad", {**INPUTS, "plans": ["schedule.gone"]}, SCHEDULES), ids(), HOME)
 
 
 def test_gaps_keep_the_period_before_and_a_late_start_begins_with_off() -> None:
@@ -185,11 +192,11 @@ DAY_INPUTS = {
 
 
 def test_the_day_scripts_inputs_become_the_day_settings() -> None:
-    """Rules as text or with a plan; one calendar as text."""
+    """One calendar as text; the rules as text or with a plan."""
     day = import_day_options(DAY_INPUTS)
     assert (day.holiday_calendar, day.keyword_calendars) == (None, ("calendar.familie",))
     office = KeywordRule("Homeoffice", "Homeoffice")
-    assert day.keyword_rules == (KeywordRule("schulfrei"), office, KeywordRule("Ferien"))
+    assert import_rules(DAY_INPUTS) == (KeywordRule("schulfrei"), office, KeywordRule("Ferien"))
 
 
 def test_the_valve_exercise_carries_over() -> None:

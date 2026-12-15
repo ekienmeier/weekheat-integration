@@ -39,7 +39,7 @@ class DaysCalendar(HomeEntity, CalendarEntity):
 
     def day_event(self, day: Day) -> CalendarEvent:
         """A decided day as an all-day event."""
-        summary = day_summary(self.texts, day_label(day))
+        summary = day_summary(self.texts, day_label(day, self.keeper.week))
         return CalendarEvent(start=day.day, end=day.day + ONE_DAY, summary=summary)
 
     @property

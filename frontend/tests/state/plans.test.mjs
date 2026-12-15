@@ -11,7 +11,7 @@ import { SHELL } from './helpers.mjs';
 
 /** @typedef {import('../../src/state/view-model.js').Actions} Actions */
 
-/** The example room's first plan, Werktag, and its free-day plan. */
+/** The example room's first plan, Werktag, and its weekend and holiday plan. */
 const [WORKING, FREE] = SNAPSHOT.rooms[0].plans.plans;
 
 /**
@@ -82,12 +82,16 @@ test('a renamed plan to an existing name cannot be saved, and the problem says w
   assert.deepEqual(problemsOf(new Store().state, roomIn(ctx)), []);
 });
 
-test('the week and the free days choose plans', () => {
+test('the day types, holidays and own weekdays choose plans; keywords change', () => {
   const { ctx, actions } = setUp();
   actions.setDayPlan('bad', { day: 'tue', plan: FREE.id });
-  actions.setDayPlan('bad', { day: 'free', plan: WORKING.id });
+  actions.setDayPlan('bad', { day: 'holiday', plan: WORKING.id });
+  actions.setDayPlan('bad', { day: 'type:we', plan: WORKING.id });
+  actions.changeKeyword({ room: 'bad', plan: WORKING.id }, { add: 'krank' });
   const plans = plansOf(ctx.store.state, roomIn(ctx));
-  assert.deepEqual([plans.week.tue, plans.free_day], [FREE.id, WORKING.id]);
+  const chosen = [plans.own_weekdays.tue, plans.holiday, plans.day_types.we];
+  assert.deepEqual(chosen, [FREE.id, WORKING.id, WORKING.id]);
+  assert.deepEqual(planIn(ctx, WORKING.id)?.keywords, ['krank']);
   actions.discard('bad');
   assert.equal(isDirty(ctx.store.state, roomIn(ctx)), false);
 });

@@ -6,7 +6,7 @@
     "step": {
       "user": {
         "title": "Weekheat einrichten",
-        "description": "Weekheat steuert die Heizpläne deiner Räume: Tagespläne, eine Woche, Werktage und freie Tage. Räume werden nach der Einrichtung hinzugefügt."
+        "description": "Weekheat steuert die Heizpläne deiner Räume: Tagespläne, eine Woche mit Tagtypen, Feiertage und Stichwörter aus deinen Kalendern. Räume werden nach der Einrichtung hinzugefügt."
       },
       "card": {
         "title": "Aus weekheat-card übernehmen",
@@ -18,20 +18,18 @@
       },
       "days": {
         "title": "Tageseinstellungen",
-        "description": "Woher Weekheat weiß, welche Tage Werktage und freie Tage sind. Jedes Feld darf leer bleiben: ohne Workday sind Montag bis Freitag Werktage, und es gibt keine Feiertage.",
+        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) stellst du auf der Weekheat-Seite ein. Jedes Feld darf leer bleiben.",
         "data": {
           "workday_sensor": "Workday-Sensor",
           "exceptions_calendar": "Kalender für Ausnahmen",
           "holiday_calendar": "Feiertagskalender",
-          "keyword_calendars": "Kalender mit Stichwörtern",
-          "keyword_rules": "Stichwörter"
+          "keyword_calendars": "Kalender mit Stichwörtern"
         },
         "data_description": {
-          "workday_sensor": "Der Workday-Sensor, der Wochenenden und Feiertage kennt.",
-          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Freier Tag – Urlaub“.",
-          "holiday_calendar": "Ein Kalender, der die Feiertage benennt, für den angezeigten Grund.",
-          "keyword_calendars": "Kalender, in denen nach Stichwörtern gesucht wird, in dieser Reihenfolge.",
-          "keyword_rules": "Eines pro Zeile: ein Stichwort macht den Tag frei; „Stichwort: Plan“ macht ihn zum Werktag mit diesem Plan."
+          "workday_sensor": "Ein Workday-Sensor: ein Arbeitstag, an dem er „nein“ sagt, ist ein Feiertag.",
+          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Feiertag – Urlaub“ oder „Plan: Home-Office“.",
+          "holiday_calendar": "Ein Kalender mit den Feiertagen: jeder Termin darin ist ein Feiertag, sein Titel der angezeigte Grund.",
+          "keyword_calendars": "Kalender, in denen nach den Stichwörtern der Pläne gesucht wird, in dieser Reihenfolge."
         }
       }
     }
@@ -48,12 +46,13 @@
     "log_not_reported": "{message}; nicht gemeldet: {thermostats}",
     "log_exercise": "Ventilpflege",
     "plan_working_day": "Werktag",
-    "plan_free_day": "Freier Tag",
-    "reason_weekday": "Wochentag",
-    "reason_weekend": "Wochenende",
+    "plan_free_day": "Wochenende",
+    "day_type_weekday": "Wochentag",
+    "day_type_weekend": "Wochenende",
+    "reason_normal": "Normal",
     "reason_holiday": "Feiertag",
-    "reason_exception": "Ausnahme",
-    "reason_keyword": "Kalender"
+    "reason_keyword": "Stichwort",
+    "reason_exception": "Ausnahme"
   },
   "issues": {
     "missing_room_entity": {
@@ -81,20 +80,18 @@
       },
       "days": {
         "title": "Tageseinstellungen",
-        "description": "Woher Weekheat weiß, welche Tage Werktage und freie Tage sind. Jedes Feld darf leer bleiben: ohne Workday sind Montag bis Freitag Werktage, und es gibt keine Feiertage.",
+        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) stellst du auf der Weekheat-Seite ein. Jedes Feld darf leer bleiben.",
         "data": {
           "workday_sensor": "Workday-Sensor",
           "exceptions_calendar": "Kalender für Ausnahmen",
           "holiday_calendar": "Feiertagskalender",
-          "keyword_calendars": "Kalender mit Stichwörtern",
-          "keyword_rules": "Stichwörter"
+          "keyword_calendars": "Kalender mit Stichwörtern"
         },
         "data_description": {
-          "workday_sensor": "Der Workday-Sensor, der Wochenenden und Feiertage kennt.",
-          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Freier Tag – Urlaub“.",
-          "holiday_calendar": "Ein Kalender, der die Feiertage benennt, für den angezeigten Grund.",
-          "keyword_calendars": "Kalender, in denen nach Stichwörtern gesucht wird, in dieser Reihenfolge.",
-          "keyword_rules": "Eines pro Zeile: ein Stichwort macht den Tag frei; „Stichwort: Plan“ macht ihn zum Werktag mit diesem Plan."
+          "workday_sensor": "Ein Workday-Sensor: ein Arbeitstag, an dem er „nein“ sagt, ist ein Feiertag.",
+          "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Feiertag – Urlaub“ oder „Plan: Home-Office“.",
+          "holiday_calendar": "Ein Kalender mit den Feiertagen: jeder Termin darin ist ein Feiertag, sein Titel der angezeigte Grund.",
+          "keyword_calendars": "Kalender, in denen nach den Stichwörtern der Pläne gesucht wird, in dieser Reihenfolge."
         }
       },
       "exercise": {
@@ -212,15 +209,19 @@
       "today": {
         "name": "Heute",
         "state": {
-          "working_day": "Werktag",
-          "free_day": "Freier Tag"
+          "normal": "Normal",
+          "holiday": "Feiertag",
+          "keyword": "Stichwort",
+          "exception": "Ausnahme"
         }
       },
       "tomorrow": {
         "name": "Morgen",
         "state": {
-          "working_day": "Werktag",
-          "free_day": "Freier Tag"
+          "normal": "Normal",
+          "holiday": "Feiertag",
+          "keyword": "Stichwort",
+          "exception": "Ausnahme"
         }
       },
       "reason_today": {

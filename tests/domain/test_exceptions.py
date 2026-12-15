@@ -4,23 +4,29 @@ import pytest
 
 from custom_components.weekheat.domain.exceptions import (
     ExceptionDay,
+    ExceptionKind,
     exception_title,
     parse_exception,
 )
 
-# Event titles and the exception each is read as.
+WEEK, HOLIDAY = ExceptionKind.WEEK, ExceptionKind.HOLIDAY  # the kinds without a name
+DAY_TYPE, PLAN = ExceptionKind.DAY_TYPE, ExceptionKind.PLAN  # the kinds with a name
+
+# Event titles and the exception each is read as: Weekheat's and weekheat-card's.
 TITLES = {
-    "Werktag": ExceptionDay(is_free=False),
-    "working day": ExceptionDay(is_free=False),
-    "  ARBEITSTAG ": ExceptionDay(is_free=False),
-    "Freier Tag": ExceptionDay(is_free=True),
-    "Weekend": ExceptionDay(is_free=True),
-    "Freier Tag – Brückentag": ExceptionDay(is_free=True, note="Brückentag"),
-    "Free day - bridge day - long": ExceptionDay(is_free=True, note="bridge day - long"),
-    "Plan: Homeoffice": ExceptionDay(is_free=False, plan_name="Homeoffice"),
-    "plan:Home office – Handwerker": ExceptionDay(
-        is_free=False, plan_name="Home office", note="Handwerker"
-    ),
+    "Wie die Woche": ExceptionDay(WEEK),
+    "Like the week": ExceptionDay(WEEK),
+    "Werktag": ExceptionDay(WEEK),
+    "  ARBEITSTAG ": ExceptionDay(WEEK),
+    "Feiertag": ExceptionDay(HOLIDAY),
+    "Freier Tag": ExceptionDay(HOLIDAY),
+    "Weekend": ExceptionDay(HOLIDAY),
+    "Freier Tag – Brückentag": ExceptionDay(HOLIDAY, note="Brückentag"),
+    "Free day - bridge day - long": ExceptionDay(HOLIDAY, note="bridge day - long"),
+    "Tag: Wochenende": ExceptionDay(DAY_TYPE, "Wochenende"),
+    "day:Kurzer Schultag – Konferenz": ExceptionDay(DAY_TYPE, "Kurzer Schultag", "Konferenz"),
+    "Plan: Homeoffice": ExceptionDay(PLAN, "Homeoffice"),
+    "plan:Home office – Handwerker": ExceptionDay(PLAN, "Home office", "Handwerker"),
 }
 
 
@@ -31,19 +37,21 @@ def test_a_title_is_read_as_its_exception(title: str, exception: ExceptionDay) -
 
 
 @pytest.mark.parametrize(
-    "title", ["Zahnarzt", "Werktage", "Frei", "Werktag-Notiz", "Werktag – ", ""]
+    "title", ["Zahnarzt", "Werktage", "Frei", "Werktag-Notiz", "Werktag – ", "", "Plan: ", "Tag:"]
 )
 def test_other_titles_are_no_exception(title: str) -> None:
-    """An event that is not an exception is ignored; a dash without a note is no separator."""
+    """An event that is not an exception is ignored; a dash without a note is no separator, a
+    prefix without a name no exception."""
     assert parse_exception(title) is None
 
 
 # Titles Weekheat writes, with the exception and the language they are written for.
 WRITTEN = {
-    "Freier Tag": (ExceptionDay(is_free=True), "de"),
-    "Working day – Handwerker": (ExceptionDay(is_free=False, note="Handwerker"), "en"),
-    "Plan: Homeoffice": (ExceptionDay(is_free=False, plan_name="Homeoffice"), "de"),
-    "Free day": (ExceptionDay(is_free=True), "fr"),
+    "Wie die Woche": (ExceptionDay(WEEK), "de"),
+    "Holiday – Handwerker": (ExceptionDay(HOLIDAY, note="Handwerker"), "en"),
+    "Tag: Wochenende": (ExceptionDay(DAY_TYPE, "Wochenende"), "de"),
+    "Plan: Homeoffice": (ExceptionDay(PLAN, "Homeoffice"), "de"),
+    "Like the week": (ExceptionDay(WEEK), "fr"),
 }
 
 

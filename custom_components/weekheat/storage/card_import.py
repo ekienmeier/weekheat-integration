@@ -1,9 +1,11 @@
 """weekheat-card's rooms and settings, turned into Weekheat's (decisions.md, round 4, point 6).
 
 From each room automation: the room's devices, its schedule helpers as plans (Monday's blocks, gaps
-filled, the room's name taken off), the week and the free-day plan, the heating switch's state,
-and the state helper's setpoints, so a manual change or an open window carries over. From the day
-script its inputs; from a room automation the valve exercise. Pure: the runtime reads Home
+filled, the room's name taken off), its week in the home's week (`domain/card_week.py`), the
+heating switch's state, and the state helper's setpoints, so a manual change or an open window
+carries over. From the day script its inputs, its keyword rules as keywords on the rooms' plans
+and the Workday sensor's working weekdays for the home's week (decisions.md, round 12, point 9);
+from a room automation the valve exercise. Pure: the runtime reads Home
 Assistant's automations, helpers and states and passes what it found; nothing here reads or writes
 Home Assistant.
 """
@@ -14,6 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from ..domain.card_week import KeywordRule, card_room_week
 from ..domain.constants import (
     EXERCISE_MINUTE_DEFAULT,
     EXERCISE_WAIT_DEFAULT_SECONDS,
@@ -24,11 +27,11 @@ from ..domain.constants import (
     WINDOW_DELAY_DEFAULT_SECONDS,
 )
 from ..domain.control.memory import RoomMemory
-from ..domain.days import KeywordRule
 from ..domain.exercise import ExerciseSettings
 from ..domain.periods import Period
-from ..domain.plans import Plan, RoomPlans, Week
+from ..domain.plans import Plan, RoomPlans
 from ..domain.room import RoomConfig
+from ..domain.week import HomeWeek
 from .codec import RoomRecord, clock_minute
 from .settings import DayOptions
 
@@ -169,8 +172,11 @@ def imported_memory(state_text: str | None, thermostats: Sequence[str]) -> RoomM
     return replace(memory, room_switched_at=switched_at(stored))
 
 
-def imported_plans(room: CardRoom, name: str, new_id: Callable[[], str]) -> RoomPlans:
-    """The room's schedule helpers as plans, with the week and the free-day plan.
+def imported_plans(
+    room: CardRoom, name: str, new_id: Callable[[], str], week: tuple[HomeWeek, Sequence[str]]
+) -> RoomPlans:
+    """The room's schedule helpers as plans, with its week in the home's week (`week`: the home's
+    week and the working weekdays the card's week was made for).
 
     Raises CardImportError if none of its plans' helpers was found.
     """
@@ -182,10 +188,16 @@ def imported_plans(room: CardRoom, name: str, new_id: Callable[[], str]) -> Room
         imported_plan(id_by_entity[entity_id], room.schedules[entity_id], name)
         for entity_id in entity_ids
     )
+    return RoomPlans(plans, card_room_week(old_week(room, id_by_entity), week[1], week[0]))
+
+
+def old_week(room: CardRoom, id_by_entity: Mapping[str, str]) -> tuple[dict[str, str], str, str]:
+    """The room's card week as plan ids: the working-day plan by weekday, the free-day plan and
+    the first plan (`card_room_week`); a plan whose helper was not found is left out."""
+    first = next(iter(id_by_entity.values()))
     week_input: Mapping[str, str] = room.inputs.get("week") or {}
-    week = {day: id_by_entity[key] for day, key in week_input.items() if key in id_by_entity}
-    free_day = id_by_entity.get(room.inputs.get("free_day") or "", plans[0].plan_id)
-    return RoomPlans(plans, Week(week, free_day_plan_id=free_day))
+    by_weekday = {day: id_by_entity[key] for day, key in week_input.items() if key in id_by_entity}
+    return by_weekday, id_by_entity.get(room.inputs.get("free_day") or "", first), first
 
 
 def imported_plan(plan_id: str, schedule: CardSchedule, room_name: str) -> Plan:
@@ -207,13 +219,16 @@ def imported_config(room: CardRoom) -> RoomConfig:
     )
 
 
-def import_room(room: CardRoom, new_id: Callable[[], str]) -> ImportedRoom:
+def import_room(
+    room: CardRoom, new_id: Callable[[], str], week: tuple[HomeWeek, Sequence[str]]
+) -> ImportedRoom:
     """A card room as Weekheat's, paused until it is taken over (round 1, point 8).
 
-    `new_id` makes a new plan id. Raises CardImportError if the room has no plan.
+    `new_id` makes a new plan id; `week` is the home's week and the card's working weekdays.
+    Raises CardImportError if the room has no plan.
     """
     config = imported_config(room)
-    plans = imported_plans(room, config.name, new_id)
+    plans = imported_plans(room, config.name, new_id, week)
     memory = imported_memory(room.state_text, config.thermostats)
     record = RoomRecord(plans, memory, is_heating_on=room.is_heating_on, is_scheduled=False)
     return ImportedRoom(config, record)
@@ -233,8 +248,12 @@ def import_day_options(inputs: Mapping[str, Any]) -> DayOptions:
         exceptions_calendar=inputs.get("exceptions") or None,
         holiday_calendar=inputs.get("holidays") or None,
         keyword_calendars=tuple(as_list(inputs.get("calendars"))),
-        keyword_rules=tuple(imported_rule(rule) for rule in as_list(inputs.get("rules"))),
     )
+
+
+def import_rules(inputs: Mapping[str, Any]) -> tuple[KeywordRule, ...]:
+    """The day script's keyword rules, in order."""
+    return tuple(imported_rule(rule) for rule in as_list(inputs.get("rules")))
 
 
 def import_exercise(inputs: Mapping[str, Any]) -> ExerciseSettings:

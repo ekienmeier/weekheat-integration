@@ -8,7 +8,7 @@ the frontend is next. This document
 says how the integration is built and why; the decisions behind it are in
 [decisions.md](decisions.md), the rules for the code in [coding-guidelines.md](coding-guidelines.md).
 
-**What Weekheat does** (plans, the week, working and free days, manual changes, windows, the room
+**What Weekheat does** (plans, the week, keywords and holidays, manual changes, windows, the room
 sensor, the heating switch, the valve exercise, Home Assistant restarts) is described in
 weekheat-card's [design.md](https://github.com/ekienmeier/weekheat-card/blob/main/docs/design.md).
 The integration keeps that behaviour (decisions.md, start, point 8); this document only describes
@@ -61,23 +61,28 @@ do and carries it out (writes, waits, timers). Nothing in `domain/` waits, write
 All dataclasses are frozen; temperatures are `float` in °C (names end in `_c`), times of day are
 minutes since midnight (`_minute`), durations carry their unit. Status: every module below is
 done (2026-12-14), with its tests in `tests/domain/`; the
-points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accepted).
+points marked *(Q n)* follow round 3 in [decisions.md](decisions.md) (all accepted). Round 12
+replaced the card's working and free days with day types, the home's week and keywords on plans
+(*Day types, the week and keywords* below).
 
 | Module | What it holds | From weekheat-card |
 |---|---|---|
 | `constants.py` | Off (5 °C), the range 5–30 °C, the plan step, the tolerances (`SAME_SETPOINT_C` 0.25, `SAME_WANTED_C` 0.05, `HEATING_MARGIN_C` 0.2), `BY_HAND_FROM_C` (10), the exercise's 30/5 °C, the limits and defaults of the window delay, margin and exercise wait, the room hold (10 min) and the settle time (30 s) *(Q 7)*, the weekdays | `constants.js`, the blueprints' variables |
 | `periods.py` | `Period` (start minute, temperature, Off; its `setpoint_c`), `PeriodProblem` (first, order, time, temperature); `period_problems`, `current_period` → `PeriodNow` (the period, the next one with another setpoint), `minute_of_day` | `periods.js` |
-| `plans.py` | `Plan` (id, name, periods: one list for every weekday, no gaps *(Q 1, Q 2)*), `Week` (plan id by weekday, free-day plan id), `RoomPlans`; `plan_for_day` (a plan the week lost: the room's first), `match_plan` and `name_key` (a day's plan name → the room's plan *(Q 3)*), the starter plans | `plans.js` |
+| `names.py` | `name_key` (names compared without case, accents, spaces and punctuation *(Q 3)*), `has_keyword` (a keyword as whole words of an event title) | new |
+| `week.py` | `DayType` (id, name), `HomeWeek` (the day types, a day type id by weekday; `type_of`, `named`), `default_week`, `week_for` (the card's workdays as a week), `WeekProblem`, `week_problems` | new |
+| `plans.py` | `Plan` (id, name, periods: one list for every weekday, no gaps *(Q 1, Q 2)*, keywords), `RoomWeek` (plan id by day type, holiday plan id, own plan id by weekday), `RoomPlans`; `PlanReason`, `PlanChoice`, `plan_choice` (exception → keyword → holiday → own weekday → day type; a plan that is gone: the room's first), `room_keywords`, the starter plans | `plans.js` |
+| `card_week.py` | `KeywordRule` (the card's and before round 12), `card_room_week` (a card room's week in the home's week: the plan most of a type's weekdays had, a tie to the free-day plan, the others the room's own weekdays), `with_rules` (rules as keywords on plans) | new |
 | `schedule.py` | `next_change(plans, week, days, now)`: the time and setpoint of the room's next change, across midnight and across days with 23 or 25 hours | `room-status.js` (the dial), new |
-| `exceptions.py` | `ExceptionDay` (free, plan name, note); `parse_exception`, `exception_title`, the working and free words | `exceptions.js`, the day script |
-| `days.py` | `DayKind` (plain, weekend, holiday, keyword, exception), `KeywordRule`, `CalendarEvent` (calendar, title, first and last day; `event_days` turns an all-day or timed event into them), `DaySettings`, `DaySources` (one date's Workday answer and the events read), `Day`; `decide_day` in the order exception → weekend → holiday → keyword → plain, each missing source left out | `weekheat_day.yaml` |
+| `exceptions.py` | `ExceptionKind` (week, holiday, day type, plan), `ExceptionDay` (kind, name, note); `parse_exception` (also the card's titles), `exception_title` | `exceptions.js`, the day script |
+| `days.py` | `DayKind` (normal, holiday, keyword, exception), `CalendarEvent` (calendar, title, first and last day; `event_days` turns an all-day or timed event into them), `DaySettings` (the week, Workday's weekdays, the calendars, every room's keywords), `DaySources` (one date's Workday answer and the events read), `Day` (its day type, exception, holiday, the keyword calendars' titles); `decide_day`, each missing source left out | `weekheat_day.yaml` |
 | `room.py` | `RoomConfig` (name, thermostats, windows with the delay, room sensor with the margin), `ThermostatReading` (reachable, off, setpoint, temperature, heating), `RoomReadings` (the thermostats, windows open since, room temperature, heating switch, schedule switch, now) | `room.js` |
 | `control/` | The room automation's run, split by mode: `memory.py` (`RoomMemory`: the setpoint last applied and the one saved per thermostat *(Q 4)*, valves held closed, the room sensor's last switch; `Write`, `RoomRun`, `confirm_write` for a thermostat that reported its new setpoint), `context.py` (`RunCause`, `RunContext`), `modes.py` (`RunMode`: skip, off, open, hold, room_sensor, restore, plan, close; `run_mode`), `plan.py`, `windows.py`, `held.py`, `room_sensor.py` (the writes of each mode), `run.py` (`decide_run(config, memory, readings, wanted, cause)` → `RoomRun`: mode, writes (late after a restart *(Q 8)*), the memory after) | `weekheat_room.yaml` |
 | `manual.py` | `set_room_setpoint` (a manual change for all the room's thermostats; `HeatingOffError` while the heating is off) and `back_to_plan`, also while a window or the room sensor holds the room *(Q 6)* → `ManualChange` | new |
 | `status.py` | `RoomState` (the status sensor's values, in their order *(Q 5)*), `Activity` (running, paused, exercise), `StatusInput`, `RoomStatus` (state, setpoint shown, room temperature, heating, manual, unreachable thermostats); `room_status`, `is_heating` | `room-status.js`, `thermostat-status.js` |
 | `report.py` | `Reason` (the logbook texts' keys), `RunReport`; `run_reason`, `run_report`: why a run wrote, with the plan and the start of its period | the room automation's logbook messages |
 | `exercise.py` | `ExerciseSettings` (weekday, minute, wait); `next_exercise`, `exercise_plan` → `ExercisePlan` (the reachable thermostats with what to give back, the `ExerciseStep`s 30, 5, 30, 5 °C) | `weekheat_exercise.yaml`, the room automation |
-| `day_label.py` | `DayType` (working, free), `DayReason` (the reasons' text keys), `DayLabel`; `day_label`: how a decided day is shown on the home device and in the calendar (2026-12-15) | the day script's reasons |
+| `day_label.py` | `DayReason` (normal, holiday, keyword, exception), `DayLabel` (reason, words, the day type's name); `day_label`: how a decided day is shown on the home device and in the calendar | the day script's reasons |
 
 Left out on purpose: the schedule helpers' blocks, the state helper's size, its fingerprint `_th`
 *(Q 4)*, slugs and entity ids of plans *(Q 3)*, the blueprints' versions: they exist only because
@@ -86,6 +91,19 @@ the card keeps its data in helpers and blueprints. The frontend's display logic 
 
 The tests mirror the blueprint tests' scenarios one by one (`tests/domain/`), with the time passed
 in; the same scenarios run once more against the runtime in Home Assistant's test harness.
+
+**Day types, the week and keywords** (round 12, built 2026-12-15). The day is no longer decided
+once for the home as a working or free day. The home has day types and a week (`HomeWeek`: which
+day type each weekday is); `decide_day` only finds what is special about a date: its exception,
+whether it is a holiday (the holiday calendar has an event, or Workday says no on one of its
+working weekdays), the titles of the keyword calendars' events, and from these the home-wide
+`DayKind` the home device shows (exception → keyword, if any room's keyword is in a title →
+holiday → normal). Each room then picks its own plan (`plan_choice`): the exception's (*Wie die
+Woche* skips keywords and holidays, *Feiertag* is the holiday plan, *Tag: X* the plan for day
+type X, *Plan: X* the plan of that name, if the room has one), else its first plan with a keyword
+in a title, else its holiday plan, else its own plan for the weekday, else its plan for the
+weekday's day type. The runtime's `DayKeeper` decides the days with the store's week and every
+room's keywords, and decides again after plans or the week are saved.
 
 ### Storage
 
@@ -96,19 +114,22 @@ marked *(R n)* follow round 4 in [decisions.md](decisions.md)):
 |---|---|---|
 | The day settings, the valve exercise | the config entry's options | *Configure* |
 | A room's name, thermostats, windows with the delay, room sensor with the margin | the room's sub-entry data | *+ Add room*, *Reconfigure* |
-| A room's plans, week and free-day plan | Weekheat's store, by the room's sub-entry id *(R 1, R 4, R 5)* | the frontend |
+| A room's plans (with their keywords) and week (a plan per day type, the holiday plan, its own weekdays) | Weekheat's store, by the room's sub-entry id *(R 1, R 4, R 5)* | the frontend |
+| The home's week (day types, a day type per weekday) | the same store (round 12) | the frontend |
 | A room's memory (`RoomMemory`), its heating switch and its switch *Zeitplan* | the same store *(R 2, R 3)* | the runtime |
 
-The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1.2, written
+The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1.3, written
 atomically; 1.2 added the rooms' order, round 8, point 1, which a 1.1 store gets from its rooms as
-they were stored). `storage/` turns its JSON into the domain's dataclasses and back in one place
+they were stored; 1.3 the home's week, round 12, point 10: an older store gets *Wochentag* (Monday
+to Friday) and *Wochenende*, named in Home Assistant's language, and each room its week through
+`card_room_week`). `storage/` turns its JSON into the domain's dataclasses and back in one place
 (guideline A5) and migrates older versions (H9):
 
 | Module | What it holds |
 |---|---|
-| `storage/codec.py` | JSON ↔ `Period`, `Plan`, `Week`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*); `plans_revision` (a hash of a room's plans, so a save from an old copy is noticed); the migration from 1.1 |
+| `storage/codec.py` | JSON ↔ `Period`, `Plan`, `RoomWeek`, `HomeWeek`, `RoomMemory`; `RoomRecord` (plans, week, memory, heating switch, *Zeitplan*); `plans_revision` and `week_revision` (hashes, so a save from an old copy is noticed); the migrations from 1.1 and 1.2 |
 | `storage/store.py` | `WeekheatStore`: load (with migrations), the records by room in their order (`async_set_order`), save (at once after an edit, delayed after a run *(R 2)*), remove a room's record with its sub-entry *(R 7)* |
-| `storage/settings.py` | The config entry's options ↔ `DayOptions` (the day settings with the Workday sensor; `day_settings` adds its workdays) and `ExerciseSettings`; a sub-entry's title and data ↔ `RoomConfig` |
+| `storage/settings.py` | The config entry's options ↔ `DayOptions` (the day settings with the Workday sensor; `day_settings` adds its workdays, the home's week and the rooms' keywords) and `ExerciseSettings`; the keyword rules options held before round 12 (`legacy_rules`, moved onto the plans when Weekheat starts and then dropped); a sub-entry's title and data ↔ `RoomConfig` |
 | `storage/card_import.py` | weekheat-card's rooms → `ImportedRoom` (a `RoomConfig` and a paused record): the room automation's inputs, its schedule helpers (Monday's blocks, gaps filled, temperatures limited to 5–30 °C), its state helper (by the card's fingerprint), the day script's and the exercise's inputs *(R 6)*; `CardImportError` for a room without a plan found. Pure: the runtime reads Home Assistant and passes what it found |
 
 ### Runtime
@@ -182,13 +203,14 @@ room changed (`RoomRunner.add_listener`), so none of them polls.
 The home device "Weekheat" (a service device on the entry itself, no sub-entry) shows the days
 (round 2, points 6 and 7), from the day keeper, updated whenever a decision changes:
 
-- ***Heute*** and ***Morgen*** (enum sensors: working day or free day) and ***Grund heute*** and
-  ***Grund morgen***: the holiday's name, an exception's note or the title of the event a keyword
-  was found in; without such words, the rule's text ("Wochentag", "Wochenende", "Feiertag",
-  "Ausnahme"). `domain/day_label.py` picks what is shown, `runtime/texts.py` words it.
+- ***Heute*** and ***Morgen*** (enum sensors: normal, holiday, keyword, exception; round 12,
+  point 8) and ***Grund heute*** and ***Grund morgen***: the day type's name on a normal day, the
+  holiday's name, the title of the event a keyword was found in, or an exception's note; without
+  such words, the reason's text ("Feiertag", "Ausnahme"). `domain/day_label.py` picks what is
+  shown, `runtime/texts.py` words it. Each room's *Plan heute* says what the room does.
 - **The calendar "Weekheat"** (`calendar.weekheat`): the decided days (today and the next 13) as
-  all-day events, "Freier Tag · Christtag", "Werktag · Homeoffice" (a keyword's plan), "Werktag"
-  for an ordinary weekday. Read-only.
+  all-day events, "Wochentag" on a normal day, "Feiertag · Christtag", "Stichwort · Mama krank",
+  "Ausnahme · Arzt". Read-only.
 
 ***Download diagnostics*** on the integration gives the options, the decided days and every room;
 on a room's device, that room (its configuration, stored record, what it shows now, its last run
@@ -273,9 +295,10 @@ the user (round 1, point 7):
 
 | Command | Who | What |
 |---|---|---|
-| `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), whether the user is an administrator |
+| `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), exceptions and each room's plan and reason, the home's week with its revision, whether the user is an administrator |
 | `weekheat/plans/save` | administrators | A room's plans and week as a whole, with the revision it was edited from; refused if the room was saved meanwhile, or if a plan breaks `period_problems` |
-| `weekheat/exception/set` | everyone | Sets or removes the exception of a date (working day, free day, a plan name, with a note); Weekheat writes the event in the exceptions calendar (`exception_title`) and decides the days again |
+| `weekheat/week/save` | administrators | The home's week (day types, a day type per weekday), with the revision it was edited from; each room gets its plan of the first day type for a new one (`runtime/week_writer.py`), then every room runs; refused if saved meanwhile or if `week_problems` finds anything |
+| `weekheat/exception/set` | everyone | Sets or removes the exception of a date (its kind: like the week, a holiday, a day type, or a plan; a name; a note); Weekheat writes the event in the exceptions calendar (`exception_title`) and decides the days again |
 | `weekheat/rooms/order` | administrators | The rooms' order, naming every room once (round 8, point 1) |
 
 As built (`api/`): `__init__.py` registers the commands in `async_setup` (the one place a surface
@@ -289,7 +312,8 @@ domain's `RoomStatus`, its plans the store's `PlansJson`); `snapshot.py` builds 
 while it is unloaded); `commands.py` checks each message (`probatio` schemas) and answers with an
 error code the frontend translates: `not_running`, `unknown_room`, `plans_changed`, `plans_invalid`
 (the message lists `plan_check.py`'s problems: no plan, a plan without a name, two plans with the
-same name or id, invalid periods, a week or free-day plan naming no plan), `invalid_order`,
+same name or id, invalid periods, an empty keyword, a week or holiday plan naming no plan),
+`week_changed`, `week_invalid`, `invalid_order`,
 `no_calendar`, `read_only`, `several_days`, and Home Assistant's `unauthorized` for a user who is
 no administrator (H8). `tests/api/test_snapshot.py` writes an example snapshot to
 `frontend/tests/fixtures/snapshot.json` and fails when it changed, so a changed shape is committed
@@ -332,20 +356,23 @@ with •), where the plan is used, its day chart (`views/chart.js`: bars by temp
 hatched, a line at the time now on today's plan) and its period list (`views/periods.js`); every
 user sees them. Administrators edit: a bar or row opens the period's editor (start, − and +, Off,
 delete; the first period always starts at 00:00), *+ Zeitraum* adds one an hour after the last,
-a plan is renamed, deleted (a plan the week uses cannot be; the first press asks) or added as a
-copy of any room's plan (`views/plan-form.js`, a new ULID made in the browser). *Woche*
-(`views/week.js`) chooses each weekday's plan and the free days'; a weekday the week does not name
-uses the room's first plan, as `domain/plans.py` decides. A room's plans and week are one draft
+a plan is renamed, deleted (a plan the room's week or holidays use cannot be; the first press
+asks) or added as a copy of any room's plan (`views/plan-form.js`, a new ULID made in the
+browser); its keywords are chips (`views/keywords.js`: × removes one, a field adds one). *Woche*
+(`views/week.js`) chooses the room's plan for each day type and for holidays, and its own plan for
+single weekdays (*Wie die Woche: <plan>* goes back); a plan that is gone falls back to the room's
+first, as `domain/plans.py` decides. A room's plans and week are one draft
 (`state/drafts.js`, the edits pure functions in `domain/plan-edit.js`), saved at once with
 `weekheat/plans/save` and the revision it was edited from; the save bar names what stops it from
 being saved (`domain/plans.js`, the same problems as `plan_check.py`, which checks again), a save
 refused because the room was saved meanwhile keeps the draft and says so, and a saved draft keeps
 showing until the snapshot has its revision. Weekheat's error codes have the page's own words.
 
-As built (step 5): each day of the day list is a button that opens its exception form
-(`views/day-form.js`, `state/actions/days.js`), filled in with the day's exception: *Wie die Regeln
-entscheiden* (no exception), *Werktag*, *Freier Tag*, or *Plan: <name>* for every room's plan names
-(each once, compared as names are), and a note. Saving sends `weekheat/exception/set` (every user);
+As built (step 5, round 12): each day of the day list shows its day type and what makes it special,
+and is a button that opens each room's plan that day with the reason, and its exception form
+(`views/day-form.js`, `state/actions/days.js`), filled in with the day's exception: *Keine
+Ausnahme*, *Wie die Woche*, *Wie ein Feiertag*, *Wie ein <day type>* for each day type, or *Plan:
+<name>* for every room's plan names (each once, compared as names are), and a note. Saving sends `weekheat/exception/set` (every user);
 Weekheat writes the calendar event and decides the days again, and the next snapshot shows the day
 marked ✎. A missing or read-only exceptions calendar and an exception over several days are
 refused with the page's own words.
@@ -404,11 +431,12 @@ here first.
 | plan | Plan | A named day plan of a room: periods covering 00:00–24:00 |
 | period | Periode | Part of a plan: a start time and a temperature, or Off |
 | Off | Aus | 5 °C, never HVAC off (frost protection stays) |
-| week | Woche | Which plan a working day uses on each weekday |
-| free-day plan | Plan für freie Tage | The plan every free day uses |
-| working day, free day | Werktag, Freier Tag | The day decision, once for the whole home |
+| day type | Tagtyp | A kind of day of the home's week, e.g. *Wochentag*, *Wochenende*, *Kurzer Schultag* |
+| week (home) | Woche | Which day type each weekday is, once for the whole home |
+| week (room) | Woche | A room's plan for each day type and for holidays, and its own plan for single weekdays |
+| holiday | Feiertag | A day the holiday calendar or Workday names; rooms use their holiday plan |
 | exception | Ausnahme | A day set by hand in the exceptions calendar |
-| keyword rule | Stichwort | A calendar keyword that makes a day free or names a plan |
+| keyword | Stichwort | A word on a plan: a day whose keyword calendars have it uses that plan |
 | manual change | Manuell | A setpoint set by hand; it holds until the next period |
 | heating switch | Heizung | A room's heat/off; off means 5 °C |
 | window | Fenster | A window or door contact; open (after the delay) means 5 °C |
@@ -429,7 +457,7 @@ here first.
   |---|---|---|
   | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime: `tests/runtime/test_room_runs.py` |
   | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime: windows, changed and unavailable thermostats in `tests/runtime/test_room_runs.py`, the room sensor open |
-  | `test_plan_names.py` | the plan a day uses (week, free day, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime: holiday, exception, keyword in `tests/runtime/test_room_runs.py` |
+  | `test_plan_names.py` | the plan a day uses (week, day types, holidays, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime: holiday, exception, keyword in `tests/runtime/test_room_runs.py` |
   | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime: `tests/runtime/test_exercise.py` (*Run now*, the waits, giving back) |
 
 - Checks against a running Home Assistant use the test instance in Docker, never the live one

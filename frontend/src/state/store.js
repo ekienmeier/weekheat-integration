@@ -24,14 +24,15 @@
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {DayForm | null} day the exception form of a day
  * @property {boolean} arranging the rooms are being reordered (*Anordnen*)
+ * @property {boolean} editingWeek the home's week is being edited
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
  */
 
 /**
  * @typedef {object} DayForm The exception form of a day.
  * @property {string} date the day, ISO 8601
- * @property {string} pick what it is made: 'auto' (as the rules decide), 'working', 'free', or
- *   'plan:<name>' (a working day with that plan)
+ * @property {string} pick what it is made: 'auto' (no exception), 'week' (as the week says),
+ *   'holiday' (like a holiday), 'type:<name>' (like that day type) or 'plan:<name>' (that plan)
  * @property {string} note the exception's note
  */
 
@@ -40,6 +41,14 @@
  * @property {string} revision the revision they were edited from, sent back when saving
  * @property {import('../api/messages.js').PlansJson} plans the edited plans and week
  * @property {string | null} savedAs the revision they were saved as; the draft shows until the
+ *   snapshot has it
+ */
+
+/**
+ * @typedef {object} WeekDraft The home's week being edited.
+ * @property {string} revision the revision it was edited from, sent back when saving
+ * @property {import('../api/messages.js').WeekJson} week the edited week
+ * @property {string | null} savedAs the revision it was saved as; the draft shows until the
  *   snapshot has it
  */
 
@@ -57,8 +66,9 @@
  * @property {Setting | null} pending the setpoint waiting to be written, or just written
  * @property {Setting | null} drag where the dial is being dragged to
  * @property {Record<string, Draft>} drafts the plans and weeks being edited, by room id
- * @property {string | null} saving the room whose plans, or the day whose exception, is being
- *   saved
+ * @property {WeekDraft | null} week the home's week being edited
+ * @property {string | null} saving the room whose plans, the day whose exception, or 'week'
+ *   (the home's week) is being saved
  * @property {string[] | null} order the rooms' order just sent, shown until the snapshot has it
  * @property {Message | null} message why the last action failed
  */
@@ -72,10 +82,11 @@ function emptyState() {
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, arranging: false, confirming: null },
+    ui: { ...ui, adding: null, day: null, arranging: false, editingWeek: false, confirming: null },
     pending: null,
     drag: null,
     drafts: {},
+    week: null,
     saving: null,
     order: null,
     message: null,
@@ -120,8 +131,8 @@ export class Store {
   }
 
   /**
-   * A new snapshot: it replaces the last one and clears an error. A saved draft and a sent order
-   * go once the snapshot has them.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft, a saved week and
+   * a sent order go once the snapshot has them.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
@@ -131,7 +142,10 @@ export class Store {
     );
     const ids = snapshot.rooms.map((room) => room.id).join();
     const order = this.state.order?.join() === ids ? null : this.state.order;
-    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept), order });
+    const { week } = this.state;
+    const weekKept = week?.savedAs && week.savedAs === snapshot.week_revision ? null : week;
+    const drafts = Object.fromEntries(kept);
+    this.update({ snapshot, error: null, drafts, week: weekKept, order });
   }
 
   /**

@@ -15,9 +15,10 @@ from custom_components.weekheat.domain.control.memory import (
     confirm_write,
 )
 from custom_components.weekheat.domain.periods import Period
-from custom_components.weekheat.domain.plans import STARTER_FREE_DAY, Plan, RoomPlans, Week
+from custom_components.weekheat.domain.plans import STARTER_FREE_DAY, Plan, RoomPlans
 from custom_components.weekheat.domain.room import ThermostatReading
 
+from .homes import room_week
 from .room_sim import STARTER, A, B, SimRoom
 
 
@@ -26,7 +27,7 @@ def plans_with(
 ) -> RoomPlans:
     """The starter plans with another working-day plan (and free-day plan)."""
     plans = (Plan("werktag", "Werktag", working_day), Plan("frei", "Freier Tag", free_day))
-    return RoomPlans(plans, Week({}, free_day_plan_id="frei"))
+    return RoomPlans(plans, room_week("werktag", "frei"))
 
 
 def test_a_period_boundary_writes_the_new_temperature() -> None:

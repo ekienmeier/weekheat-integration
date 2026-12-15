@@ -96,7 +96,8 @@
                 "start": "22:00",
                 "off": true
               }
-            ]
+            ],
+            "keywords": []
           },
           {
             "id": "frei",
@@ -126,141 +127,286 @@
                 "start": "22:30",
                 "off": true
               }
+            ],
+            "keywords": [
+              "schulfrei"
             ]
           }
         ],
-        "week": {},
-        "free_day": "frei"
+        "day_types": {
+          "wt": "werktag",
+          "we": "frei"
+        },
+        "holiday": "frei",
+        "own_weekdays": {}
       },
-      "revision": "99c88f0918552431"
+      "revision": "3287f6133c38b9f0"
     }
   ],
   "days": [
     {
       "date": "2026-11-16",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-17",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "exception",
+        "words": "Arzt",
+        "day_type": "Wochentag"
+      },
+      "exception": {
+        "kind": "plan",
+        "name": "Homeoffice",
+        "note": "Arzt"
+      },
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-18",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "keyword",
+        "words": "Schulfrei",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "frei",
+          "reason": "keyword",
+          "keyword": "schulfrei"
+        }
+      ]
     },
     {
       "date": "2026-11-19",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-20",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-21",
       "label": {
-        "day_type": "free_day",
-        "reason": "reason_weekend",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochenende",
+        "day_type": "Wochenende"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "frei",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-22",
       "label": {
-        "day_type": "free_day",
-        "reason": "reason_weekend",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochenende",
+        "day_type": "Wochenende"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "frei",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-23",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-24",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-25",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-26",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-27",
       "label": {
-        "day_type": "working_day",
-        "reason": "reason_weekday",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochentag",
+        "day_type": "Wochentag"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "werktag",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-28",
       "label": {
-        "day_type": "free_day",
-        "reason": "reason_weekend",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochenende",
+        "day_type": "Wochenende"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "frei",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     },
     {
       "date": "2026-11-29",
       "label": {
-        "day_type": "free_day",
-        "reason": "reason_weekend",
-        "words": null,
-        "plan_name": null
-      }
+        "reason": "normal",
+        "words": "Wochenende",
+        "day_type": "Wochenende"
+      },
+      "exception": null,
+      "rooms": [
+        {
+          "room_id": "bad",
+          "plan_id": "frei",
+          "reason": "day_type",
+          "keyword": null
+        }
+      ]
     }
-  ]
+  ],
+  "week": {
+    "day_types": [
+      {
+        "id": "wt",
+        "name": "Wochentag"
+      },
+      {
+        "id": "we",
+        "name": "Wochenende"
+      }
+    ],
+    "weekdays": {
+      "mon": "wt",
+      "tue": "wt",
+      "wed": "wt",
+      "thu": "wt",
+      "fri": "wt",
+      "sat": "we",
+      "sun": "we"
+    }
+  },
+  "week_revision": "89b73e3b5669fceb"
 }

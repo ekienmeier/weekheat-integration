@@ -13,15 +13,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.translation import async_get_translations
 
 from ..const import DOMAIN
-from ..domain.day_label import DayLabel, DayReason, DayType
+from ..domain.day_label import DayLabel, DayReason
 
 TEXT_PREFIX: Final = f"component.{DOMAIN}.common."  # the keys of Weekheat's `common` texts
 DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decimals
-PLAN_WORKING_DAY: Final = "plan_working_day"  # "Werktag": a working day, and its starter plan
-PLAN_FREE_DAY: Final = "plan_free_day"  # "Freier Tag": a free day, and its starter plan
-SUMMARY_SEPARATOR: Final = " · "  # between a calendar event's parts, "Freier Tag · Christtag"
-# The text of each type of day.
-DAY_TYPE_TEXTS: Final = {DayType.WORKING: PLAN_WORKING_DAY, DayType.FREE: PLAN_FREE_DAY}
+PLAN_WORKING_DAY: Final = "plan_working_day"  # "Werktag": a new room's plan for the first day type
+PLAN_FREE_DAY: Final = "plan_free_day"  # "Wochenende": a new room's plan for the other day types
+DAY_TYPE_WEEKDAY: Final = "day_type_weekday"  # "Wochentag": a new home's day type for Mon to Fri
+DAY_TYPE_WEEKEND: Final = "day_type_weekend"  # "Wochenende": a new home's day type for Sat, Sun
+REASON_PREFIX: Final = "reason_"  # a reason's text key is this and the reason, "reason_holiday"
+SUMMARY_SEPARATOR: Final = " · "  # between a calendar event's parts, "Feiertag · Christtag"
 
 
 @dataclass(frozen=True)
@@ -45,16 +46,21 @@ async def async_texts(hass: HomeAssistant) -> Texts:
     return Texts(await async_get_translations(hass, language, "common", {DOMAIN}))
 
 
+def type_names(texts: Texts) -> tuple[str, str]:
+    """The names of a new home's two day types (Monday to Friday, Saturday and Sunday)."""
+    return texts.text(DAY_TYPE_WEEKDAY), texts.text(DAY_TYPE_WEEKEND)
+
+
 def reason_text(texts: Texts, label: DayLabel) -> str:
-    """Why a day is what it is: the calendars' words, else the rule's text ("Wochenende")."""
-    return label.words or texts.text(label.reason)
+    """Why a day is what it is: its words (the day type, the holiday's name, the event's title,
+    the exception's note), else the reason's text ("Feiertag")."""
+    return label.words or texts.text(REASON_PREFIX + label.reason)
 
 
 def day_summary(texts: Texts, label: DayLabel) -> str:
-    """A day as a calendar event: "Freier Tag · Christtag", "Werktag · Homeoffice" (the plan a
-    keyword names), "Werktag" for an ordinary weekday."""
-    detail = label.plan_name
-    if detail is None and label.reason is not DayReason.WEEKDAY:
-        detail = reason_text(texts, label)
-    parts = [texts.text(DAY_TYPE_TEXTS[label.day_type]), *filter(None, [detail])]
+    """A day as a calendar event: "Wochentag" for a normal day, "Feiertag · Christtag",
+    "Stichwort · Mama krank", "Ausnahme · Brückentag"."""
+    if label.reason is DayReason.NORMAL:
+        return label.words or label.day_type
+    parts = [texts.text(REASON_PREFIX + label.reason), *filter(None, [label.words])]
     return SUMMARY_SEPARATOR.join(parts)
