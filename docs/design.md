@@ -234,8 +234,10 @@ blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state he
 
 ### Frontend (planned)
 
-Status: planned 2026-12-15; the points marked *(W n)* are round 7's questions in
-[decisions.md](decisions.md), still open. What round 1 already fixed: a "Weekheat" page in the
+Status: planned 2026-12-15; the points marked *(W n)* follow round 7 in
+[decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered). Before any
+frontend code: round 8 (how rooms are reordered, the frontend's coding guidelines, drafted in
+section 7 of [coding-guidelines.md](coding-guidelines.md)). What round 1 already fixed: a "Weekheat" page in the
 sidebar for every user (all rooms, the day list with the exceptions, the plan and week editors for
 administrators), a room card for dashboards, no settings page (its links lead to Devices &
 services), one install for everything, and a start from a copy of weekheat-card's code.
@@ -269,7 +271,9 @@ blueprints and helpers (`ha/blueprints`, `directory`, `helpers`, `rooms-admin`, 
 setup and settings views, their banners); `ha/` becomes one gateway over the commands above.
 
 **The page** *(W 5, W 6, W 8)*: the rooms as collapsible rows as on the card (control, *Plan*,
-*Woche*), then the days. A room's *Einstellungen* link opens its device in Devices & services.
+*Woche*), in an order Weekheat stores and that can be changed (round 8, point 1), then the next 14
+days (the runtime decides 14 instead of 8). A room's *Einstellungen* link opens its device in
+Devices & services.
 
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.

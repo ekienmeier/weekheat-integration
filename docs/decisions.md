@@ -307,60 +307,100 @@ All ten suggestions accepted. The plan is in [design.md](design.md), *Code → S
     point 2 says "after asking", and deleting another integration's helpers is not something an
     integration can do cleanly; a list is safe and enough for a handful of items.
 
-## Open questions
+## 2026-12-15: The frontend (round 7)
 
-### The frontend (round 7)
-
-The plan is in [design.md](design.md), *Code → Frontend (planned)*. Each point has a suggestion.
+All ten suggestions accepted, point 6 changed: rooms can be reordered from the start. The plan is
+in [design.md](design.md), *Code → Frontend (planned)*.
 
 1. **Loading.** One bundle in the integration, served by it: the sidebar page "Weekheat"
    (`/weekheat`, icon `mdi:radiator`, for every user) and, loaded on every page, the room card, so
-   no dashboard resource has to be added. *Suggestion: so.* Why: one install brings everything
+   no dashboard resource has to be added. *Accepted.* Why: one install brings everything
    (round 1, point 3), and an update of the integration updates the frontend with it.
 2. **One snapshot from Weekheat.** The frontend subscribes to one WebSocket command and gets
    everything it shows (rooms with their status, next change and today's plan; plans and week; the
    decided days with their labels), sent again whenever something changes. It decides nothing the
-   runtime decides. *Suggestion: so.* Why: one truth for the entities, the page and the card
+   runtime decides. *Accepted.* Why: one truth for the entities, the page and the card
    (guideline D3); the card's room directory, its reading of automations and its own day decision
    all end.
 3. **Writing.** The room's setpoint, heat/off, *Zurück zum Plan*, *Zeitplan* and one thermostat on
    its own go through Home Assistant's actions on the entities (every user). Plans and the week go
    through `weekheat/plans/save` (administrators), saved per room as a whole and refused if someone
    saved the room meanwhile. Exceptions go through `weekheat/exception/set` (every user): Weekheat
-   writes the calendar event itself and decides the days again at once. *Suggestion: so.* Why: the
+   writes the calendar event itself and decides the days again at once. *Accepted.* Why: the
    rights stay as today (round 1, point 7), the title format lives in one place
    (`domain/exceptions.py`), and an exception shows on the page and the sensors within a second
-   instead of at the next 15-minute decision.
+   instead of at the next 15-minute decision. *Follow-up* (the owner): the administrator-only rule
+   for plans and the week should go later, after its consequences are thought through (see
+   *Later*).
 4. **What is copied from weekheat-card.** Its domain code for editing (periods, plans, dial,
    picker, time and number formatting), the texts, the store and drafts, and the views (control,
    dial, slider, plan chart and periods, week, days, picker). Left behind: everything for the
    blueprints and helpers (room setup, settings, room directory, their banners). The copy keeps the
-   card's look. *Suggestion: so.* Why: the card's UI is tested and in daily use; what is left
+   card's look. *Accepted.* Why: the card's UI is tested and in daily use; what is left
    behind is now done by Devices & services.
 5. **The page:** the rooms as collapsible rows (as on the card: the room's control, *Plan*, *Woche*),
    then the day list. Settings are a link per room to its device in Devices & services, and one to
-   Weekheat's *Configure*. *Suggestion: so.* Why: the card's layout, without the settings that moved
+   Weekheat's *Configure*. *Accepted.* Why: the card's layout, without the settings that moved
    to Home Assistant's forms (round 1, point 6).
-6. **Room order:** by name. *Suggestion: so, and a way to reorder later if four rooms ever need
-   it.* Why: Home Assistant has no order for sub-entries, and the card's order came from its YAML,
+6. **Room order:** by name. *Changed* (the owner): rooms can be reordered from the start, see
+   round 8, point 1. Why of the suggestion: Home Assistant has no order for sub-entries, and the card's order came from its YAML,
    which no longer exists.
 7. **The room card** (`custom:weekheat-room-card`): one option, the room (picked in the card
    editor); it shows the room's control (dial, or sliders as a card option), status and *Zurück zum
    Plan*, and today's plan chart; plans are edited only on the page (a link "Plan" opens the page at
-   that room). *Suggestion: so.* Why: a card per room for each room's dashboard section (round 1,
+   that room). *Accepted.* Why: a card per room for each room's dashboard section (round 1,
    point 4), small enough for a section; editing belongs on the page.
 8. **Days ahead: 14** in the day list, as on the card (today and the next 13), with an exception
-   set by tapping a day. The runtime decides 14 days instead of 8. *Suggestion: so.* Why: the
+   set by tapping a day. The runtime decides 14 days instead of 8. *Accepted.* Why: the
    card's users know two weeks; deciding 6 more days costs one longer calendar read every 15
    minutes.
 9. **Build and tests:** pnpm, esbuild and Lit as in the card; `node --test` for the frontend's
    domain and state (domain at least 90 %); the built bundle committed and checked by
    `tools/check.sh` and CI (which gets Node 22 and pnpm); a Playwright run against the test instance
-   for the page and the card, by hand before each release. *Suggestion: so.* Why: the card's
+   for the page and the card, by hand before each release. *Accepted.* Why: the card's
    proven setup and guidelines F1–F8; the browser run needs the test instance, which CI does not
    have.
 10. **Order of work:** the WebSocket commands and the snapshot (Python, tested) first; then the
     page with the rooms and the day list; then the plan and week editors; then the room card. The
     live Home Assistant is switched over only after you tried everything in the test instance, room
-    by room, the bedroom first (round 1, point 9). *Suggestion: so.* Why: each step is usable on
+    by room, the bedroom first (round 1, point 9). *Accepted.* Why: each step is usable on
     its own, and the switch-over gets its own short plan when the frontend is done.
+
+## Later
+
+- **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
+  administrators only (round 1, point 7). To think through before changing it: Home Assistant lets
+  every user call every action anyway (set any thermostat, turn an automation off), so the rule
+  protects against mistakes rather than against people; but a plan change lasts, affects a room
+  every day and is easy to miss, unlike a setpoint that ends at the next period. Ideas to weigh:
+  the logbook naming who changed a plan, an undo of the last plan change, a per-user setting.
+
+## Open questions
+
+### Reordering and the frontend's coding guidelines (round 8)
+
+1. **Reordering rooms.** Weekheat stores the order of its rooms (a list of room ids, new rooms at
+   the end). On the page, an administrator switches to *Anordnen* and moves a room with up and down
+   buttons; the page, the room card's room picker and the snapshot all use this order. Dragging
+   can be added later. *Suggestion: so.* Why: buttons work with a keyboard, a screen reader and a
+   touch screen, and WCAG 2.2 (criterion 2.5.7) asks for a way without dragging anyway; who may
+   reorder follows the rights decision in *Later*.
+2. **The frontend's guidelines.** Section 7 of [coding-guidelines.md](coding-guidelines.md) is
+   rewritten as a draft (marked *draft*): weekheat-card's JavaScript, card, security,
+   accessibility and text rules, plus new ones for Lit elements, the sidebar panel, the WebSocket
+   contract between Python and JavaScript, a bundle that is loaded twice and a bundle the browser
+   still has from before an update; T7 and T8 for the frontend's tests; the tools in *Tools*.
+   *Suggestion: adopt the draft.* Why: the Python rules were adopted before the first line of
+   Python; the frontend gets the same before its first line.
+3. **Stricter types than the card:** `tsc --checkJs` with `strict: true` (the card has `false`);
+   the copied code gets its types fixed as it is copied. *Suggestion: so.* Why: the frontend now
+   handles data from a contract (round 7, point 2), where a missing field should fail the check,
+   not the page.
+4. **Lit linting:** `eslint-plugin-lit`, `eslint-plugin-wc` and `eslint-plugin-lit-a11y` besides
+   the card's ESLint setup. *Suggestion: so.* Why: they catch Lit's own mistakes (bindings,
+   reserved names, elements defined twice) and accessibility mistakes in templates that the card's
+   rules cannot see; all through pnpm with the one-week rule.
+5. **Where the frontend lives:** `package.json` at the repository's root, the sources in
+   `frontend/src/`, the tests in `frontend/tests/`, the bundle built to
+   `custom_components/weekheat/frontend/weekheat.js` (committed). *Suggestion: so.* Why: the
+   integration folder holds only what Home Assistant loads; one `tools/check.sh` runs both sides.

@@ -110,16 +110,30 @@ When rules conflict: the safety of the heating first, then correctness, then rea
 
 ## 7 · Frontend
 
+**Draft** (decisions.md, round 8, point 2): written 2026-12-15, not adopted yet. Until it is, F1–F8
+as adopted on 2026-12-14 apply (the same rules in shorter form). The frontend is the sidebar page
+and the room card in `frontend/src/`, written in JavaScript with JSDoc types, [Lit](https://lit.dev)
+for the elements, bundled by esbuild into `custom_components/weekheat/frontend/weekheat.js`. It
+starts from weekheat-card's code, whose guidelines these rules continue.
+
 | ID | Rule | Checked |
 |----|------|---------|
-| F1 | Prettier formats all JavaScript (100 columns, 2 spaces, single quotes, semicolons, trailing commas); one statement per line; no nested ternaries. | [lint] Prettier, ESLint |
-| F2 | ES2022 modules; `const` unless reassigned, never `var`; `===` (`== null` only for null-or-undefined); every promise awaited or returned, or given a `.catch` with a comment. | [lint] ESLint |
-| F3 | **Markup only through Lit's `html` tag**; no `innerHTML`; values in CSS selectors through `CSS.escape`. Everything from Home Assistant (names, ids, calendar titles) is untrusted data. | [lint] `eslint-plugin-no-unsanitized`; [review] |
-| F4 | Every subscription and timer stops when the element leaves the page and starts again when it returns; `set hass` stays cheap (render again only when something shown changed). | [review] |
-| F5 | Colours from Home Assistant's theme variables (fixed colours only as fallbacks); the native look of Home Assistant where it has one. | [review] |
-| F6 | **Accessibility** to [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA: everything clickable is a `<button>` or a form control, icon-only controls have an `aria-label`, the dial follows the [WAI-ARIA slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/), colour is never the only sign of a state, touch targets at least 24 × 24 px (44 preferred). | [review] |
-| F7 | Texts go through one lookup with placeholders (`{margin}`), never `.replace()` on a translated sentence; numbers, dates and times through one helper with the user's Home Assistant settings. | [review] |
-| F8 | **Dependencies through pnpm**, never npm or npx: exact versions, a release must be a week old (`minimumReleaseAge`), install scripts only where `allowBuilds` names them. The built bundle is committed, and a check fails when it is not up to date. | [test] build check |
+| F1 | **Format:** Prettier formats all JavaScript (100 columns, 2 spaces, single quotes, semicolons, trailing commas). One statement per line; no nested ternaries (a choice of three or more is an `if`, a `switch` or a lookup table); nesting at most 3 deep; complexity at most 10. CSS classes are words in `kebab-case` (`period-row`), actions `feature-verb` (`plan-save`). | [lint] Prettier, ESLint |
+| F2 | **JavaScript:** ES2022 modules; `const` unless reassigned, never `var`; `===` (`== null` only for null-or-undefined); `async`/`await`, no `.then` chains; every promise awaited or returned, or given a `.catch` with a comment saying why it is not awaited. An argument is never changed by the function that receives it. | [lint] ESLint |
+| F3 | **Types:** every function, element property and shape that crosses a module has JSDoc types (`@param`, `@returns`, `@typedef` with one `@property` per field), checked by `tsc --noEmit --checkJs` with `strict: true`. | [lint] tsc, `eslint-plugin-jsdoc` |
+| F4 | **Errors:** catch only where the error can be handled; an empty `catch` or `.catch(() => null)` names the error it expects and why ignoring it is safe. A failed command leaves the user's draft as it was and shows a translated message. No fixed sleeps to wait for Home Assistant: one shared `waitFor(condition, timeoutMs)`. | [lint] `no-empty`; [review] |
+| F5 | **Security:** markup only through Lit's `html` tag; no `innerHTML`, `unsafeHTML`, `unsafeCSS` or `unsafeStatic`; values in CSS selectors through `CSS.escape`. Everything from Home Assistant (names, entity ids, calendar titles, plan names) is untrusted data. The frontend runs with the user's token, which can change anything the user may: it never calls more than its gateway's commands and actions. | [lint] `eslint-plugin-no-unsanitized`, `no-restricted-imports` for Lit's `unsafe-*` directives; [review] |
+| F6 | **Lit elements:** one element per module, its tag starting with `weekheat-`, defined through the one `defineElement(tag, Class)` helper, which leaves a tag alone that is already defined (the bundle is loaded twice: as the page and on every dashboard). Reactive properties are declared (`static properties`; internal ones with `state: true`); styles live in `static styles` with the `css` tag; the DOM is changed only by rendering (focus is the one exception). Elements of Home Assistant's own frontend (`ha-card`, `ha-icon`, `ha-switch`, …) only where Home Assistant documents them for custom cards, and the page still works if one is missing. | [lint] `eslint-plugin-lit`, `eslint-plugin-wc`; [review] |
+| F7 | **Views are pure:** a view renders state to markup and binds DOM events to actions. It never calls Home Assistant, never writes state and never creates state while rendering (no draft made on first render). The same state always gives the same markup. | [test] the layer check (A13); [review] |
+| F8 | **The page and the card follow Home Assistant's contracts:** the page takes `hass`, `narrow`, `route` and `panel`; the card's `setConfig` checks its configuration and throws an `Error` with a clear message, it has `getConfigElement`, `getStubConfig` and `getGridOptions`, and it is listed in `window.customCards`. `set hass` stays cheap: render again only when something shown changed. Every subscription and timer stops in `disconnectedCallback` and starts again in `connectedCallback`. | [test]; [review] |
+| F9 | **The WebSocket contract:** every message between the integration and the frontend has its shape defined once in Python (a dataclass, converted in `api/`) and as a JSDoc `@typedef` in the frontend's `api/`. A Python test writes example messages (`frontend/tests/fixtures/`), and a JavaScript test checks them against what the frontend reads, so the two sides cannot drift. Only `api/` calls `callWS`, `subscribeMessage` or `callService`. | [test] contract test; [review] |
+| F10 | **An old bundle after an update:** the snapshot names the integration's version; a page or card whose bundle is older says so and offers a reload instead of misreading new data. The bundle's URL carries the version, so a new one is never taken from the cache. | [test] |
+| F11 | **Theme:** colours from Home Assistant's theme variables (`var(--state-climate-heat-color)`), fixed colours only as fallbacks; Home Assistant's look where it has one (`ha-card`, its spacing and fonts). Both the light and the dark theme are checked by eye before a release. | [review] |
+| F12 | **Accessibility** to [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA: everything clickable is a `<button>` or a native form control; icon-only controls have an `aria-label`; the dial and the slider follow the [WAI-ARIA slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) (`aria-valuetext` "21 °C" or "Aus"; arrow keys, Home, End, Page Up and Down); focus stays on the same control after a render; colour is never the only sign of a state; touch targets at least 24 × 24 px (44 preferred); nothing needs dragging (criterion 2.5.7). | [lint] `eslint-plugin-lit-a11y`; [review] |
+| F13 | **Texts:** every text the user sees, error messages included, is in `frontend/src/i18n/`, in German and English, chosen by the user's Home Assistant language; values go in through placeholders (`{margin}`) filled by one lookup, never `.replace()` on a translated sentence. Numbers, dates and times go through one helper that uses the user's Home Assistant settings (`hass.locale`). | [test] same keys in both languages, every key used; [review] |
+| F14 | **Dependencies:** through pnpm only, never npm or npx; exact versions; a release must be a week old (`minimumReleaseAge`); install scripts only where `allowBuilds` names them. Lit is the only dependency in the bundle; nothing is imported from Home Assistant's frontend code (it is not a public interface). | [test] build check; [review] |
+| F15 | **The bundle:** one ES2022 module built by esbuild, not minified (it can be read where it is installed), committed, and `tools/check.sh` fails when it is not built from the current sources. It must stay under 300 kB. | [test] build check |
+| F16 | **Browsers:** the ones Home Assistant's own frontend supports; no polyfills, nothing newer than ES2022 and the platform features Lit needs. | [lint] esbuild target; [review] |
 
 ## 8 · Tests
 
@@ -131,6 +145,8 @@ When rules conflict: the safety of the heating first, then correctness, then rea
 | T4 | Coverage: at least **95 %** of the Python code (the Quality Scale's level), every flow (setup, options, rooms) at 100 %; the frontend's `domain/` at least 90 %. | [test] |
 | T5 | Checks against a running Home Assistant use the **test instance** in Docker. The live one is only read; any write to it needs the owner's OK first. Manual tests are listed in `docs/design.md` with their date and result. | [review] |
 | T6 | `tools/check.sh` passes before every commit; CI runs the same, plus hassfest and HACS's validation. | [test] |
+| T7 | *Draft (round 8):* the frontend's `domain/` and `state/` have unit tests with the Node test runner (`frontend/tests/`, files `*.test.mjs`), fast and without Home Assistant; `api/` is tested against a fake connection. Coverage: `domain/` at least 90 %, `state/` at least 80 %. Views are checked in the browser (T8). | [test] |
+| T8 | *Draft (round 8):* a Playwright run against the test instance (`tools/`) opens the page and the card, sets a setpoint, sets and removes an exception and saves a plan, in German and English, light and dark, at a phone's and a desktop's width, and keeps screenshots to compare. Run by hand before every release, with the result in `docs/design.md` (*Testing*). | [review] |
 
 ## 9 · Git and releases
 
@@ -158,6 +174,12 @@ does this besides looking for bugs:
   `uv run mypy`, `uv run pytest` (with the rule tests `test_style.py`, `test_duplication.py`,
   `test_layers.py`, `test_lint.py` and coverage), `pnpm exec prettier --check`, `pnpm exec eslint`,
   `pnpm exec tsc`, `pnpm test`, and the build check.
+- *Draft (round 8):* the frontend's tools are pinned in the root `package.json` and set up as
+  weekheat-card's (its `eslint.config.js`: the size rules S1–S6 as `max-lines-per-function`,
+  `max-lines`, `max-classes-per-file`, `max-len`, `max-params`, `complexity`, `max-depth`,
+  `id-length`; JSDoc required on every function, method, class and exported constant), plus
+  `eslint-plugin-lit`, `eslint-plugin-wc` and `eslint-plugin-lit-a11y`; `tsc -p jsconfig.json` with
+  `strict: true`; `.prettierrc` with 100 columns and single quotes. CI installs Node 22 and pnpm.
 - Python's tools and test packages are pinned in `pyproject.toml` (`[dependency-groups] dev`) and
   live in the project's `.venv` (`uv sync`); JavaScript's in `package.json` (`pnpm install`).
 - Shell scripts (`tools/*.sh`) follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html):
