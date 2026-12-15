@@ -63,6 +63,10 @@
     "missing_day_entity": {
       "title": "{entity} fehlt in den Tageseinstellungen",
       "description": "Die Tageseinstellungen von Weekheat verwenden {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Weekheat entscheidet die Tage ohne sie. Stelle die Entität wieder her oder wähle in den Einstellungen von Weekheat (Konfigurieren) eine andere."
+    },
+    "card_leftovers": {
+      "title": "weekheat-card kann entfernt werden",
+      "description": "Weekheat steuert alle Räume, die weekheat-card gesteuert hat. Was die Karte hinterlassen hat, kannst du jetzt löschen (Weekheat löscht nichts):\n\n{items}\n\nLösche die Automationen unter [Automationen](/config/automation/dashboard), die Skripte unter [Skripte](/config/script/dashboard) und die Helfer unter [Helfer](/config/helpers); danach die Blueprints der Karte unter [Blueprints](/config/blueprint/dashboard) und die Karte selbst aus deinen Dashboards und HACS. Diese Meldung verschwindet, sobald alles gelöscht ist."
     }
   },
   "options": {

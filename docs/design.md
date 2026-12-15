@@ -145,7 +145,8 @@ the test instance *(F 9)*, see *Testing*. Done 2026-12-14 (tests in `tests/entit
 home's thermostats are climate entities on a test platform): the room's climate entity and its
 switch *Zeitplan*; 2026-12-15 its sensors, *Fenster* and *Zurück zum Plan*, and the logbook
 entries attached to the climate entity; then the home device "Weekheat" with its day sensors
-and calendar. Open: diagnostics (round 2, point 10) and the leftovers' Repairs issue *(F 10)*.
+and calendar, diagnostics (round 2, point 10) and the card's leftovers in Repairs *(F 10)*. Open:
+nothing before the frontend.
 
 Each room is a device named like the room, in the area of the same name if there is one (none is
 created); its entities' unique ids are the room's sub-entry id and the entity's key
@@ -185,6 +186,17 @@ The home device "Weekheat" (a service device on the entry itself, no sub-entry) 
   all-day events, "Freier Tag · Christtag", "Werktag · Homeoffice" (a keyword's plan), "Werktag"
   for an ordinary weekday. Read-only.
 
+***Download diagnostics*** on the integration gives the options, the decided days and every room;
+on a room's device, that room (its configuration, stored record, what it shows now, its last run
+with cause and writes, the card automation it came from); on the home device, the days.
+
+**The card's leftovers** *(F 10)*: once every room automation of the card is a Weekheat room (its
+entity id is the room's unique id) and switched off, one Repairs issue lists what the card left
+(the automations, their schedule helpers, state helpers and heating switches, the day and exercise
+scripts) with links to where they are deleted; Weekheat deletes nothing. Checked once Home
+Assistant runs, every 15 minutes and whenever a card automation changes, so it shows right after
+the last takeover and goes once everything is deleted.
+
 Texts that Weekheat puts together itself (these, the logbook's, the starter plans' names) are in
 the translation files' `common` section and are read once when the entities are set up, so a
 change of Home Assistant's language shows after a reload.
@@ -212,6 +224,8 @@ change of the options or a room reloads Weekheat) reads every change.
 | `climate.py`, `switch.py`, `sensor.py`, `binary_sensor.py`, `button.py` | The room's climate entity, *Zeitplan*, sensors, *Fenster* and *Zurück zum Plan*; `sensor.py` also the home's day sensors |
 | `runtime/texts.py` | Weekheat's `common` texts in Home Assistant's language; a day's reason and calendar summary |
 | `calendar.py` | The calendar "Weekheat" of the decided days |
+| `diagnostics.py` | *Download diagnostics* on the integration, a room's device and the home device |
+| `runtime/leftovers.py` | The Repairs issue with the card's leftovers *(F 10)*; `runtime/repairs.py` runs its checks |
 
 What live Home Assistant has (read 2026-12-14): four room automations (`automation.weekheat_<room>`,
 blueprint `ekienmeier/weekheat_room.yaml`), nine schedule helpers, four state helpers, the day script

@@ -23,6 +23,7 @@ from ..storage.store import WeekheatStore
 from .card_reader import card_automation_of
 from .days import DayKeeper
 from .exercise import ExerciseClock
+from .leftovers import start_leftover_checks
 from .repairs import needed_entities, start_checks
 from .room import RoomRunner
 from .texts import PLAN_FREE_DAY, PLAN_WORKING_DAY, async_texts
@@ -107,6 +108,8 @@ async def async_start(hass: HomeAssistant, entry: ConfigEntry) -> WeekheatRuntim
     start_rooms(hass, entry, runtime)
     rooms = (room.config for room in runtime.rooms.values())
     runtime.stops.append(start_checks(hass, needed_entities(options, rooms)))
+    imported = {room.unique_id for room in room_subentries(entry).values() if room.unique_id}
+    runtime.stops.append(start_leftover_checks(hass, imported))
     return runtime
 
 

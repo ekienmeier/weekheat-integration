@@ -75,6 +75,15 @@ class RoomPausedError(Exception):
     """A setpoint was set on a room whose *Zeitplan* is off."""
 
 
+@dataclass(frozen=True)
+class LastRun:
+    """The room's last run, for its diagnostics."""
+
+    at: datetime  # when it ran
+    cause: RunCause  # why
+    run: RoomRun  # what it decided
+
+
 def is_hold_changed(before: RoomMemory, after: RoomMemory) -> bool:
     """Whether a run started or ended a hold (a window, or the room sensor)."""
     return before.is_held != after.is_held or before.is_room_closed != after.is_room_closed
@@ -96,6 +105,7 @@ class RoomRunner:
     is_exercising: bool = False
     card_automation: str | None = None  # the card's automation of an imported room, else None
     _listeners: list[Callable[[], None]] = field(default_factory=list)  # told when it changed
+    last_run: LastRun | None = None  # the last run, for the diagnostics
 
     def record(self) -> RoomRecord | None:
         """The room's stored record; None if the store has none."""
@@ -214,6 +224,7 @@ class RoomRunner:
                 return None
             now = dt_util.now()
             room_run = self._decide(record, cause, now)
+            self.last_run = LastRun(now, cause, room_run)
             await self._keep(record, room_run.memory)
             memory, not_reported = await self._write(room_run.writes, room_run.memory)
             self.store.save_later(self.room_id, replace(self.record() or record, memory=memory))

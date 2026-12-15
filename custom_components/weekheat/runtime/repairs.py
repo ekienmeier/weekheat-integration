@@ -7,9 +7,8 @@ away when the entity is back, at the latest with the next check every 15 minutes
 Weekheat is unloaded (guideline H3).
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Final
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -85,17 +84,27 @@ def check_entities(hass: HomeAssistant, needed: Iterable[Needed]) -> None:
 
 
 def start_checks(hass: HomeAssistant, needed: list[Needed]) -> CALLBACK_TYPE:
-    """Check once Home Assistant runs and every 15 minutes; what is returned stops the checks
-    and withdraws every report."""
+    """Check the entities once Home Assistant runs and every 15 minutes; what is returned stops
+    the checks and withdraws every report."""
 
-    @callback
-    def check(_now: datetime | HomeAssistant) -> None:
-        """Check the entities."""
-        check_entities(hass, needed)
+    def withdraw() -> None:
+        """Withdraw every report."""
+        for item in needed:
+            ir.async_delete_issue(hass, DOMAIN, item.issue_id)
 
+    return start_repeating(hass, lambda: check_entities(hass, needed), withdraw)
+
+
+def start_repeating(
+    hass: HomeAssistant, check: Callable[[], None], withdraw: Callable[[], None]
+) -> CALLBACK_TYPE:
+    """Run a check once Home Assistant runs and every 15 minutes; what is returned stops it and
+    calls `withdraw`."""
+
+    run = callback(lambda _now: check())  # the check, whatever starts it
     stops = [
-        async_at_started(hass, check),
-        async_track_time_change(hass, check, minute=REFRESH_MINUTES, second=CHECK_SECOND),
+        async_at_started(hass, run),
+        async_track_time_change(hass, run, minute=REFRESH_MINUTES, second=CHECK_SECOND),
     ]
 
     @callback
@@ -103,7 +112,6 @@ def start_checks(hass: HomeAssistant, needed: list[Needed]) -> CALLBACK_TYPE:
         """Stop the checks and withdraw the reports."""
         for each in stops:
             each()
-        for item in needed:
-            ir.async_delete_issue(hass, DOMAIN, item.issue_id)
+        withdraw()
 
     return stop

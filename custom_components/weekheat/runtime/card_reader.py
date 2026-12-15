@@ -9,7 +9,7 @@ The only write is `async_take_over`: switching a room's automation off when Week
 room over (round 5, point 5).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
@@ -23,6 +23,9 @@ AUTOMATION_DOMAIN: Final = "automation"  # Home Assistant's automations
 SCRIPT_DOMAIN: Final = "script"  # Home Assistant's scripts
 ROOM_BLUEPRINT: Final = "weekheat_room.yaml"  # the file name of the card's room blueprint
 DAY_BLUEPRINT: Final = "weekheat_day.yaml"  # the file name of the card's day script blueprint
+EXERCISE_BLUEPRINT: Final = "weekheat_exercise.yaml"  # the card's valve exercise script blueprint
+# The room blueprint's inputs that name the card's own helpers: plans, state, heating switch.
+HELPER_INPUTS: Final = ("plans", "free_day", "state", "heating_switch")
 FRIENDLY_NAME: Final = "friendly_name"  # the state attribute with an entity's name
 STATE_VARIABLE: Final = "state_entity"  # the room blueprint's variable of the state helper
 STATE_INPUT: Final = "state"  # the room blueprint's input of the state helper
@@ -100,6 +103,21 @@ def card_automations(hass: HomeAssistant) -> list[CardAutomation]:
         )
         for entity in made_from(hass, AUTOMATION_DOMAIN, ROOM_BLUEPRINT)
     ]
+
+
+def card_entities(hass: HomeAssistant, automations: Iterable[CardAutomation]) -> list[str]:
+    """What the card made for its rooms and days: the automations, their helpers (schedule
+    helpers, state helpers, heating switches) and the scripts; each once, only those that exist."""
+    found: list[object] = []
+    for automation in automations:
+        found.append(automation.entity_id)
+        for key in HELPER_INPUTS:
+            value = automation.inputs.get(key)
+            found += value if isinstance(value, list) else [value]
+    for file_name in (DAY_BLUEPRINT, EXERCISE_BLUEPRINT):
+        found += [script.entity_id for script in made_from(hass, SCRIPT_DOMAIN, file_name)]
+    unique = dict.fromkeys(item for item in found if isinstance(item, str))
+    return [entity_id for entity_id in unique if hass.states.get(entity_id) is not None]
 
 
 def day_script_inputs(hass: HomeAssistant) -> Mapping[str, Any] | None:

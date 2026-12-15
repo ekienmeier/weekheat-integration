@@ -63,6 +63,10 @@
     "missing_day_entity": {
       "title": "{entity} is missing in the day settings",
       "description": "Weekheat's day settings use {entity}, but Home Assistant does not know this entity (any more). Weekheat decides the days without it. Bring the entity back, or choose another one in Weekheat's settings (Configure)."
+    },
+    "card_leftovers": {
+      "title": "weekheat-card can be removed",
+      "description": "Weekheat runs every room weekheat-card ran. What the card left can now be deleted, by you (Weekheat deletes nothing):\n\n{items}\n\nDelete the automations under [Automations](/config/automation/dashboard), the scripts under [Scripts](/config/script/dashboard) and the helpers under [Helpers](/config/helpers); then the card's blueprints under [Blueprints](/config/blueprint/dashboard) and the card itself from your dashboards and HACS. This message goes away once they are gone."
     }
   },
   "options": {
