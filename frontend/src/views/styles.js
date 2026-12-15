@@ -2,6 +2,7 @@
 
 import { css } from 'lit';
 import { CONTROL_STYLES } from './control-styles.js';
+import { PLAN_STYLES } from './plan-styles.js';
 
 /** The page's own styles. */
 const PAGE_STYLES = css`
@@ -157,5 +158,5 @@ const PAGE_STYLES = css`
   }
 `;
 
-/** The page's styles, an opened room's included. */
-export const STYLES = [PAGE_STYLES, CONTROL_STYLES];
+/** The page's styles, an opened room's views included. */
+export const STYLES = [PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];

@@ -1,5 +1,5 @@
 // The one place that talks to Home Assistant (guideline F9): Weekheat's WebSocket commands, and
-// later Home Assistant's own actions on Weekheat's entities. It always uses the newest `hass`
+// Home Assistant's own actions on Weekheat's entities. It always uses the newest `hass`
 // object the page or card was given.
 
 import { readSnapshot } from './messages.js';
@@ -22,6 +22,8 @@ import { readSnapshot } from './messages.js';
  * @property {{time_zone: string}} config Home Assistant's configuration
  * @property {(domain: string, service: string, data?: object, target?: object) => Promise<unknown>}
  *   callService call an action of Home Assistant
+ * @property {(message: object) => Promise<unknown>} callWS send a WebSocket command; rejects with
+ *   `{code, message}`
  */
 
 /** Calls to Home Assistant, through the current `hass` object. */
@@ -111,5 +113,19 @@ export class Gateway {
    */
   backToPlan(entityId) {
     return this.act('button.press', entityId);
+  }
+
+  /**
+   * Save a room's plans and week (administrators), edited from `revision`.
+   * @param {string} roomId
+   * @param {string} revision
+   * @param {import('./messages.js').PlansJson} plans
+   * @returns {Promise<string>} their new revision
+   */
+  async savePlans(roomId, revision, plans) {
+    if (!this.hass) throw new Error('Weekheat: no Home Assistant yet');
+    const message = { type: 'weekheat/plans/save', room_id: roomId, revision, plans };
+    const answer = /** @type {{revision: string}} */ (await this.hass.callWS(message));
+    return answer.revision;
   }
 }

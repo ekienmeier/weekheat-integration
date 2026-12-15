@@ -3,7 +3,7 @@
 import { html, nothing } from 'lit';
 import { formatClock, formatTemp } from '../domain/format.js';
 import { fill } from '../i18n/text.js';
-import { controlView } from './control.js';
+import { openedView } from './tabs.js';
 import { roomLook } from './status.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
@@ -73,7 +73,7 @@ function roomView(model, room) {
       ${roomHead(model, room)}
       <div class="room-lines">${statusLine(model, room)} ${nextChange(model, room)}</div>
     </button>
-    <div id=${control}>${open ? controlView(model, room) : nothing}</div>
+    <div id=${control}>${open ? openedView(model, room) : nothing}</div>
   </li>`;
 }
 

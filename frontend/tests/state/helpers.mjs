@@ -56,6 +56,17 @@ export class FakeGateway {
   }
 
   /**
+   * @param {string} room
+   * @param {string} revision
+   * @param {unknown} plans
+   * @returns {Promise<string>} the new revision
+   */
+  async savePlans(room, revision, plans) {
+    await this.keep(['plans', room, revision, plans]);
+    return 'saved-revision';
+  }
+
+  /**
    * @param {string} entity
    * @returns {Promise<void>}
    */

@@ -68,3 +68,32 @@ export function weekdayOf(date) {
 export function dateIn(moment, timeZone) {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(moment);
 }
+
+/**
+ * A minute of the day as a time: "06:00", or "6:00 AM" on a 12-hour clock.
+ * @param {number} minute minutes since midnight
+ * @param {Formatting} format
+ * @returns {string}
+ */
+export function formatMinute(minute, format) {
+  /** @type {Intl.DateTimeFormatOptions} */
+  const options = { hour: '2-digit', minute: '2-digit', hour12: format.hour12, timeZone: 'UTC' };
+  return new Intl.DateTimeFormat(format.language, options).format(Date.UTC(2000, 0, 1, 0, minute));
+}
+
+/** The day chart's colours: blue at COLD_C, orange-red at WARM_C and above (from the card). */
+const COLD_C = 14;
+
+/** See COLD_C. */
+const WARM_C = 24;
+
+/**
+ * The colour of a temperature in the day chart.
+ * @param {number} temperature in °C
+ * @returns {string} a CSS colour
+ */
+export function tempColor(temperature) {
+  const share = Math.max(0, Math.min(1, (temperature - COLD_C) / (WARM_C - COLD_C)));
+  const hue = 210 - share * 195;
+  return `hsl(${Math.round(hue)}, 70%, ${Math.round(55 - share * 5)}%)`;
+}

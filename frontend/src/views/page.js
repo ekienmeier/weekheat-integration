@@ -8,6 +8,18 @@ import { roomsView } from './rooms.js';
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 
 /**
+ * A failed action's message: Weekheat's own words for its codes, else Home Assistant's.
+ * @param {ViewModel} model
+ * @param {import('../state/store.js').Message} message
+ * @returns {string}
+ */
+function messageText(model, { code, words }) {
+  const { text } = model;
+  const own = code ? text[/** @type {keyof typeof text} */ (`error_${code}`)] : null;
+  return typeof own === 'string' ? own : fill(text.action_failed, { message: words });
+}
+
+/**
  * The notice above the content: an old bundle (F10), a failed subscription, or a failed action.
  * @param {ViewModel} model
  * @returns {unknown}
@@ -22,7 +34,7 @@ function notice(model) {
   if (model.state.error) return html`<div class="notice" role="alert">${text.failed}</div>`;
   if (model.state.message)
     return html`<div class="notice message" role="alert">
-      <span>${fill(text.action_failed, { message: model.state.message })}</span>
+      <span>${messageText(model, model.state.message)}</span>
       <button class="btn" @click=${model.actions.dismiss}>${text.dismiss}</button>
     </div>`;
   return nothing;

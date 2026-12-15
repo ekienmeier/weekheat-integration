@@ -3,11 +3,40 @@
 
 import { dateIn } from '../domain/format.js';
 import { formattingOf } from '../domain/formatting.js';
+import { minuteIn } from '../domain/time.js';
 import { languageOf, textsFor } from '../i18n/text.js';
 import { VERSION } from '../version.js';
 
+/** @typedef {{room: string, plan: string, index: number}} PeriodRef a period of a room's plan */
+/** @typedef {{room: string, plan: string}} PlanRef a room's plan */
+
 /**
- * @typedef {object} Actions What the views may do on an event.
+ * @typedef {object} PeriodActions What the period editor may do.
+ * @property {(period: PeriodRef) => void} togglePeriod edit a period, or stop
+ * @property {(period: PeriodRef, steps: number) => void} stepPeriod move its temperature
+ * @property {(period: PeriodRef, minute: number) => void} setStart change its start
+ * @property {(period: PeriodRef, off: boolean) => void} setOff make it Off, or on again
+ * @property {(plan: PlanRef) => void} addPeriod add one after the last
+ * @property {(period: PeriodRef) => void} deletePeriod delete it
+ */
+
+/**
+ * @typedef {object} PlanActions What the Plan and Week views may do.
+ * @property {(id: string, tab: import('./store.js').Tab) => void} chooseTab show a room's view
+ * @property {(id: string, plan: string) => void} choosePlan show one of a room's plans
+ * @property {(plan: string | null) => void} rename start or stop renaming a plan
+ * @property {(plan: PlanRef, name: string) => void} setName rename a plan
+ * @property {(id: string, choice: {day: string, plan: string}) => void} setDayPlan a day's plan
+ * @property {(id: string, template: string) => void} toggleAdding open or close the new-plan form
+ * @property {(change: {name?: string, template?: string}) => void} setAdding change that form
+ * @property {() => void} addPlan add the plan of that form
+ * @property {(id: string, plan: string) => void} removePlan delete a plan (asks first)
+ * @property {(id: string) => void} discard throw the room's draft away
+ * @property {(id: string) => void} save save the room's draft
+ */
+
+/**
+ * @typedef {object} BaseActions What the views may do on an event.
  * @property {() => void} reload load the page again (after an update of Weekheat)
  * @property {() => void} dismiss hide the message of a failed action
  * @property {(id: string) => void} toggleRoom open a room, or close it
@@ -21,6 +50,8 @@ import { VERSION } from '../version.js';
  * @property {(id: string) => void} backToPlan put a room back to its plan
  */
 
+/** @typedef {BaseActions & PlanActions & PeriodActions} Actions */
+
 /** @typedef {{room: string, th: string}} Control a room's dial: room and thermostat ('' all) */
 /** @typedef {import('./store.js').Setting} Setting */
 
@@ -31,6 +62,7 @@ import { VERSION } from '../version.js';
  * @property {import('../domain/formatting.js').Formatting} format the user's formats
  * @property {string} timeZone Home Assistant's time zone
  * @property {string} today today's date in it, ISO 8601
+ * @property {number} minute the minute of the day now in it
  * @property {boolean} outdated the snapshot is from another version than this bundle (F10)
  * @property {Actions} actions
  */
@@ -58,6 +90,7 @@ export function viewModel({ state, hass, now }, actions) {
     format: formattingOf(hass.locale, language),
     timeZone,
     today: dateIn(now, timeZone),
+    minute: minuteIn(now, timeZone),
     outdated: version != null && version !== VERSION,
     actions,
   };

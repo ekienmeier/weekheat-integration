@@ -19,14 +19,18 @@ export async function attempt(ctx, action) {
   }
 }
 
+/** Weekheat's error codes the page has its own words for (api/commands.py). */
+const CODES = ['not_running', 'unknown_room', 'plans_changed', 'plans_invalid', 'unauthorized'];
+
 /**
- * The words of an error: Home Assistant's message, else the error's text.
+ * An error as the page shows it: Weekheat's code, and Home Assistant's message, else the text.
  * @param {unknown} error
- * @returns {string}
+ * @returns {import('../store.js').Message}
  */
 export function messageOf(error) {
-  const message = /** @type {{message?: unknown}} */ (error ?? {}).message;
-  return typeof message === 'string' && message ? message : String(error);
+  const { message, code } = /** @type {{message?: unknown, code?: unknown}} */ (error ?? {});
+  const words = typeof message === 'string' && message ? message : String(error);
+  return { code: typeof code === 'string' && CODES.includes(code) ? code : null, words };
 }
 
 /**

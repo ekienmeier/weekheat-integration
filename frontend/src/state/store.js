@@ -11,11 +11,32 @@
  * @property {number} value in °C
  */
 
+/** @typedef {'control' | 'plan' | 'week'} Tab what an opened room shows */
+
 /**
  * @typedef {object} Ui What the page shows.
  * @property {string | null} open the opened room's id
+ * @property {Record<string, Tab>} tab what each opened room shows; 'control' when not set
  * @property {Record<string, string>} selected the thermostat chosen in each room; '' all
+ * @property {Record<string, string>} plan the plan shown in each room's Plan view
+ * @property {{room: string, plan: string, index: number} | null} period the period being edited
+ * @property {string | null} renaming the plan whose name is being edited
+ * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
+ */
+
+/**
+ * @typedef {object} Draft A room's plans and week being edited.
+ * @property {string} revision the revision they were edited from, sent back when saving
+ * @property {import('../api/messages.js').PlansJson} plans the edited plans and week
+ * @property {string | null} savedAs the revision they were saved as; the draft shows until the
+ *   snapshot has it
+ */
+
+/**
+ * @typedef {object} Message Why the last action failed.
+ * @property {string | null} code Weekheat's error code, which the page translates
+ * @property {string} words Home Assistant's words, shown for any other error
  */
 
 /**
@@ -25,22 +46,35 @@
  * @property {Ui} ui what the page shows
  * @property {Setting | null} pending the setpoint waiting to be written, or just written
  * @property {Setting | null} drag where the dial is being dragged to
- * @property {string | null} message why the last action failed (Home Assistant's words)
+ * @property {Record<string, Draft>} drafts the plans and weeks being edited, by room id
+ * @property {string | null} saving the room whose plans are being saved
+ * @property {Message | null} message why the last action failed
  */
+
+/**
+ * The state before anything was received or chosen.
+ * @returns {State}
+ */
+function emptyState() {
+  const ui = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  return {
+    snapshot: null,
+    error: null,
+    ui: { ...ui, adding: null, confirming: null },
+    pending: null,
+    drag: null,
+    drafts: {},
+    saving: null,
+    message: null,
+  };
+}
 
 /** The page's state and who listens to its changes. */
 export class Store {
   /** An empty state. */
   constructor() {
     /** @type {State} */
-    this.state = {
-      snapshot: null,
-      error: null,
-      ui: { open: null, selected: {}, confirming: null },
-      pending: null,
-      drag: null,
-      message: null,
-    };
+    this.state = emptyState();
     /** @type {Set<() => void>} */
     this.listeners = new Set();
   }
@@ -73,11 +107,16 @@ export class Store {
   }
 
   /**
-   * A new snapshot: it replaces the last one and clears an error.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft goes once the
+   * snapshot has what was saved.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
-    this.update({ snapshot, error: null });
+    const revisions = new Map(snapshot.rooms.map((room) => [room.id, room.revision]));
+    const kept = Object.entries(this.state.drafts).filter(
+      ([room, draft]) => !draft.savedAs || revisions.get(room) !== draft.savedAs,
+    );
+    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept) });
   }
 
   /**

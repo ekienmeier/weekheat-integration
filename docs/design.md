@@ -244,7 +244,9 @@ step 2, the tooling and a first page, done 2026-12-15 (the page's registration i
 status, temperatures, today's plan and next change, and the next 14 days, live from the snapshot;
 tried in the test instance, also at a phone's width); step 3, the room control, done 2026-12-15
 (a room's row opens its control, *The page* below; tried in the test instance: steps written,
-*Zurück zum Plan* back to the plan's setpoint); the points marked *(W n)* follow round 7 in
+*Zurück zum Plan* back to the plan's setpoint); step 4, the plan and week editors, done
+2026-12-15 (*The page* below; tried in the test instance: a period changed and saved, a plan
+created and deleted, the week read as the runtime reads it); the points marked *(W n)* follow round 7 in
 [decisions.md](decisions.md) (all accepted, point 6 changed: rooms can be reordered) and round 8
 (reordering with up and down buttons; the frontend's coding guidelines adopted, section 7 of
 [coding-guidelines.md](coding-guidelines.md); `tsc` strict; Lit's ESLint plugins; the sources in
@@ -321,6 +323,22 @@ until it is dismissed. The actions (`state/actions/`) work on a context (store, 
 and are bound once for the views (`state/actions/index.js`); `state/selectors.js` reads the
 state; `views/status.js` gives the status words and colours for the room list and the dial alike.
 
+As built (step 4): an opened room has three views, chosen with buttons above (*Steuerung*,
+*Plan*, *Woche*; `views/tabs.js`). *Plan* (`views/plan.js`) has a button per plan (today's marked
+with •), where the plan is used, its day chart (`views/chart.js`: bars by temperature, Off
+hatched, a line at the time now on today's plan) and its period list (`views/periods.js`); every
+user sees them. Administrators edit: a bar or row opens the period's editor (start, − and +, Off,
+delete; the first period always starts at 00:00), *+ Zeitraum* adds one an hour after the last,
+a plan is renamed, deleted (a plan the week uses cannot be; the first press asks) or added as a
+copy of any room's plan (`views/plan-form.js`, a new ULID made in the browser). *Woche*
+(`views/week.js`) chooses each weekday's plan and the free days'; a weekday the week does not name
+uses the room's first plan, as `domain/plans.py` decides. A room's plans and week are one draft
+(`state/drafts.js`, the edits pure functions in `domain/plan-edit.js`), saved at once with
+`weekheat/plans/save` and the revision it was edited from; the save bar names what stops it from
+being saved (`domain/plans.js`, the same problems as `plan_check.py`, which checks again), a save
+refused because the room was saved meanwhile keeps the draft and says so, and a saved draft keeps
+showing until the snapshot has its revision. Weekheat's error codes have the page's own words.
+
 **The room card** *(W 7)*: `custom:weekheat-room-card`, its one option the room, picked in the
 card editor from Weekheat's rooms.
 
@@ -330,7 +348,8 @@ to Home Assistant (`gateway.js`) and mirrors `api/messages.py` (`messages.js`: t
 `readSnapshot`, which refuses a snapshot that does not fit); `state/` holds the store, the
 actions and selectors, and builds the view model (texts, formats, today in Home Assistant's time zone, an outdated bundle); `views/` are
 pure functions from the view model to Lit templates; `domain/` formats numbers, temperatures, times
-and dates, and has the dial's geometry (`dial.js`, from the card); `i18n/` has the texts. `version.js` names the integration's version
+and dates, and has the dial's geometry (`dial.js`, from the card), times of day (`time.js`), and
+the plans' checks and edits (`plans.js`, `plan-edit.js`); `i18n/` has the texts. `version.js` names the integration's version
 (`tests/test_frontend.py` checks it), so a snapshot of another version shows "reload".
 
 **Build and tests** *(W 9)*: pnpm, esbuild and Lit as in the card; `node --test` for the frontend's

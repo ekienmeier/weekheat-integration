@@ -724,6 +724,22 @@ var Gateway = class {
   backToPlan(entityId) {
     return this.act("button.press", entityId);
   }
+  /**
+   * Save a room's plans and week (administrators), edited from `revision`.
+   * @param {string} roomId
+   * @param {string} revision
+   * @param {import('./messages.js').PlansJson} plans
+   * @returns {Promise<string>} their new revision
+   */
+  async savePlans(roomId, revision, plans) {
+    if (!this.hass) throw new Error("Weekheat: no Home Assistant yet");
+    const message = { type: "weekheat/plans/save", room_id: roomId, revision, plans };
+    const answer = (
+      /** @type {{revision: string}} */
+      await this.hass.callWS(message)
+    );
+    return answer.revision;
+  }
 };
 
 // frontend/src/domain/dial.js
@@ -803,12 +819,14 @@ async function attempt(ctx, action) {
     return false;
   }
 }
+var CODES = ["not_running", "unknown_room", "plans_changed", "plans_invalid", "unauthorized"];
 function messageOf(error) {
-  const message = (
-    /** @type {{message?: unknown}} */
-    (error ?? {}).message
+  const { message, code } = (
+    /** @type {{message?: unknown, code?: unknown}} */
+    error ?? {}
   );
-  return typeof message === "string" && message ? message : String(error);
+  const words = typeof message === "string" && message ? message : String(error);
+  return { code: typeof code === "string" && CODES.includes(code) ? code : null, words };
 }
 function dismiss(ctx) {
   ctx.store.update({ message: null });
@@ -860,6 +878,274 @@ function flush(ctx) {
   if (ctx.timers.running.has("pending")) writePending(ctx);
 }
 
+// frontend/src/domain/time.js
+var DAY_MINUTES = 24 * 60;
+function toMinute(text) {
+  const match = /^(\d{2}):(\d{2})$/.exec(text);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+}
+function clockText(minute) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+function minuteIn(moment, timeZone) {
+  const options = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone };
+  return toMinute(new Intl.DateTimeFormat("en-GB", options).format(moment));
+}
+
+// frontend/src/domain/plan-edit.js
+var NEW_PERIOD_C = 20;
+function withPlan(room, id, change) {
+  return { ...room, plans: room.plans.map((plan) => plan.id === id ? change(plan) : plan) };
+}
+function withPeriod(room, { plan, index }, change) {
+  return withPlan(room, plan, (each) => ({
+    ...each,
+    periods: each.periods.map((period, i5) => i5 === index ? change(period) : period)
+  }));
+}
+function stepped(period, steps, limits) {
+  const value = (period.temperature ?? NEW_PERIOD_C) + steps * limits.step_c;
+  const snapped2 = Math.round(value / limits.step_c) * limits.step_c;
+  return { ...period, temperature: Math.min(limits.max_c, Math.max(limits.min_c, snapped2)) };
+}
+function switchedOff(period, off) {
+  if (off) return { start: period.start, off: true };
+  return { start: period.start, temperature: period.temperature ?? NEW_PERIOD_C };
+}
+function withNewPeriod(plan) {
+  const last = plan.periods[plan.periods.length - 1];
+  const after = last ? toMinute(last.start) : -60;
+  const start = Math.min(DAY_MINUTES - 1, after + 60);
+  if (start <= after) return plan;
+  const temperature = last && !last.off ? last.temperature ?? NEW_PERIOD_C : NEW_PERIOD_C;
+  return { ...plan, periods: [...plan.periods, { start: clockText(start), temperature }] };
+}
+function withoutPeriod(plan, index) {
+  return { ...plan, periods: plan.periods.filter((_2, i5) => i5 !== index) };
+}
+function withNewPlan(room, plan) {
+  const periods = plan.periods.map((period) => ({ ...period }));
+  return { ...room, plans: [...room.plans, { ...plan, periods }] };
+}
+function withoutPlan(room, id) {
+  return { ...room, plans: room.plans.filter((plan) => plan.id !== id) };
+}
+function withDayPlan(room, day, id) {
+  if (day === "free") return { ...room, free_day: id };
+  return { ...room, week: { ...room.week, [day]: id } };
+}
+var BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function newPlanId(now, random) {
+  const time = Array.from({ length: 10 }, (_2, i5) => BASE32[Math.floor(now / 32 ** (9 - i5)) % 32]);
+  const rest = Array.from(random.slice(0, 16), (byte) => BASE32[byte % 32]);
+  return [...time, ...rest].join("");
+}
+
+// frontend/src/domain/plans.js
+var WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+function nameKey(name) {
+  const folded = name.toLowerCase().replaceAll("\xDF", "ss").normalize("NFKD");
+  return [...folded].filter((char) => /[\p{L}\p{N}]/u.test(char)).join("");
+}
+function periodProblems(periods, limits) {
+  const starts = periods.map((period) => toMinute(period.start));
+  const found = /* @__PURE__ */ new Set();
+  if (!periods.length || starts[0] !== 0) found.add("first");
+  if (starts.some((start, i5) => i5 > 0 && start <= starts[i5 - 1])) found.add("order");
+  if (starts.some((start) => !(start >= 0 && start < DAY_MINUTES))) found.add("time");
+  const outside = (value) => value == null || value < limits.min_c || value > limits.max_c;
+  if (periods.some((period) => !period.off && outside(period.temperature)))
+    found.add("temperature");
+  return [...found];
+}
+function nameProblems(room) {
+  const keys = room.plans.map((plan) => nameKey(plan.name));
+  const found = [];
+  if (!keys.every(Boolean)) found.push("no_name");
+  if (keys.some((key, i5) => key && keys.indexOf(key) !== i5)) found.push("same_name");
+  if (new Set(room.plans.map((plan) => plan.id)).size < room.plans.length) found.push("same_id");
+  return found;
+}
+function weekProblems(room) {
+  const ids = new Set(room.plans.map((plan) => plan.id));
+  const days = Object.entries(room.week);
+  const found = [];
+  if (days.some(([day, id]) => !WEEK.includes(day) || !ids.has(id))) found.push("week");
+  if (!ids.has(room.free_day)) found.push("free_day");
+  return found;
+}
+function plansProblems(room, limits) {
+  if (!room.plans.length) return ["no_plan"];
+  const periods = room.plans.some((plan) => periodProblems(plan.periods, limits).length);
+  return [...nameProblems(room), ...weekProblems(room), ...periods ? ["periods"] : []];
+}
+function dayPlanOf(room, day) {
+  return room.week[day] ?? room.plans[0]?.id;
+}
+function usesOf(room, id) {
+  const days = WEEK.filter((day) => dayPlanOf(room, day) === id);
+  return { days, freeDays: room.free_day === id };
+}
+function samePlans(one, other) {
+  return canonical(one) === canonical(other);
+}
+function canonical(room) {
+  const period = (each) => [
+    each.start,
+    each.off ? "off" : each.temperature
+  ];
+  const plans = room.plans.map((plan) => [plan.id, plan.name, plan.periods.map(period)]);
+  const week = WEEK.map((day) => dayPlanOf(room, day) ?? null);
+  return JSON.stringify([plans, week, room.free_day]);
+}
+
+// frontend/src/state/drafts.js
+function plansOf(state, room) {
+  return state.drafts[room.id]?.plans ?? room.plans;
+}
+function isDirty(state, room) {
+  const draft = state.drafts[room.id];
+  return Boolean(draft && !draft.savedAs && !samePlans(draft.plans, room.plans));
+}
+function problemsOf(state, room) {
+  const limits = state.snapshot?.limits;
+  if (!limits) return [];
+  return plansProblems(plansOf(state, room), limits);
+}
+function limitsOf(state) {
+  const { low, high, step, off } = scaleOf(state);
+  return state.snapshot?.limits ?? { min_c: low, max_c: high, step_c: step, off_c: off };
+}
+function shownPlan(state, room) {
+  const { plans } = plansOf(state, room);
+  const chosen = plans.find((plan) => plan.id === state.ui.plan[room.id]);
+  return chosen ?? plans.find((plan) => plan.name === room.now.plan_today) ?? plans[0];
+}
+
+// frontend/src/state/actions/plans.js
+function edit(ctx, id, change) {
+  const { state } = ctx.store;
+  const room = findRoom(state, id);
+  if (!room) return;
+  const draft = state.drafts[id];
+  const base = draft && !draft.savedAs ? draft : { revision: room.revision, plans: room.plans };
+  const changed = { revision: base.revision, plans: change(base.plans), savedAs: null };
+  ctx.store.update({ drafts: { ...state.drafts, [id]: changed } });
+}
+function chooseTab(ctx, id, tab) {
+  const { ui } = ctx.store.state;
+  ctx.store.updateUi({ tab: { ...ui.tab, [id]: tab }, period: null, adding: null });
+}
+function choosePlan(ctx, id, plan) {
+  const { ui } = ctx.store.state;
+  const changes = { period: null, renaming: null, adding: null, confirming: null };
+  ctx.store.updateUi({ plan: { ...ui.plan, [id]: plan }, ...changes });
+}
+function togglePeriod(ctx, period) {
+  const open = ctx.store.state.ui.period;
+  const same = open?.room === period.room && open.plan === period.plan && open.index === period.index;
+  ctx.store.updateUi({ period: same ? null : period });
+}
+function rename(ctx, plan) {
+  ctx.store.updateUi({ renaming: plan });
+}
+function setDayPlan(ctx, id, { day, plan }) {
+  edit(ctx, id, (plans) => withDayPlan(plans, day, plan));
+}
+function toggleAdding(ctx, id, template) {
+  const { adding } = ctx.store.state.ui;
+  const open = adding?.room === id ? null : { room: id, name: "", template };
+  ctx.store.updateUi({ adding: open, period: null, renaming: null });
+}
+function setAdding(ctx, change) {
+  const { adding } = ctx.store.state.ui;
+  if (adding) ctx.store.updateUi({ adding: { ...adding, ...change } });
+}
+function templatesOf(state, id) {
+  const room = findRoom(state, id);
+  const others = (state.snapshot?.rooms ?? []).filter((each) => each.id !== id);
+  return [
+    ...room ? plansOf(state, room).plans : [],
+    ...others.flatMap((each) => each.plans.plans)
+  ];
+}
+function addPlan(ctx) {
+  const { state } = ctx.store;
+  const { adding } = state.ui;
+  const template = templatesOf(state, adding?.room ?? "").find(
+    (plan2) => plan2.id === adding?.template
+  );
+  if (!adding || !adding.name.trim() || !template) return null;
+  const id = newPlanId(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
+  const plan = { id, name: adding.name.trim(), periods: template.periods };
+  edit(ctx, adding.room, (plans) => withNewPlan(plans, plan));
+  choosePlan(ctx, adding.room, id);
+  return id;
+}
+function removePlan(ctx, id, plan) {
+  const room = findRoom(ctx.store.state, id);
+  if (!room) return false;
+  const uses = usesOf(plansOf(ctx.store.state, room), plan);
+  if (uses.days.length || uses.freeDays) return false;
+  const asking = `delete:${plan}`;
+  if (ctx.store.state.ui.confirming !== asking) {
+    ctx.store.updateUi({ confirming: asking });
+    return false;
+  }
+  edit(ctx, id, (plans) => withoutPlan(plans, plan));
+  ctx.store.updateUi({ confirming: null, plan: { ...ctx.store.state.ui.plan, [id]: "" } });
+  return true;
+}
+function discard(ctx, id) {
+  const drafts = { ...ctx.store.state.drafts };
+  delete drafts[id];
+  ctx.store.update({ drafts });
+  ctx.store.updateUi({ period: null, renaming: null, confirming: null });
+}
+async function save(ctx, id) {
+  const draft = ctx.store.state.drafts[id];
+  if (!draft || ctx.store.state.saving) return false;
+  ctx.store.update({ saving: id });
+  let revision = "";
+  const saved = await attempt(ctx, async () => {
+    revision = await ctx.gateway.savePlans(id, draft.revision, draft.plans);
+  });
+  const drafts = ctx.store.state.drafts;
+  const kept = saved ? { ...drafts, [id]: { ...draft, savedAs: revision } } : drafts;
+  ctx.store.update({ saving: null, drafts: kept });
+  if (saved) ctx.store.updateUi({ period: null, renaming: null });
+  return saved;
+}
+
+// frontend/src/state/actions/periods.js
+function stepPeriod(ctx, at2, steps) {
+  const limits = limitsOf(ctx.store.state);
+  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => stepped(period, steps, limits)));
+}
+function setStart(ctx, at2, minute) {
+  const start = clockText(minute);
+  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => ({ ...period, start })));
+}
+function setOff(ctx, at2, off) {
+  edit(ctx, at2.room, (plans) => withPeriod(plans, at2, (period) => switchedOff(period, off)));
+}
+function addPeriod(ctx, plan) {
+  edit(ctx, plan.room, (plans) => withPlan(plans, plan.plan, withNewPeriod));
+  const shown = ctx.store.state.drafts[plan.room]?.plans.plans.find(
+    (each) => each.id === plan.plan
+  );
+  const index = (shown?.periods.length ?? 1) - 1;
+  ctx.store.updateUi({ period: { ...plan, index } });
+}
+function deletePeriod(ctx, at2) {
+  edit(ctx, at2.room, (plans) => withPlan(plans, at2.plan, (plan) => withoutPeriod(plan, at2.index)));
+  ctx.store.updateUi({ period: null });
+}
+function setName(ctx, plan, name) {
+  edit(ctx, plan.room, (plans) => withPlan(plans, plan.plan, (each) => ({ ...each, name })));
+}
+
 // frontend/src/state/actions/rooms.js
 function toggleRoom(ctx, id) {
   const { ui } = ctx.store.state;
@@ -901,6 +1187,13 @@ function bindActions(ctx, reload) {
   return {
     reload,
     dismiss: () => dismiss(ctx),
+    ...controlActions(ctx),
+    ...planActions(ctx),
+    ...periodActions(ctx)
+  };
+}
+function controlActions(ctx) {
+  return {
     toggleRoom: (id) => toggleRoom(ctx, id),
     select: (room, th) => selectThermostat(ctx, room, th),
     step: (control, steps) => stepTarget(ctx, control, steps),
@@ -910,6 +1203,31 @@ function bindActions(ctx, reload) {
     toggleHeating: (id) => void toggleHeating(ctx, id),
     toggleScheduled: (id) => void toggleScheduled(ctx, id),
     backToPlan: (id) => void backToPlan(ctx, id)
+  };
+}
+function periodActions(ctx) {
+  return {
+    togglePeriod: (period) => togglePeriod(ctx, period),
+    stepPeriod: (period, steps) => stepPeriod(ctx, period, steps),
+    setStart: (period, minute) => setStart(ctx, period, minute),
+    setOff: (period, off) => setOff(ctx, period, off),
+    addPeriod: (plan) => addPeriod(ctx, plan),
+    deletePeriod: (period) => deletePeriod(ctx, period)
+  };
+}
+function planActions(ctx) {
+  return {
+    chooseTab: (id, tab) => chooseTab(ctx, id, tab),
+    choosePlan: (id, plan) => choosePlan(ctx, id, plan),
+    rename: (plan) => rename(ctx, plan),
+    setName: (plan, name) => setName(ctx, plan, name),
+    setDayPlan: (id, choice) => setDayPlan(ctx, id, choice),
+    toggleAdding: (id, template) => toggleAdding(ctx, id, template),
+    setAdding: (change) => setAdding(ctx, change),
+    addPlan: () => void addPlan(ctx),
+    removePlan: (id, plan) => void removePlan(ctx, id, plan),
+    discard: (id) => discard(ctx, id),
+    save: (id) => void save(ctx, id)
   };
 }
 
@@ -947,17 +1265,23 @@ function makeContext(store, gateway) {
 }
 
 // frontend/src/state/store.js
+function emptyState() {
+  const ui = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  return {
+    snapshot: null,
+    error: null,
+    ui: { ...ui, adding: null, confirming: null },
+    pending: null,
+    drag: null,
+    drafts: {},
+    saving: null,
+    message: null
+  };
+}
 var Store = class {
   /** An empty state. */
   constructor() {
-    this.state = {
-      snapshot: null,
-      error: null,
-      ui: { open: null, selected: {}, confirming: null },
-      pending: null,
-      drag: null,
-      message: null
-    };
+    this.state = emptyState();
     this.listeners = /* @__PURE__ */ new Set();
   }
   /**
@@ -985,11 +1309,16 @@ var Store = class {
     this.update({ ui: { ...this.state.ui, ...changes } });
   }
   /**
-   * A new snapshot: it replaces the last one and clears an error.
+   * A new snapshot: it replaces the last one and clears an error. A saved draft goes once the
+   * snapshot has what was saved.
    * @param {Snapshot} snapshot
    */
   received(snapshot) {
-    this.update({ snapshot, error: null });
+    const revisions = new Map(snapshot.rooms.map((room) => [room.id, room.revision]));
+    const kept = Object.entries(this.state.drafts).filter(
+      ([room, draft]) => !draft.savedAs || revisions.get(room) !== draft.savedAs
+    );
+    this.update({ snapshot, error: null, drafts: Object.fromEntries(kept) });
   }
   /**
    * The subscription failed or a snapshot did not fit; the last snapshot stays shown.
@@ -1021,6 +1350,17 @@ function weekdayOf(date) {
 }
 function dateIn(moment, timeZone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(moment);
+}
+function formatMinute(minute, format) {
+  const options = { hour: "2-digit", minute: "2-digit", hour12: format.hour12, timeZone: "UTC" };
+  return new Intl.DateTimeFormat(format.language, options).format(Date.UTC(2e3, 0, 1, 0, minute));
+}
+var COLD_C = 14;
+var WARM_C = 24;
+function tempColor(temperature) {
+  const share = Math.max(0, Math.min(1, (temperature - COLD_C) / (WARM_C - COLD_C)));
+  const hue = 210 - share * 195;
+  return `hsl(${Math.round(hue)}, 70%, ${Math.round(55 - share * 5)}%)`;
 }
 
 // frontend/src/domain/formatting.js
@@ -1099,7 +1439,42 @@ var de_default = {
   take_over: "Weekheat \xFCbernimmt diesen Raum von weekheat-card und schaltet dessen Automation ab. Zum Best\xE4tigen noch einmal dr\xFCcken.",
   take_over_yes: "\xDCbernehmen?",
   action_failed: "Das hat nicht geklappt: {message}",
-  dismiss: "OK"
+  dismiss: "OK",
+  tab_control: "Steuerung",
+  tab_plan: "Plan",
+  tab_week: "Woche",
+  wd_long: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
+  free_days: "Freie Tage",
+  used_on: "Verwendet am",
+  not_used: "In der Woche nicht verwendet",
+  in_use: "In Verwendung",
+  add_plan: "Neuer Plan",
+  add_period: "Zeitraum",
+  rename: "Umbenennen",
+  delete: "L\xF6schen",
+  really_delete: "Wirklich l\xF6schen?",
+  name: "Name",
+  copy_from: "Kopie von",
+  create: "Anlegen",
+  from: "Ab",
+  done: "Fertig",
+  unsaved: "Noch nicht gespeichert",
+  cancel: "Abbrechen",
+  save: "Speichern",
+  saving: "Speichert \u2026",
+  week_help: "Welchen Plan jeder Werktag verwendet; freie Tage (Wochenende, Feiertage, Ausnahmen) verwenden den Plan f\xFCr freie Tage.",
+  problem_no_plan: "Ein Raum braucht mindestens einen Plan.",
+  problem_no_name: "Jeder Plan braucht einen Namen.",
+  problem_same_name: "Zwei Pl\xE4ne haben denselben Namen.",
+  problem_same_id: "Zwei Pl\xE4ne haben dieselbe ID.",
+  problem_periods: "Ein Zeitraum passt nicht: der erste beginnt um 00:00, die Zeiten steigen, Temperaturen von {min} bis {max} \xB0C.",
+  problem_week: "Die Woche nennt einen Plan, den es nicht mehr gibt.",
+  problem_free_day: "Freie Tage brauchen einen Plan.",
+  error_plans_changed: "Die Pl\xE4ne wurden inzwischen anderswo gespeichert. Abbrechen zeigt sie, dann erneut bearbeiten.",
+  error_plans_invalid: "Weekheat hat die Pl\xE4ne nicht gespeichert: sie passen nicht.",
+  error_unknown_room: "Diesen Raum gibt es nicht mehr.",
+  error_not_running: "Weekheat l\xE4uft nicht.",
+  error_unauthorized: "Das d\xFCrfen nur Administratoren."
 };
 
 // frontend/src/i18n/en.js
@@ -1148,7 +1523,42 @@ var en_default = {
   take_over: "Weekheat takes this room over from weekheat-card and switches its automation off. Press again to confirm.",
   take_over_yes: "Take over?",
   action_failed: "That did not work: {message}",
-  dismiss: "OK"
+  dismiss: "OK",
+  tab_control: "Control",
+  tab_plan: "Plan",
+  tab_week: "Week",
+  wd_long: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  free_days: "Free days",
+  used_on: "Used on",
+  not_used: "Not used in the week",
+  in_use: "In use",
+  add_plan: "New plan",
+  add_period: "Period",
+  rename: "Rename",
+  delete: "Delete",
+  really_delete: "Really delete?",
+  name: "Name",
+  copy_from: "Copy of",
+  create: "Create",
+  from: "From",
+  done: "Done",
+  unsaved: "Not saved yet",
+  cancel: "Cancel",
+  save: "Save",
+  saving: "Saving \u2026",
+  week_help: "Which plan each working day uses; free days (weekends, public holidays, exceptions) use the free-day plan.",
+  problem_no_plan: "A room needs at least one plan.",
+  problem_no_name: "Every plan needs a name.",
+  problem_same_name: "Two plans have the same name.",
+  problem_same_id: "Two plans have the same id.",
+  problem_periods: "A plan has a period that does not fit: the first starts at 00:00, the times increase, temperatures from {min} to {max} \xB0C.",
+  problem_week: "The week names a plan that no longer exists.",
+  problem_free_day: "Free days need a plan.",
+  error_plans_changed: "The plans were saved elsewhere meanwhile. Cancel to see them, then edit again.",
+  error_plans_invalid: "Weekheat did not save the plans: they do not fit.",
+  error_unknown_room: "This room no longer exists.",
+  error_not_running: "Weekheat is not running.",
+  error_unauthorized: "Only administrators can do that."
 };
 
 // frontend/src/i18n/text.js
@@ -1178,6 +1588,7 @@ function viewModel({ state, hass, now }, actions) {
     format: formattingOf(hass.locale, language),
     timeZone,
     today: dateIn(now, timeZone),
+    minute: minuteIn(now, timeZone),
     outdated: version != null && version !== VERSION,
     actions
   };
@@ -1458,6 +1869,280 @@ function controlView(model, room) {
   </div>`;
 }
 
+// frontend/src/views/events.js
+function onValue(use) {
+  return (event) => use(
+    /** @type {HTMLInputElement} */
+    event.target.value
+  );
+}
+function onChecked(use) {
+  return (event) => use(
+    /** @type {HTMLInputElement} */
+    event.target.checked
+  );
+}
+
+// frontend/src/views/chart.js
+var RANGE = { low: 10, high: 26 };
+function barHeight(period) {
+  if (period.off) return 16;
+  const share = ((period.temperature ?? RANGE.low) - RANGE.low) / (RANGE.high - RANGE.low);
+  return 28 + 72 * Math.max(0, Math.min(1, share));
+}
+function bar(model, period, width) {
+  const value = period.off ? model.text.off : formatNumber(period.temperature ?? 0, model.format);
+  const color = period.off ? "" : `background:${tempColor(period.temperature ?? 0)}`;
+  const style = `height:${barHeight(period)}%;${color}`;
+  return b2`<div class="chart-bar" style=${style}>${width > 6 ? value : ""}</div>`;
+}
+function periodName(model, period) {
+  const what = period.off ? model.text.off : formatTemp(period.temperature, model.format);
+  return `${formatMinute(toMinute(period.start), model.format)} ${what}`;
+}
+function segment(model, chart, index) {
+  const period = chart.periods[index];
+  const start = toMinute(period.start);
+  const end = toMinute(chart.periods[index + 1]?.start ?? "24:00");
+  const width = (end - start) / DAY_MINUTES * 100;
+  const on = chart.selected === index ? "on" : "";
+  const classes = `chart-segment ${period.off ? "off" : ""} ${on}`;
+  const style = `left:${start / DAY_MINUTES * 100}%;width:${width}%`;
+  const inside = bar(model, period, width);
+  if (!chart.editable) return b2`<div class=${classes} style=${style}>${inside}</div>`;
+  const edit2 = () => model.actions.togglePeriod({ ...chart.plan, index });
+  return b2`<button class=${classes} style=${style} aria-label=${periodName(model, period)}
+    @click=${edit2}>${inside}</button>`;
+}
+function chartView(model, chart) {
+  const now = chart.now == null ? A : b2`<div class="chart-now"
+    style="left:${chart.now / DAY_MINUTES * 100}%"></div>`;
+  const ticks = [0, 6, 12, 18, 24].map((hour) => b2`<span>${hour}</span>`);
+  return b2`<div class="chart" aria-hidden=${chart.editable ? "false" : "true"}>
+      ${chart.periods.map((_2, i5) => segment(model, chart, i5))}${now}</div>
+    <div class="chart-ticks" aria-hidden="true">${ticks}</div>`;
+}
+
+// frontend/src/views/plan-form.js
+function templateOptions(model, room, selected) {
+  const { state } = model;
+  const roomOf = (id) => state.snapshot?.rooms.find((each) => each.plans.plans.some((plan) => plan.id === id)) ?? room;
+  return templatesOf(state, room.id).map((plan) => {
+    const label = `${roomOf(plan.id).name}: ${plan.name}`;
+    return b2`<option value=${plan.id} ?selected=${plan.id === selected}>${label}</option>`;
+  });
+}
+function formButtons(model, room, name) {
+  const { text, actions } = model;
+  const close = () => actions.toggleAdding(room.id, "");
+  return b2`<div class="actions"><span class="grow"></span>
+    <button class="btn flat" @click=${close}>${text.cancel}</button>
+    <button class="btn" ?disabled=${!name.trim()} @click=${actions.addPlan}>${text.create}</button>
+  </div>`;
+}
+function addPlanForm(model, room) {
+  const { text, actions, state } = model;
+  const form = state.ui.adding ?? { name: "", template: "" };
+  const name = onValue((value) => actions.setAdding({ name: value }));
+  const template = onValue((value) => actions.setAdding({ template: value }));
+  return b2`<div class="panel">
+    <label class="field">${text.name}
+      <input type="text" .value=${form.name} @input=${name} /></label>
+    <label class="field">${text.copy_from}<select @change=${template}>
+      ${templateOptions(model, room, form.template)}</select></label>
+    ${formButtons(model, room, form.name)}
+  </div>`;
+}
+
+// frontend/src/views/periods.js
+function periodRow(model, list, index) {
+  const period = list.periods[index];
+  const what = period.off ? model.text.off : formatTemp(period.temperature, model.format);
+  const inside = b2`<span>${formatMinute(toMinute(period.start), model.format)}</span>
+    <span class="grow"></span><span>${what}</span>`;
+  if (!list.editable) return b2`<div class="period-row">${inside}</div>`;
+  const edit2 = () => model.actions.togglePeriod({ ...list.plan, index });
+  return b2`<button class="period-row" aria-expanded="false" @click=${edit2}>${inside}</button>`;
+}
+function stepper(model, period, at2) {
+  const { text, actions } = model;
+  const step = (steps, word) => b2`<button
+    class="round small" ?disabled=${Boolean(period.off)} aria-label=${word}
+    @click=${() => actions.stepPeriod(at2, steps)}>${steps < 0 ? "\u2212" : "+"}</button>`;
+  const value = period.off ? text.off : formatTemp(period.temperature, model.format);
+  return b2`<div class="temperature-step">
+    ${step(-1, text.colder)}<span>${value}</span>${step(1, text.warmer)}</div>`;
+}
+function startField(model, period, at2) {
+  const change = onValue((value) => {
+    const minute = toMinute(value);
+    if (!Number.isNaN(minute)) model.actions.setStart(at2, minute);
+  });
+  return b2`<input type="time" step="60" aria-label=${model.text.from} .value=${period.start}
+    ?disabled=${at2.index === 0} @change=${change} />`;
+}
+function periodEditor(model, list, index) {
+  const { text, actions } = model;
+  const period = list.periods[index];
+  const at2 = { ...list.plan, index };
+  const off = onChecked((checked) => actions.setOff(at2, checked));
+  const remove = b2`<button class="link" @click=${() => actions.deletePeriod(at2)}>
+    ${text.delete}</button>`;
+  return b2`<div class="period-edit" role="group" aria-label=${periodName(model, period)}>
+    ${startField(model, period, at2)}${stepper(model, period, at2)}
+    <label class="check"><input type="checkbox" .checked=${Boolean(period.off)} @change=${off} />
+      ${text.off}</label>
+    ${index === 0 ? b2`<span></span>` : remove}
+    <button class="link" aria-expanded="true" @click=${() => actions.togglePeriod(at2)}>
+      ${text.done}</button></div>`;
+}
+function periodList(model, list) {
+  const row = (_2, index) => list.editable && list.editing === index ? periodEditor(model, list, index) : periodRow(model, list, index);
+  return b2`<div class="period-list">${list.periods.map(row)}</div>`;
+}
+
+// frontend/src/views/save-bar.js
+function problemsText(model, problems) {
+  if (!problems.length) return A;
+  const { text, state } = model;
+  const limits = {
+    min: state.snapshot?.limits.min_c ?? "",
+    max: state.snapshot?.limits.max_c ?? ""
+  };
+  const texts = text;
+  const words = problems.map((code) => {
+    const own = texts[`problem_${code}`];
+    return fill(typeof own === "string" ? own : code, limits);
+  });
+  return b2`<p class="error" role="alert">${words.join(" ")}</p>`;
+}
+function saveBar(model, room) {
+  const { text, state, actions } = model;
+  if (!isDirty(state, room)) return A;
+  const problems = problemsOf(state, room);
+  const saving = state.saving === room.id;
+  return b2`${problemsText(model, problems)}
+    <div class="save-bar"><span>${text.unsaved}</span><span class="grow"></span>
+      <button class="btn flat" @click=${() => actions.discard(room.id)}>${text.cancel}</button>
+      <button class="btn" ?disabled=${problems.length > 0 || saving}
+        @click=${() => actions.save(room.id)}>${saving ? text.saving : text.save}</button>
+    </div>`;
+}
+
+// frontend/src/views/plan.js
+function planButtons(model, room, shown) {
+  const { text, actions, state } = model;
+  const adding = state.ui.adding?.room === room.id;
+  const button = (plan) => {
+    const on = plan.id === shown?.id && !adding;
+    const today = plan.name === room.now.plan_today ? " \u2022" : "";
+    return b2`<button class="pick ${on ? "on" : ""}" aria-pressed=${on}
+      @click=${() => actions.choosePlan(room.id, plan.id)}>${plan.name}${today}</button>`;
+  };
+  const toggle2 = () => actions.toggleAdding(room.id, shown?.id ?? "");
+  const add = b2`<button class="pick ${adding ? "on" : ""}" aria-label=${text.add_plan}
+    aria-expanded=${adding} @click=${toggle2}>+</button>`;
+  const plans = plansOf(state, room).plans.map(button);
+  return b2`<div class="picks">${plans}${state.snapshot?.is_admin ? add : A}</div>`;
+}
+function usedOn(model, room, id) {
+  const { text } = model;
+  const { days, freeDays } = usesOf(plansOf(model.state, room), id);
+  const names = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]);
+  const uses = [...names.length ? [names.join(" ")] : [], ...freeDays ? [text.free_days] : []];
+  return uses.length ? `${text.used_on}: ${uses.join(" \xB7 ")}` : text.not_used;
+}
+var WEEK_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+function planActions2(model, room, plan) {
+  const { text, actions, state } = model;
+  const ref = { room: room.id, plan: plan.id };
+  const renaming = state.ui.renaming === plan.id;
+  const rename2 = b2`<button class="link" @click=${() => actions.rename(plan.id)}>
+    ${text.rename}</button>`;
+  return b2`<div class="actions">
+      <button class="btn flat" @click=${() => actions.addPeriod(ref)}>+ ${text.add_period}</button>
+      <span class="grow"></span>${renaming ? A : rename2}${deleteButton(model, room, plan)}
+    </div>
+    ${renaming ? nameField(model, ref, plan.name) : A}`;
+}
+function deleteButton(model, room, plan) {
+  const { text, actions, state } = model;
+  const { days, freeDays } = usesOf(plansOf(state, room), plan.id);
+  if (days.length || freeDays) return b2`<span class="dim small">${text.in_use}</span>`;
+  const asking = state.ui.confirming === `delete:${plan.id}`;
+  return b2`<button class="link ${asking ? "asking" : ""}"
+    @click=${() => actions.removePlan(room.id, plan.id)}>
+    ${asking ? text.really_delete : text.delete}</button>`;
+}
+function nameField(model, ref, name) {
+  const input = onValue((value) => model.actions.setName(ref, value));
+  return b2`<label class="field">${model.text.name}
+    <input type="text" .value=${name} @input=${input} /></label>`;
+}
+function planDetail(model, room, plan) {
+  const { state } = model;
+  const editable = Boolean(state.snapshot?.is_admin);
+  const ref = { room: room.id, plan: plan.id };
+  const edit2 = state.ui.period;
+  const editing = edit2?.room === room.id && edit2.plan === plan.id ? edit2.index : null;
+  const now = plan.name === room.now.plan_today ? model.minute : null;
+  const shown = { plan: ref, periods: plan.periods, editable };
+  return b2`<p class="dim small">${usedOn(model, room, plan.id)}</p>
+    ${chartView(model, { ...shown, now, selected: editing })}
+    ${periodList(model, { ...shown, editing })}
+    ${editable ? planActions2(model, room, plan) : A}`;
+}
+function planView(model, room) {
+  const shown = shownPlan(model.state, room);
+  const buttons = planButtons(model, room, shown);
+  if (model.state.ui.adding?.room === room.id) return b2`${buttons}${addPlanForm(model, room)}`;
+  const detail = shown ? planDetail(model, room, shown) : A;
+  return b2`${buttons}${detail}${saveBar(model, room)}`;
+}
+
+// frontend/src/views/week.js
+var WEEK_INDEX2 = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+function planSelect(model, room, { day, label }) {
+  const { state, actions } = model;
+  const plans = plansOf(state, room);
+  const selected = day === "free" ? plans.free_day : dayPlanOf(plans, day);
+  const change = onValue((plan) => actions.setDayPlan(room.id, { day, plan }));
+  const options = plans.plans.map(
+    (plan) => b2`<option value=${plan.id} ?selected=${plan.id === selected}>${plan.name}</option>`
+  );
+  return b2`<select aria-label=${label} ?disabled=${!state.snapshot?.is_admin} @change=${change}>
+    ${options}</select>`;
+}
+function weekDay(model, room, day) {
+  const index = WEEK_INDEX2[day] ?? 0;
+  const label = model.text.wd_long[index];
+  return b2`<label class="week-day"><span>${model.text.wd_short[index]}</span>
+    ${planSelect(model, room, { day, label })}</label>`;
+}
+function weekView(model, room) {
+  const { text } = model;
+  const free = planSelect(model, room, { day: "free", label: text.free_days });
+  return b2`<p class="dim small">${text.week_help}</p>
+    <div class="week">${WEEK.map((day) => weekDay(model, room, day))}</div>
+    <label class="week-row"><span>${text.free_days}</span>${free}</label>
+    ${saveBar(model, room)}`;
+}
+
+// frontend/src/views/tabs.js
+var TABS = ["control", "plan", "week"];
+function tabButtons(model, room, shown) {
+  const { text, actions } = model;
+  const button = (tab) => b2`<button class=${tab === shown ? "on" : ""}
+    aria-pressed=${tab === shown} @click=${() => actions.chooseTab(room.id, tab)}>
+    ${text[`tab_${tab}`]}</button>`;
+  return b2`<div class="tabs" role="group" aria-label=${room.name}>${TABS.map(button)}</div>`;
+}
+function openedView(model, room) {
+  const shown = model.state.ui.tab[room.id] ?? "control";
+  const views = { control: controlView, plan: planView, week: weekView };
+  return b2`${tabButtons(model, room, shown)}${views[shown](model, room)}`;
+}
+
 // frontend/src/views/rooms.js
 function nextChange(model, room) {
   const change = room.now.next_change;
@@ -1496,7 +2181,7 @@ function roomView(model, room) {
       ${roomHead(model, room)}
       <div class="room-lines">${statusLine(model, room)} ${nextChange(model, room)}</div>
     </button>
-    <div id=${control}>${open ? controlView(model, room) : A}</div>
+    <div id=${control}>${open ? openedView(model, room) : A}</div>
   </li>`;
 }
 function roomsView(model, rooms) {
@@ -1505,6 +2190,14 @@ function roomsView(model, rooms) {
 }
 
 // frontend/src/views/page.js
+function messageText(model, { code, words }) {
+  const { text } = model;
+  const own = code ? text[
+    /** @type {keyof typeof text} */
+    `error_${code}`
+  ] : null;
+  return typeof own === "string" ? own : fill(text.action_failed, { message: words });
+}
 function notice(model) {
   const { text } = model;
   if (model.outdated)
@@ -1515,7 +2208,7 @@ function notice(model) {
   if (model.state.error) return b2`<div class="notice" role="alert">${text.failed}</div>`;
   if (model.state.message)
     return b2`<div class="notice message" role="alert">
-      <span>${fill(text.action_failed, { message: model.state.message })}</span>
+      <span>${messageText(model, model.state.message)}</span>
       <button class="btn" @click=${model.actions.dismiss}>${text.dismiss}</button>
     </div>`;
   return A;
@@ -1763,6 +2456,239 @@ var CONTROL_STYLES = i`
   }
 `;
 
+// frontend/src/views/plan-styles.js
+var PLAN_STYLES = i`
+  .tabs,
+  .picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 6px;
+  }
+  .tabs button,
+  .pick {
+    border: 1px solid var(--divider-color, #e0e0e0);
+    background: none;
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 0.9em;
+    border-radius: 16px;
+    padding: 6px 12px;
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .tabs button.on,
+  .pick.on {
+    border-color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 15%, transparent);
+  }
+  .chart {
+    position: relative;
+    height: 88px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--secondary-background-color, #f0f0f0);
+  }
+  .chart-segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    box-sizing: border-box;
+    border: 0;
+    border-right: 1px solid var(--card-background-color, #fff);
+    background: none;
+    padding: 0;
+  }
+  button.chart-segment {
+    cursor: pointer;
+  }
+  .chart-segment.on {
+    box-shadow: inset 0 0 0 2px var(--primary-text-color);
+  }
+  .chart-bar {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-size: 0.72em;
+    color: #fff;
+    padding-top: 3px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .chart-segment.off .chart-bar {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--wh-off) 0 4px,
+      color-mix(in srgb, var(--wh-off) 75%, #000) 4px 8px
+    );
+  }
+  .chart-now {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--primary-text-color);
+  }
+  .chart-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68em;
+    color: var(--secondary-text-color);
+  }
+  .period-list {
+    margin-top: 6px;
+  }
+  .period-row {
+    display: flex;
+    width: 100%;
+    padding: 9px 4px;
+    border: 0;
+    border-bottom: 1px solid var(--divider-color, #e0e0e0);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+  button.period-row {
+    cursor: pointer;
+  }
+  .period-edit {
+    display: grid;
+    grid-template-columns: minmax(6.5em, 8em) auto auto auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--divider-color, #e0e0e0);
+    background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+  }
+  .temperature-step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .temperature-step span {
+    min-width: 4em;
+    text-align: center;
+  }
+  .round.small {
+    width: 32px;
+    height: 32px;
+    font-size: 1.1em;
+  }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px 10px;
+    margin: 8px 0;
+  }
+  .week-day,
+  .week-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .week-day span {
+    width: 2.4em;
+    flex: none;
+  }
+  .week-day select {
+    flex: 1;
+  }
+  .week-row {
+    justify-content: space-between;
+    margin: 8px 0 4px;
+  }
+  .actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .panel {
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 8px;
+    padding: 8px;
+    margin: 8px 0;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 6px 0;
+    font-size: 0.9em;
+    color: var(--secondary-text-color);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92em;
+  }
+  input,
+  select {
+    font: inherit;
+    color: var(--primary-text-color);
+    background: var(--card-background-color, #fff);
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 6px;
+    padding: 4px 6px;
+    min-height: 32px;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  input[type='checkbox'] {
+    min-height: 0;
+  }
+  .link {
+    border: 0;
+    background: none;
+    color: var(--primary-color);
+    font: inherit;
+    font-size: 0.9em;
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .link.asking {
+    color: var(--wh-bad);
+    font-weight: 500;
+  }
+  .btn.flat {
+    background: none;
+    color: var(--primary-color);
+  }
+  .btn[disabled] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .error {
+    color: var(--wh-bad);
+    font-size: 0.88em;
+    margin: 8px 0 0;
+  }
+  .small {
+    font-size: 0.85em;
+  }
+  .save-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--wh-manual) 14%, transparent);
+    font-size: 0.9em;
+  }
+  @media (max-width: 480px) {
+    .period-edit {
+      grid-template-columns: 1fr auto;
+    }
+  }
+`;
+
 // frontend/src/views/styles.js
 var PAGE_STYLES = i`
   :host {
@@ -1916,7 +2842,7 @@ var PAGE_STYLES = i`
     outline-offset: 2px;
   }
 `;
-var STYLES = [PAGE_STYLES, CONTROL_STYLES];
+var STYLES = [PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];
 
 // frontend/src/elements/panel.js
 var TICK_MS = 60 * 1e3;

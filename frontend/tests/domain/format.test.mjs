@@ -6,8 +6,10 @@ import {
   dateIn,
   formatClock,
   formatDayMonth,
+  formatMinute,
   formatNumber,
   formatTemp,
+  tempColor,
   weekdayOf,
 } from '../../src/domain/format.js';
 import { formattingOf } from '../../src/domain/formatting.js';
@@ -58,4 +60,16 @@ test('dates: day and month, weekday, and today in a time zone', () => {
   assert.equal(weekdayOf('2026-12-15'), 2);
   assert.equal(dateIn(new Date('2026-12-15T23:30:00Z'), VIENNA), '2026-12-16');
   assert.equal(dateIn(new Date('2026-12-15T22:30:00Z'), 'UTC'), '2026-12-15');
+});
+
+test('a minute of the day is written on the user clock', () => {
+  const de = formattingOf({ language: 'de', time_format: 'language' }, 'de');
+  const us = formattingOf({ language: 'en', time_format: '12' }, 'en');
+  assert.equal(formatMinute(390, de), '06:30');
+  assert.match(formatMinute(390, us), /^06:30\s?AM$/);
+});
+
+test('the chart colours go from blue to orange-red', () => {
+  assert.equal(tempColor(10), 'hsl(210, 70%, 55%)');
+  assert.equal(tempColor(30), 'hsl(15, 70%, 50%)');
 });

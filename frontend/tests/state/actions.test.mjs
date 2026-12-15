@@ -68,7 +68,7 @@ test('a failed write shows its message, drops the value, and can be dismissed', 
   actions.setTo({ room: 'bad', th: '', value: 20 });
   flush(ctx);
   await settle();
-  assert.equal(ctx.store.state.message, 'Thermostat refused');
+  assert.deepEqual(ctx.store.state.message, { code: null, words: 'Thermostat refused' });
   assert.equal(ctx.store.state.pending, null);
   actions.dismiss();
   assert.equal(ctx.store.state.message, null);
@@ -124,6 +124,9 @@ test('reload is passed through, and an error without a message is shown as text'
   const { actions, reloaded } = setUp();
   actions.reload();
   assert.equal(reloaded(), 1);
-  assert.equal(messageOf('boom'), 'boom');
-  assert.equal(messageOf(null), 'null');
+  assert.deepEqual(messageOf('boom'), { code: null, words: 'boom' });
+  assert.deepEqual(messageOf(null), { code: null, words: 'null' });
+  const refused = { code: 'plans_changed', message: 'The plans were saved meanwhile' };
+  assert.deepEqual(messageOf(refused), { code: 'plans_changed', words: refused.message });
+  assert.equal(messageOf({ code: 'home_assistant_error', message: 'x' }).code, null);
 });
