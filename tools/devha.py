@@ -190,13 +190,22 @@ def status(instance: Instance) -> None:
     print(f"Answering at {instance.url}; onboarded: {all(steps.values())}")
 
 
+def image_of(instance: Instance) -> str:
+    """The image of the instance's container, as its definition names it."""
+    command = ["docker", "compose", "--file", str(instance.compose), "config", "--images"]
+    found = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
+    return found.stdout.split()[0]
+
+
 def copy_folder(instance: Instance, source: str, target: str) -> None:
     """Replace <files>/<target> with a copy of <files>/<source>. Home Assistant's files belong to
-    the container's root, so the copy runs in a container of the same image."""
+    the container's root, so the copy runs in a container of the same image; a plain one, since
+    the service's own mounts of configuration.yaml and the simulation into the folder would keep
+    those files busy."""
     script = f"rm -rf /state/{target} && cp -a /state/{source} /state/{target}"
     volume = f"{instance.state}:/state"
-    run = ["run", "--rm", "--no-deps", "--volume", volume, "--entrypoint", "sh"]
-    compose(instance, *run, "homeassistant", "-c", script)
+    command = ["docker", "run", "--rm", "--volume", volume, "--entrypoint", "sh"]
+    subprocess.run([*command, image_of(instance), "-c", script], check=True)  # noqa: S603
 
 
 def save(instance: Instance) -> None:
