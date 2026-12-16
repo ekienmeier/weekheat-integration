@@ -12,9 +12,41 @@ export const PLAN_STYLES = css`
     gap: 6px;
     margin: 10px 0 6px;
   }
-  .layout-choice {
-    justify-content: flex-end;
-    margin: 0 0 4px;
+  .tabs {
+    align-items: center;
+  }
+  .tab-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .layout-switch {
+    display: flex;
+    margin-left: auto;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .tabs .layout-switch button {
+    display: flex;
+    border: none;
+    border-radius: 0;
+    padding: 5px 10px;
+    color: var(--secondary-text-color);
+  }
+  .tabs .layout-switch button.on {
+    color: var(--primary-color);
+  }
+  .layout-switch svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+  .layout-switch .knob {
+    fill: currentColor;
   }
   .tabs button,
   .pick {

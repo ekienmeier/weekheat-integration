@@ -386,8 +386,8 @@ valve exercise and rooms are set in the integration's settings, what is set now 
 `settings`: valve exercise, exceptions, holiday calendar and Workday sensor, keyword calendars, by
 their names) and *Einstellungen öffnen* (`/config/integrations/integration/weekheat`).
 
-As built (round 15): an opened room's control on the page has *Regler | Schieberegler* above it,
-for every room, kept in the browser's `localStorage` (`api/remembered.js`); the room card keeps
+As built (round 15): an opened room's control on the page has two small pictures (*Regler*,
+*Schieberegler*) at the right of its view buttons, for every room, kept in the browser's `localStorage` (`api/remembered.js`); the room card keeps
 its *Darstellung* option. The dial's ring and the slider's bar are filled in the day chart's
 colours up to the setpoint (`tempSpans` in `domain/format.js`: a stretch per degree), the handle
 in the setpoint's colour, Off in grey.

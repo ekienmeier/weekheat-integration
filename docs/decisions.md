@@ -644,8 +644,10 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
 
 ## 2026-12-16: Sliders on the page, and the dial and sliders in the chart's colours (round 15)
 
-1. **The page chooses between the dial and the sliders.** An opened room's control has *Regler |
-   Schieberegler* above it; the choice holds for every room on the page and is kept in the
+1. **The page chooses between the dial and the sliders.** An opened room's control has two small
+   pictures (a dial, a slider) at the right of *Steuerung | Plan | Woche*, named *Regler* and
+   *Schieberegler* for screen readers (first a row of its own, which wasted space, the owner
+   found); the choice holds for every room on the page and is kept in the
    browser (as Home Assistant keeps its display settings), so a phone and a computer each keep
    their own; the dial by default. *Accepted* (the owner finds the sliders easier on a phone).
    The room card keeps its own *Darstellung* option.

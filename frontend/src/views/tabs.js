@@ -1,7 +1,7 @@
 // An opened room: its three views, the control, *Plan* and *Woche*, chosen with buttons above;
 // the control in the layout chosen for the page.
 
-import { html } from 'lit';
+import { html, nothing, svg } from 'lit';
 import { controlView } from './control.js';
 import { planView } from './plan.js';
 import { weekView } from './week.js';
@@ -26,7 +26,8 @@ function tabButtons(model, room, shown) {
   const button = (/** @type {Tab} */ tab) => html`<button class=${tab === shown ? 'on' : ''}
     aria-pressed=${tab === shown} @click=${() => actions.chooseTab(room.id, tab)}>
     ${text[`tab_${tab}`]}</button>`;
-  return html`<div class="tabs" role="group" aria-label=${room.name}>${TABS.map(button)}</div>`;
+  return html`<div class="tabs"><div class="tab-group" role="group" aria-label=${room.name}>
+    ${TABS.map(button)}</div>${layoutButtons(model, shown)}</div>`;
 }
 
 /**
@@ -41,32 +42,39 @@ export function openedView(model, room) {
   return html`${tabButtons(model, room, shown)}${views[shown](model, room)}`;
 }
 
-/** @type {Layout[]} the layouts the page's control can have, in their order */
-const LAYOUTS = ['dial', 'sliders'];
+/** @type {Record<Layout, unknown>} each layout's picture: a ring with a knob, a bar with a knob */
+const ICONS = {
+  dial: svg`<path d="M6 17a8 8 0 1 1 12 0" /><circle cx="17.5" cy="8" r="2" class="knob" />`,
+  sliders: svg`<path d="M3 12h18" /><circle cx="14" cy="12" r="3" class="knob" />`,
+};
 
 /**
- * The buttons that choose the control's layout, for every room on the page (round 15).
+ * The buttons that choose the control's layout, for every room on the page (round 15): two small
+ * pictures beside the view buttons, only while the control is shown.
  * @param {ViewModel} model
+ * @param {Tab} shown
  * @returns {unknown}
  */
-function layoutButtons(model) {
+function layoutButtons(model, shown) {
   const { text, actions, state } = model;
+  if (shown !== 'control') return nothing;
   const names = { dial: text.layout_dial, sliders: text.layout_sliders };
   const button = (/** @type {Layout} */ layout) => {
     const on = state.ui.layout === layout;
-    return html`<button class="pick ${on ? 'on' : ''}" aria-pressed=${on}
-      @click=${() => actions.chooseLayout(layout)}>${names[layout]}</button>`;
+    return html`<button class=${on ? 'on' : ''} aria-pressed=${on} aria-label=${names[layout]}
+      title=${names[layout]} @click=${() => actions.chooseLayout(layout)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[layout]}</svg></button>`;
   };
-  return html`<div class="picks layout-choice" role="group" aria-label=${text.card_layout}>
-    ${LAYOUTS.map(button)}</div>`;
+  return html`<div class="layout-switch" role="group" aria-label=${text.card_layout}>
+    ${button('dial')}${button('sliders')}</div>`;
 }
 
 /**
- * The control on the page: the layout's buttons, then the control in the layout chosen.
+ * The control on the page, in the layout chosen.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
  */
 function pageControl(model, room) {
-  return html`${layoutButtons(model)}${controlView(model, room, model.state.ui.layout)}`;
+  return controlView(model, room, model.state.ui.layout);
 }

@@ -3127,27 +3127,33 @@ function tabButtons(model, room, shown) {
   const button = (tab) => b2`<button class=${tab === shown ? "on" : ""}
     aria-pressed=${tab === shown} @click=${() => actions.chooseTab(room.id, tab)}>
     ${text[`tab_${tab}`]}</button>`;
-  return b2`<div class="tabs" role="group" aria-label=${room.name}>${TABS.map(button)}</div>`;
+  return b2`<div class="tabs"><div class="tab-group" role="group" aria-label=${room.name}>
+    ${TABS.map(button)}</div>${layoutButtons(model, shown)}</div>`;
 }
 function openedView(model, room) {
   const shown = model.state.ui.tab[room.id] ?? "control";
   const views = { control: pageControl, plan: planView, week: weekView };
   return b2`${tabButtons(model, room, shown)}${views[shown](model, room)}`;
 }
-var LAYOUTS = ["dial", "sliders"];
-function layoutButtons(model) {
+var ICONS = {
+  dial: w`<path d="M6 17a8 8 0 1 1 12 0" /><circle cx="17.5" cy="8" r="2" class="knob" />`,
+  sliders: w`<path d="M3 12h18" /><circle cx="14" cy="12" r="3" class="knob" />`
+};
+function layoutButtons(model, shown) {
   const { text, actions, state } = model;
+  if (shown !== "control") return A;
   const names = { dial: text.layout_dial, sliders: text.layout_sliders };
   const button = (layout) => {
     const on = state.ui.layout === layout;
-    return b2`<button class="pick ${on ? "on" : ""}" aria-pressed=${on}
-      @click=${() => actions.chooseLayout(layout)}>${names[layout]}</button>`;
+    return b2`<button class=${on ? "on" : ""} aria-pressed=${on} aria-label=${names[layout]}
+      title=${names[layout]} @click=${() => actions.chooseLayout(layout)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[layout]}</svg></button>`;
   };
-  return b2`<div class="picks layout-choice" role="group" aria-label=${text.card_layout}>
-    ${LAYOUTS.map(button)}</div>`;
+  return b2`<div class="layout-switch" role="group" aria-label=${text.card_layout}>
+    ${button("dial")}${button("sliders")}</div>`;
 }
 function pageControl(model, room) {
-  return b2`${layoutButtons(model)}${controlView(model, room, model.state.ui.layout)}`;
+  return controlView(model, room, model.state.ui.layout);
 }
 
 // frontend/src/views/rooms.js
@@ -3606,9 +3612,41 @@ var PLAN_STYLES = i`
     gap: 6px;
     margin: 10px 0 6px;
   }
-  .layout-choice {
-    justify-content: flex-end;
-    margin: 0 0 4px;
+  .tabs {
+    align-items: center;
+  }
+  .tab-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .layout-switch {
+    display: flex;
+    margin-left: auto;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .tabs .layout-switch button {
+    display: flex;
+    border: none;
+    border-radius: 0;
+    padding: 5px 10px;
+    color: var(--secondary-text-color);
+  }
+  .tabs .layout-switch button.on {
+    color: var(--primary-color);
+  }
+  .layout-switch svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+  .layout-switch .knob {
+    fill: currentColor;
   }
   .tabs button,
   .pick {
@@ -4272,12 +4310,12 @@ var WeekheatPanel = class extends i4 {
 };
 
 // frontend/src/config.js
-var LAYOUTS2 = ["dial", "sliders"];
+var LAYOUTS = ["dial", "sliders"];
 function cardConfig(config) {
   if (!config || typeof config !== "object") throw new Error("Weekheat: the card needs options.");
   const settings = { type: "custom:weekheat-room-card", room: "", layout: "dial", ...config };
   if (typeof settings.room !== "string") throw new Error("Weekheat: room must be a room id.");
-  if (!LAYOUTS2.includes(
+  if (!LAYOUTS.includes(
     /** @type {Layout} */
     settings.layout
   ))
@@ -4473,7 +4511,7 @@ function editorView(model, config, change) {
     </label>
     <label class="field">${text.card_layout}
       <select @change=${onValue((value) => change({ layout: value }))}>
-        ${LAYOUTS2.map(layout)}</select>
+        ${LAYOUTS.map(layout)}</select>
     </label>`;
 }
 
