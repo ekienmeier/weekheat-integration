@@ -147,4 +147,8 @@ export default {
   close: 'Schließen',
   exceptions_need_calendar:
     'Für Ausnahmen wird ein Kalender gebraucht, z. B. ein lokaler Kalender „Ausnahmen“. Er wird in den Einstellungen der Integration unter „Konfigurieren“ eingestellt.',
+  exercise_every: 'Jeden {day} um {time}',
+  calendar: 'Kalender',
+  sensor: 'Sensor',
+  quoted: '„{name}“',
 };

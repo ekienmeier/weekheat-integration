@@ -1021,8 +1021,8 @@ function formOf(ctx, date) {
   const day = ctx.store.state.snapshot?.days.find((each) => each.date === date);
   const exception = day?.exception;
   if (!exception) return { date, pick: "auto", note: "" };
-  const named = exception.kind === "day_type" ? "type" : exception.kind;
-  const pick = exception.name ? `${named}:${exception.name}` : exception.kind;
+  const named2 = exception.kind === "day_type" ? "type" : exception.kind;
+  const pick = exception.name ? `${named2}:${exception.name}` : exception.kind;
   return { date, pick, note: exception.note ?? "" };
 }
 function toggleDay(ctx, date) {
@@ -1038,9 +1038,9 @@ function exceptionOf({ pick, note }) {
   if (pick === "auto") return null;
   const at2 = pick.indexOf(":");
   const kind = KINDS[at2 < 0 ? pick : pick.slice(0, at2)] ?? "week";
-  const named = at2 < 0 ? {} : { name: pick.slice(at2 + 1) };
+  const named2 = at2 < 0 ? {} : { name: pick.slice(at2 + 1) };
   const said = note.trim() ? { note: note.trim() } : {};
-  return { kind, ...named, ...said };
+  return { kind, ...named2, ...said };
 }
 async function saveDay(ctx) {
   const form = ctx.store.state.ui.day;
@@ -1903,7 +1903,11 @@ var de_default = {
   keywords: "Stichw\xF6rter",
   not_set: "nicht eingestellt",
   close: "Schlie\xDFen",
-  exceptions_need_calendar: "F\xFCr Ausnahmen wird ein Kalender gebraucht, z. B. ein lokaler Kalender \u201EAusnahmen\u201C. Er wird in den Einstellungen der Integration unter \u201EKonfigurieren\u201C eingestellt."
+  exceptions_need_calendar: "F\xFCr Ausnahmen wird ein Kalender gebraucht, z. B. ein lokaler Kalender \u201EAusnahmen\u201C. Er wird in den Einstellungen der Integration unter \u201EKonfigurieren\u201C eingestellt.",
+  exercise_every: "Jeden {day} um {time}",
+  calendar: "Kalender",
+  sensor: "Sensor",
+  quoted: "\u201E{name}\u201C"
 };
 
 // frontend/src/i18n/en.js
@@ -2042,7 +2046,11 @@ var en_default = {
   keywords: "Keywords",
   not_set: "not set",
   close: "Close",
-  exceptions_need_calendar: "Exceptions need a calendar, for example a local calendar \u201CExceptions\u201D. It is set in the integration's settings under \u201CConfigure\u201D."
+  exceptions_need_calendar: "Exceptions need a calendar, for example a local calendar \u201CExceptions\u201D. It is set in the integration's settings under \u201CConfigure\u201D.",
+  exercise_every: "Every {day} at {time}",
+  calendar: "Calendar",
+  sensor: "Sensor",
+  quoted: "\u201C{name}\u201D"
 };
 
 // frontend/src/i18n/text.js
@@ -3023,9 +3031,9 @@ function usedOn(model, room, id) {
   const week = weekOf(model.state);
   if (!week) return "";
   const { types, days, holiday } = usesOf(plansOf(model.state, room), week, id);
-  const named = week.day_types.filter((kind) => types.includes(kind.id));
+  const named2 = week.day_types.filter((kind) => types.includes(kind.id));
   const dayNames = days.map((day) => text.wd_short[WEEK_INDEX[day] ?? 0]).join(" ");
-  const uses = [...named.map((kind) => kind.name), dayNames, holiday ? text.holidays : ""];
+  const uses = [...named2.map((kind) => kind.name), dayNames, holiday ? text.holidays : ""];
   const found = uses.filter(Boolean);
   return found.length ? `${text.used_on}: ${found.join(" \xB7 ")}` : text.not_used;
 }
@@ -3144,19 +3152,38 @@ function exerciseText(model, settings) {
   const { text } = model;
   const day = settings.exercise_weekday;
   if (!day) return text.exercise_off;
-  return `${text.wd_long[WEEK_INDEX[day] ?? 0]}, ${settings.exercise_time}`;
+  const weekday = text.wd_long[WEEK_INDEX[day] ?? 0];
+  return fill(text.exercise_every, { day: weekday, time: settings.exercise_time });
 }
-function namesText(model, names) {
-  const found = names.filter(Boolean);
-  return found.length ? found.join(", ") : model.text.not_set;
+function named(model, kind, names) {
+  const quoted = names.map((name) => fill(model.text.quoted, { name }));
+  return quoted.length ? `${kind} ${quoted.join(", ")}` : "";
+}
+function sourcesText(model, sources) {
+  const found = sources.map(
+    ([kind, names]) => named(
+      model,
+      kind,
+      /** @type {string[]} */
+      names.filter(Boolean)
+    )
+  );
+  return found.filter(Boolean).join(", ") || model.text.not_set;
+}
+function holidaysText(model, settings) {
+  const { text } = model;
+  return sourcesText(model, [
+    [text.calendar, [settings.holiday_calendar]],
+    [text.sensor, [settings.workday_sensor]]
+  ]);
 }
 function summary2(model, settings) {
   const { text } = model;
   const lines = [
     [text.exercise, exerciseText(model, settings)],
-    [text.exceptions, namesText(model, [settings.exceptions_calendar])],
-    [text.holidays, namesText(model, [settings.holiday_calendar, settings.workday_sensor])],
-    [text.keywords, namesText(model, settings.keyword_calendars)]
+    [text.exceptions, sourcesText(model, [[text.calendar, [settings.exceptions_calendar]]])],
+    [text.holidays, holidaysText(model, settings)],
+    [text.keywords, sourcesText(model, [[text.calendar, settings.keyword_calendars]])]
   ];
   return b2`<dl class="settings">
     ${lines.map(([name, value]) => b2`<dt>${name}</dt><dd>${value}</dd>`)}</dl>`;

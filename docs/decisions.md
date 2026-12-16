@@ -633,6 +633,9 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    exercise, exceptions, holiday and keyword calendars, Workday sensor). *Accepted*; the texts in
    German are written in the passive voice ("… werden in den Einstellungen der Integration
    eingestellt.") rather than addressing the reader (the owner's wish).
+   After trying it (the owner's wish): each source is named with its kind and quoted (*Kalender
+   „Ausnahmen“*, *Sensor „Workday Sensor AT“*), and the valve exercise reads *Jeden Samstag um
+   13:00*.
 3. **Exceptions without an exceptions calendar.** Weekheat works without any calendar (plans by
    the home week, manual control, windows, valve exercise, holidays from Workday if set); only
    exceptions and keywords need calendars. Without an exceptions calendar, a day's form offers no

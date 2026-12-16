@@ -147,4 +147,8 @@ export default {
   close: 'Close',
   exceptions_need_calendar:
     "Exceptions need a calendar, for example a local calendar “Exceptions”. It is set in the integration's settings under “Configure”.",
+  exercise_every: 'Every {day} at {time}',
+  calendar: 'Calendar',
+  sensor: 'Sensor',
+  quoted: '“{name}”',
 };
