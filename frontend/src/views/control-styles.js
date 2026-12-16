@@ -169,59 +169,76 @@ export const CONTROL_STYLES = css`
   }
   .switches {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 16px;
   }
   .grow {
     flex: 1;
   }
-  .toggle-button {
-    display: inline-flex;
+  .tile {
+    --wh-tile: var(--disabled-text-color, #8a8a8a);
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    border: 0;
+    gap: 10px;
+    padding: 8px 12px 8px 8px;
+    border-radius: 14px;
+    border: 1px solid var(--divider-color, #e0e0e0);
     background: none;
-    color: inherit;
+    color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.92em;
-    min-height: 36px;
+    text-align: left;
     cursor: pointer;
-    padding: 0;
   }
-  .toggle-dot {
-    width: 40px;
-    height: 22px;
-    border-radius: 11px;
-    position: relative;
-    background: var(--disabled-color, #bdbdbd);
+  .tile.heat.on {
+    --wh-tile: var(--wh-heat);
   }
-  .toggle-dot::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
+  .tile.plan.on {
+    --wh-tile: var(--primary-color);
+  }
+  .tile.on {
+    background: color-mix(in srgb, var(--wh-tile) 10%, transparent);
+    border-color: color-mix(in srgb, var(--wh-tile) 45%, transparent);
+  }
+  .tile:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  .tile-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: #fff;
-    transition: left 0.15s;
+    display: grid;
+    place-items: center;
+    color: var(--wh-tile);
+    background: color-mix(in srgb, var(--wh-tile) 22%, transparent);
   }
-  .toggle-button.on .toggle-dot {
-    background: var(--wh-heat);
+  .tile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
-  .toggle-button.on .toggle-dot::after {
-    left: 21px;
+  .tile-name {
+    font-weight: 500;
+    font-size: 0.92em;
+  }
+  .tile-state {
+    font-size: 0.8em;
+    color: var(--secondary-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .back-button {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
   }
   .ask {
     margin: 8px 0 0;
     color: var(--wh-bad);
     font-size: 0.92em;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toggle-dot::after {
-      transition: none;
-    }
   }
 `;

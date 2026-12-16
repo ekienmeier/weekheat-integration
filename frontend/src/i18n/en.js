@@ -151,4 +151,7 @@ export default {
   calendar: 'Calendar',
   sensor: 'Sensor',
   quoted: '“{name}”',
+  on: 'On',
+  by_plan: 'By the plan',
+  by_hand: 'Off – by hand',
 };

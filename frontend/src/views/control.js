@@ -1,7 +1,7 @@
 // A room's control, on the page and the room card: in the dial layout the thermostat chooser
 // (several thermostats), the dial for the room or the one chosen and each thermostat's values; in
 // the sliders layout one slider for the room and one per thermostat; then the room's switches:
-// heating, Zeitplan, Zurück zum Plan.
+// heating and Zeitplan as tiles, Zurück zum Plan.
 
 import { html, nothing } from 'lit';
 import { formatNumber, formatTemp } from '../domain/format.js';
@@ -110,19 +110,72 @@ function thermostatList(model, room) {
 }
 
 /**
- * A switch-like button with its state: pressed or not.
- * @param {string} label
- * @param {boolean} on
- * @param {() => void} press
+ * @typedef {object} Tile A switch as a tile: its icon, name and state in words, half the width.
+ * @property {string} kind its colour when on: 'heat' or 'plan'
+ * @property {string} icon its Material Design icon, e.g. "mdi:fire"
+ * @property {string} name its name
+ * @property {string} state its state in words
+ * @property {boolean} on whether it is on (tinted) or off (grey)
+ * @property {() => void} press what tapping it does
+ */
+
+/**
+ * A switch as a tile (decisions.md, round 16): tapping it switches.
+ * @param {Tile} tile
  * @returns {unknown}
  */
-function toggle(label, on, press) {
-  return html`<button class="toggle-button ${on ? 'on' : ''}" aria-pressed=${on} @click=${press}>
-    <span class="toggle-dot" aria-hidden="true"></span>${label}</button>`;
+function tileButton({ kind, icon, name, state, on, press }) {
+  return html`<button class="tile ${kind} ${on ? 'on' : ''}" aria-pressed=${on} @click=${press}>
+    <span class="tile-icon"><ha-icon .icon=${icon}></ha-icon></span>
+    <span class="tile-text"><span class="tile-name">${name}</span>
+      <span class="tile-state">${state}</span></span></button>`;
 }
 
 /**
- * Zurück zum Plan, after a change by hand.
+ * The heating's tile: on or off.
+ * @param {ViewModel} model
+ * @param {RoomMessage} room
+ * @returns {unknown}
+ */
+function heatingTile(model, room) {
+  const { text, actions } = model;
+  const on = room.heating_on;
+  const press = () => actions.toggleHeating(room.id);
+  const state = on ? text.on : text.off;
+  return tileButton({
+    kind: 'heat',
+    icon: 'mdi:fire',
+    name: text.heating_switch,
+    state,
+    on,
+    press,
+  });
+}
+
+/**
+ * The Zeitplan's tile: by the plan, or by hand; the question while Weekheat asks to take the room
+ * over from weekheat-card.
+ * @param {ViewModel} model
+ * @param {RoomMessage} room
+ * @param {boolean} asking
+ * @returns {unknown}
+ */
+function scheduleTile(model, room, asking) {
+  const { text, actions } = model;
+  const on = room.scheduled;
+  const words = on ? text.by_plan : text.by_hand;
+  return tileButton({
+    kind: 'plan',
+    icon: on ? 'mdi:calendar-clock' : 'mdi:calendar-remove',
+    name: text.schedule,
+    state: asking ? text.take_over_yes : words,
+    on,
+    press: () => actions.toggleScheduled(room.id),
+  });
+}
+
+/**
+ * Zurück zum Plan, after a change by hand: a row of its own under the tiles.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
@@ -130,28 +183,24 @@ function toggle(label, on, press) {
 function backButton(model, room) {
   if (!room.now.status?.is_manual) return nothing;
   const back = () => model.actions.backToPlan(room.id);
-  return html`<button class="btn" @click=${back}>${model.text.to_plan}</button>`;
+  return html`<button class="btn back-button" @click=${back}>${model.text.to_plan}</button>`;
 }
 
 /**
- * The room's switches: heating and Zeitplan, Zurück zum Plan after a change by hand, and the
- * question before Weekheat takes a room over from weekheat-card.
+ * The room's switches as two tiles, heating and Zeitplan; Zurück zum Plan after a change by hand;
+ * and the question before Weekheat takes a room over from weekheat-card.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
  */
 function switches(model, room) {
-  const { text, actions, state } = model;
+  const { text, state } = model;
   const asking = state.ui.confirming === `schedule:${room.id}`;
   const question = asking ? html`<p class="ask" role="alert">${text.take_over}</p>` : nothing;
   return html`<div class="switches">
-      ${toggle(text.heating_switch, room.heating_on, () => actions.toggleHeating(room.id))}
-      ${toggle(asking ? text.take_over_yes : text.schedule, room.scheduled, () =>
-        actions.toggleScheduled(room.id),
-      )}
-      <span class="grow"></span>${backButton(model, room)}
+      ${heatingTile(model, room)}${scheduleTile(model, room, asking)}
     </div>
-    ${question}`;
+    ${backButton(model, room)}${question}`;
 }
 
 /**

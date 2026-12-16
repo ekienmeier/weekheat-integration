@@ -392,6 +392,11 @@ its *Darstellung* option. The dial's ring and the slider's bar are filled in the
 colours up to the setpoint (`tempSpans` in `domain/format.js`: a stretch per degree), the handle
 in the setpoint's colour, Off in grey.
 
+As built (round 16): the room's switches are two tiles of half the width each (`tileButton` in
+`views/control.js`): an icon (`ha-icon`, `mdi:fire`, `mdi:calendar-clock` or
+`mdi:calendar-remove`), the name and the state in words, tinted while on; *Zurück zum Plan* is a
+full-width button below them.
+
 As built (step 6): administrators see *Anordnen* beside the rooms' heading (with more than one
 room); the rooms then show as a list with ↑ and ↓ per room (`views/arrange.js`). Each move is sent
 at once (`weekheat/rooms/order`, `state/actions/order.js`) and shows at once; the page keeps the

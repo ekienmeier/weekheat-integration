@@ -1920,7 +1920,10 @@ var de_default = {
   exercise_every: "Jeden {day} um {time}",
   calendar: "Kalender",
   sensor: "Sensor",
-  quoted: "\u201E{name}\u201C"
+  quoted: "\u201E{name}\u201C",
+  on: "An",
+  by_plan: "Nach Plan",
+  by_hand: "Aus \u2013 von Hand"
 };
 
 // frontend/src/i18n/en.js
@@ -2063,7 +2066,10 @@ var en_default = {
   exercise_every: "Every {day} at {time}",
   calendar: "Calendar",
   sensor: "Sensor",
-  quoted: "\u201C{name}\u201D"
+  quoted: "\u201C{name}\u201D",
+  on: "On",
+  by_plan: "By the plan",
+  by_hand: "Off \u2013 by hand"
 };
 
 // frontend/src/i18n/text.js
@@ -2839,29 +2845,52 @@ function thermostatList(model, room) {
         <span class=${look.look}>${setpoint}</span></span></div>`;
   });
 }
-function toggle(label, on, press) {
-  return b2`<button class="toggle-button ${on ? "on" : ""}" aria-pressed=${on} @click=${press}>
-    <span class="toggle-dot" aria-hidden="true"></span>${label}</button>`;
+function tileButton({ kind, icon, name, state, on, press }) {
+  return b2`<button class="tile ${kind} ${on ? "on" : ""}" aria-pressed=${on} @click=${press}>
+    <span class="tile-icon"><ha-icon .icon=${icon}></ha-icon></span>
+    <span class="tile-text"><span class="tile-name">${name}</span>
+      <span class="tile-state">${state}</span></span></button>`;
+}
+function heatingTile(model, room) {
+  const { text, actions } = model;
+  const on = room.heating_on;
+  const press = () => actions.toggleHeating(room.id);
+  const state = on ? text.on : text.off;
+  return tileButton({
+    kind: "heat",
+    icon: "mdi:fire",
+    name: text.heating_switch,
+    state,
+    on,
+    press
+  });
+}
+function scheduleTile(model, room, asking) {
+  const { text, actions } = model;
+  const on = room.scheduled;
+  const words = on ? text.by_plan : text.by_hand;
+  return tileButton({
+    kind: "plan",
+    icon: on ? "mdi:calendar-clock" : "mdi:calendar-remove",
+    name: text.schedule,
+    state: asking ? text.take_over_yes : words,
+    on,
+    press: () => actions.toggleScheduled(room.id)
+  });
 }
 function backButton(model, room) {
   if (!room.now.status?.is_manual) return A;
   const back = () => model.actions.backToPlan(room.id);
-  return b2`<button class="btn" @click=${back}>${model.text.to_plan}</button>`;
+  return b2`<button class="btn back-button" @click=${back}>${model.text.to_plan}</button>`;
 }
 function switches(model, room) {
-  const { text, actions, state } = model;
+  const { text, state } = model;
   const asking = state.ui.confirming === `schedule:${room.id}`;
   const question = asking ? b2`<p class="ask" role="alert">${text.take_over}</p>` : A;
   return b2`<div class="switches">
-      ${toggle(text.heating_switch, room.heating_on, () => actions.toggleHeating(room.id))}
-      ${toggle(
-    asking ? text.take_over_yes : text.schedule,
-    room.scheduled,
-    () => actions.toggleScheduled(room.id)
-  )}
-      <span class="grow"></span>${backButton(model, room)}
+      ${heatingTile(model, room)}${scheduleTile(model, room, asking)}
     </div>
-    ${question}`;
+    ${backButton(model, room)}${question}`;
 }
 function dialLayout(model, room) {
   const several = room.now.thermostats.length > 1;
@@ -3054,9 +3083,9 @@ function planButtons(model, room, shown) {
     return b2`<button class="pick ${on ? "on" : ""}" aria-pressed=${on}
       @click=${() => actions.choosePlan(room.id, plan.id)}>${plan.name}${today2}</button>`;
   };
-  const toggle2 = () => actions.toggleAdding(room.id, shown?.id ?? "");
+  const toggle = () => actions.toggleAdding(room.id, shown?.id ?? "");
   const add = b2`<button class="pick ${adding ? "on" : ""}" aria-label=${text.add_plan}
-    aria-expanded=${adding} @click=${toggle2}>+</button>`;
+    aria-expanded=${adding} @click=${toggle}>+</button>`;
   const plans = plansOf(state, room).plans.map(button);
   return b2`<div class="picks">${plans}${state.snapshot?.is_admin ? add : A}</div>`;
 }
@@ -3546,60 +3575,77 @@ var CONTROL_STYLES = i`
   }
   .switches {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 16px;
   }
   .grow {
     flex: 1;
   }
-  .toggle-button {
-    display: inline-flex;
+  .tile {
+    --wh-tile: var(--disabled-text-color, #8a8a8a);
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    border: 0;
+    gap: 10px;
+    padding: 8px 12px 8px 8px;
+    border-radius: 14px;
+    border: 1px solid var(--divider-color, #e0e0e0);
     background: none;
-    color: inherit;
+    color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.92em;
-    min-height: 36px;
+    text-align: left;
     cursor: pointer;
-    padding: 0;
   }
-  .toggle-dot {
-    width: 40px;
-    height: 22px;
-    border-radius: 11px;
-    position: relative;
-    background: var(--disabled-color, #bdbdbd);
+  .tile.heat.on {
+    --wh-tile: var(--wh-heat);
   }
-  .toggle-dot::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
+  .tile.plan.on {
+    --wh-tile: var(--primary-color);
+  }
+  .tile.on {
+    background: color-mix(in srgb, var(--wh-tile) 10%, transparent);
+    border-color: color-mix(in srgb, var(--wh-tile) 45%, transparent);
+  }
+  .tile:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  .tile-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: #fff;
-    transition: left 0.15s;
+    display: grid;
+    place-items: center;
+    color: var(--wh-tile);
+    background: color-mix(in srgb, var(--wh-tile) 22%, transparent);
   }
-  .toggle-button.on .toggle-dot {
-    background: var(--wh-heat);
+  .tile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
-  .toggle-button.on .toggle-dot::after {
-    left: 21px;
+  .tile-name {
+    font-weight: 500;
+    font-size: 0.92em;
+  }
+  .tile-state {
+    font-size: 0.8em;
+    color: var(--secondary-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .back-button {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
   }
   .ask {
     margin: 8px 0 0;
     color: var(--wh-bad);
     font-size: 0.92em;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toggle-dot::after {
-      transition: none;
-    }
   }
 `;
 

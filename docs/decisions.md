@@ -656,6 +656,17 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    the scale's lowest setpoint up to the setpoint, and the handle has the setpoint's colour; Off
    stays grey. *Accepted* (the owner's wish).
 
+## 2026-12-16: Heizung and Zeitplan as tiles (round 16)
+
+1. **The two switches are tiles.** Below the dial or the sliders, on the page and the room card:
+   two tiles side by side, each half the width, with an icon, the name and the state in words
+   (*Heizung · An / Aus*, *Zeitplan · Nach Plan / Aus – von Hand*); tapping one switches it. On,
+   a tile is tinted (heating orange, Zeitplan in the primary colour); off, it is grey. *Zurück zum
+   Plan* gets a row of its own below them. *Accepted* after mock-ups (left-aligned, centred,
+   stretched; the owner chose stretched). Alternatives weighed: Home Assistant's switch rows (twice
+   the height), icon buttons (unclear without labels on a phone), one mode selector *Aus | Von Hand
+   | Nach Plan* (cannot show "off, valve exercise still runs").
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
