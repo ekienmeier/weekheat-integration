@@ -44,6 +44,8 @@ import { VERSION } from '../version.js';
  * @property {(id: string) => void} openPage open the page /weekheat at a room's plans
  * @property {() => void} dismiss hide the message of a failed action
  * @property {() => void} openSettings open Weekheat's page in the integrations' settings
+ * @property {(layout: import('../views/control.js').Layout) => void} chooseLayout show the page's
+ *   control as a dial or sliders, and keep the choice in this browser
  * @property {(id: string) => void} toggleRoom open a room, or close it
  * @property {(room: string, th: string) => void} select choose the thermostat a dial sets
  * @property {(control: Control, steps: number) => void} step move a setpoint by some steps

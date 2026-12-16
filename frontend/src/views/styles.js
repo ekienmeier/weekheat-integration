@@ -5,6 +5,7 @@ import { css } from 'lit';
 import { BASE_STYLES } from './base-styles.js';
 import { CONTROL_STYLES } from './control-styles.js';
 import { PLAN_STYLES } from './plan-styles.js';
+import { SLIDER_STYLES } from './slider-styles.js';
 
 /** The page's own styles. */
 const PAGE_STYLES = css`
@@ -168,4 +169,4 @@ const PAGE_STYLES = css`
 `;
 
 /** The page's styles, an opened room's views included. */
-export const STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];
+export const STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, SLIDER_STYLES, PLAN_STYLES];

@@ -642,6 +642,18 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    exception but says that exceptions need a calendar (for example a local calendar
    *Ausnahmen*), with the link to the settings for administrators. *Accepted.*
 
+## 2026-12-16: Sliders on the page, and the dial and sliders in the chart's colours (round 15)
+
+1. **The page chooses between the dial and the sliders.** An opened room's control has *Regler |
+   Schieberegler* above it; the choice holds for every room on the page and is kept in the
+   browser (as Home Assistant keeps its display settings), so a phone and a computer each keep
+   their own; the dial by default. *Accepted* (the owner finds the sliders easier on a phone).
+   The room card keeps its own *Darstellung* option.
+2. **The dial and the sliders in the day chart's colours.** The filled part of the ring and of the
+   bar shows the plan chart's colours (blue when cold, orange-red when warm, `tempColor`) from
+   the scale's lowest setpoint up to the setpoint, and the handle has the setpoint's colour; Off
+   stays grey. *Accepted* (the owner's wish).
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

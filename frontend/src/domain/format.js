@@ -97,3 +97,26 @@ export function tempColor(temperature) {
   const hue = 210 - share * 195;
   return `hsl(${Math.round(hue)}, 70%, ${Math.round(55 - share * 5)}%)`;
 }
+
+/**
+ * @typedef {object} TempSpan A stretch of temperatures in one colour.
+ * @property {number} from its lowest, in °C
+ * @property {number} to its highest
+ * @property {string} color the colour of its middle (`tempColor`)
+ */
+
+/**
+ * The temperatures from one to another in stretches of at most a degree, each in its colour, for
+ * the dial's and the slider's fill in the day chart's colours; none when `to` is not above `from`.
+ * @param {number} from in °C
+ * @param {number} to in °C
+ * @returns {TempSpan[]}
+ */
+export function tempSpans(from, to) {
+  const count = Math.ceil(to - from);
+  const width = (to - from) / count;
+  return [...Array(Math.max(0, count)).keys()].map((index) => {
+    const low = from + index * width;
+    return { from: low, to: low + width, color: tempColor(low + width / 2) };
+  });
+}

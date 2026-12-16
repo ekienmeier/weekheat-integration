@@ -1476,11 +1476,16 @@ function setName(ctx, plan, name) {
 
 // frontend/src/state/actions/index.js
 var SETTINGS_PATH = "/config/integrations/integration/weekheat";
+function chooseLayout(ctx, shell, layout) {
+  ctx.store.updateUi({ layout });
+  shell.rememberLayout?.(layout);
+}
 function bindActions(ctx, shell) {
   return {
     reload: shell.reload,
     openPage: (id) => shell.navigate(`/weekheat?room=${encodeURIComponent(id)}`),
     openSettings: () => shell.navigate(SETTINGS_PATH),
+    chooseLayout: (layout) => chooseLayout(ctx, shell, layout),
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
@@ -1583,7 +1588,7 @@ function makeContext(store, gateway) {
 function emptyUi() {
   const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
   const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
-  return { ...rooms, adding: null, ...page };
+  return { ...rooms, adding: null, layout: "dial", ...page };
 }
 function emptyState() {
   return {
@@ -1735,6 +1740,14 @@ function tempColor(temperature) {
   const share = Math.max(0, Math.min(1, (temperature - COLD_C) / (WARM_C - COLD_C)));
   const hue = 210 - share * 195;
   return `hsl(${Math.round(hue)}, 70%, ${Math.round(55 - share * 5)}%)`;
+}
+function tempSpans(from, to) {
+  const count = Math.ceil(to - from);
+  const width = (to - from) / count;
+  return [...Array(Math.max(0, count)).keys()].map((index) => {
+    const low = from + index * width;
+    return { from: low, to: low + width, color: tempColor(low + width / 2) };
+  });
 }
 
 // frontend/src/domain/formatting.js
@@ -2592,13 +2605,25 @@ function angleOf(model, value) {
   const { low, high } = scaleOf(model.state);
   return dialAngle(value, low, high);
 }
+var OVERLAP = 0.6;
+function fill2(model, value) {
+  const spans = tempSpans(scaleOf(model.state).low, value);
+  if (!spans.length) return A;
+  const [x2, y3] = at(DIAL.start, DIAL.radius);
+  const stretch = (span) => {
+    const to = Math.min(angleOf(model, span.to) + OVERLAP, angleOf(model, value));
+    return w`<path d=${dialArc(angleOf(model, span.from), to)} class="dial-fill"
+      style="stroke:${span.color}"/>`;
+  };
+  return w`<circle cx=${x2} cy=${y3} r="6" style="fill:${spans[0].color}"/>${spans.map(stretch)}`;
+}
 function fillAndHandle(model, value) {
   if (value == null) return A;
-  const angle = angleOf(model, value);
-  const off = value <= scaleOf(model.state).off ? " off" : "";
-  const [x2, y3] = at(angle, DIAL.radius);
-  const fill2 = angle > DIAL.start + 0.5 ? w`<path d=${dialArc(DIAL.start, angle)} class="dial-fill${off}"/>` : A;
-  return w`${fill2}<circle cx=${x2} cy=${y3} r="9" class="dial-handle${off}"/>`;
+  const [x2, y3] = at(angleOf(model, value), DIAL.radius);
+  if (value <= scaleOf(model.state).off)
+    return w`<circle cx=${x2} cy=${y3} r="9" class="dial-handle off"/>`;
+  return w`${fill2(model, value)}<circle cx=${x2} cy=${y3} r="9" class="dial-handle"
+    style="stroke:${tempColor(value)}"/>`;
 }
 function marks(model, { current, plan }) {
   const tick = (angle) => {
@@ -2669,12 +2694,21 @@ function dialView(model, shown) {
 }
 
 // frontend/src/views/slider.js
+function colourOf(model, kind, value) {
+  const { low, off } = scaleOf(model.state);
+  if (value <= off) return "";
+  if (kind === "slider-knob") return `border-color:${tempColor(value)}`;
+  if (kind !== "slider-fill") return "";
+  const colours = tempSpans(low, value).map((span) => span.color);
+  return `background:linear-gradient(to right, ${[colours[0], ...colours].join(", ")})`;
+}
 function mark(model, kind, value) {
   if (value == null) return A;
   const scale = scaleOf(model.state);
   const percent = sliderPercent(value, scale);
   const off = value <= scale.off && ["slider-fill", "slider-knob"].includes(kind) ? " off" : "";
-  const style = kind === "slider-fill" ? `width:${percent}%` : `left:${percent}%`;
+  const place = kind === "slider-fill" ? `width:${percent}%` : `left:${percent}%`;
+  const style = [place, colourOf(model, kind, value)].filter(Boolean).join(";");
   return b2`<div class="${kind}${off}" style=${style}></div>`;
 }
 function sliderTop(model, shown, framed) {
@@ -3097,8 +3131,23 @@ function tabButtons(model, room, shown) {
 }
 function openedView(model, room) {
   const shown = model.state.ui.tab[room.id] ?? "control";
-  const views = { control: controlView, plan: planView, week: weekView };
+  const views = { control: pageControl, plan: planView, week: weekView };
   return b2`${tabButtons(model, room, shown)}${views[shown](model, room)}`;
+}
+var LAYOUTS = ["dial", "sliders"];
+function layoutButtons(model) {
+  const { text, actions, state } = model;
+  const names = { dial: text.layout_dial, sliders: text.layout_sliders };
+  const button = (layout) => {
+    const on = state.ui.layout === layout;
+    return b2`<button class="pick ${on ? "on" : ""}" aria-pressed=${on}
+      @click=${() => actions.chooseLayout(layout)}>${names[layout]}</button>`;
+  };
+  return b2`<div class="picks layout-choice" role="group" aria-label=${text.card_layout}>
+    ${LAYOUTS.map(button)}</div>`;
+}
+function pageControl(model, room) {
+  return b2`${layoutButtons(model)}${controlView(model, room, model.state.ui.layout)}`;
 }
 
 // frontend/src/views/rooms.js
@@ -3423,7 +3472,6 @@ var CONTROL_STYLES = i`
     fill: none;
     stroke: var(--wh-heat);
     stroke-width: 12;
-    stroke-linecap: round;
   }
   .dial-handle {
     fill: var(--card-background-color, #fff);
@@ -3557,6 +3605,10 @@ var PLAN_STYLES = i`
     flex-wrap: wrap;
     gap: 6px;
     margin: 10px 0 6px;
+  }
+  .layout-choice {
+    justify-content: flex-end;
+    margin: 0 0 4px;
   }
   .tabs button,
   .pick {
@@ -3851,6 +3903,134 @@ var PLAN_STYLES = i`
   }
 `;
 
+// frontend/src/views/slider-styles.js
+var SLIDER_STYLES = i`
+  .slider {
+    margin: 10px 0 4px;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .slider.framed {
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 8px;
+    padding: 8px 10px 4px;
+  }
+  .slider.disabled {
+    opacity: 0.6;
+  }
+  .slider:focus-visible .slider-knob {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color) 35%, transparent);
+  }
+  .slider-name {
+    font-size: 0.9em;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .slider-top {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .slider-value {
+    font-size: 2.1em;
+    font-weight: 300;
+  }
+  .slider-status {
+    font-size: 0.9em;
+    color: var(--secondary-text-color);
+  }
+  .slider-status.heat {
+    color: var(--wh-heat);
+  }
+  .slider-status.manual,
+  .slider-status.window {
+    color: var(--wh-manual);
+  }
+  .slider-status.ok {
+    color: var(--wh-free);
+  }
+  .slider-status.bad {
+    color: var(--wh-bad);
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .slider-bar {
+    position: relative;
+    flex: 1;
+    height: 36px;
+    margin: 2px 12px 0;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .slider.disabled .slider-bar {
+    cursor: default;
+  }
+  .slider-track,
+  .slider-fill {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    height: 8px;
+    border-radius: 4px;
+  }
+  .slider-track {
+    right: 0;
+    background: var(--secondary-background-color, #e5e5e5);
+  }
+  .slider-fill {
+    background: var(--wh-heat);
+  }
+  .slider-fill.off {
+    background: var(--wh-off);
+  }
+  .slider-room {
+    position: absolute;
+    top: 7px;
+    width: 3px;
+    height: 22px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--primary-text-color);
+  }
+  .slider-plan {
+    position: absolute;
+    top: 27px;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: var(--wh-manual);
+  }
+  .slider-knob {
+    position: absolute;
+    top: 6px;
+    width: 24px;
+    height: 24px;
+    margin-left: -12px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: var(--card-background-color, #fff);
+    border: 4px solid var(--wh-heat);
+  }
+  .slider-knob.off {
+    border-color: var(--wh-off);
+  }
+  .slider-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72em;
+    color: var(--secondary-text-color);
+    margin: 0 52px;
+  }
+`;
+
 // frontend/src/views/styles.js
 var PAGE_STYLES = i`
   :host {
@@ -4011,12 +4191,28 @@ var PAGE_STYLES = i`
     font-size: 0.9em;
   }
 `;
-var STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, PLAN_STYLES];
+var STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, SLIDER_STYLES, PLAN_STYLES];
 
 // frontend/src/api/navigate.js
 function navigate(path) {
   history.pushState(null, "", path);
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+}
+
+// frontend/src/api/remembered.js
+var LAYOUT_KEY = "weekheat-layout";
+function rememberedLayout(storage = globalThis.localStorage) {
+  try {
+    return storage?.getItem(LAYOUT_KEY) === "sliders" ? "sliders" : "dial";
+  } catch {
+    return "dial";
+  }
+}
+function rememberLayout(layout, storage = globalThis.localStorage) {
+  try {
+    storage?.setItem(LAYOUT_KEY, layout);
+  } catch {
+  }
 }
 
 // frontend/src/elements/panel.js
@@ -4035,7 +4231,9 @@ var WeekheatPanel = class extends i4 {
     this.narrow = false;
     this.route = void 0;
     this.panel = void 0;
-    this.live = new Live({ reload: () => location.reload(), navigate }, () => this.requestUpdate());
+    const shell = { reload: () => location.reload(), navigate, rememberLayout };
+    this.live = new Live(shell, () => this.requestUpdate());
+    this.live.store.updateUi({ layout: rememberedLayout() });
   }
   /**
    * Home Assistant's object changed: use it, and subscribe once there is one.
@@ -4074,12 +4272,12 @@ var WeekheatPanel = class extends i4 {
 };
 
 // frontend/src/config.js
-var LAYOUTS = ["dial", "sliders"];
+var LAYOUTS2 = ["dial", "sliders"];
 function cardConfig(config) {
   if (!config || typeof config !== "object") throw new Error("Weekheat: the card needs options.");
   const settings = { type: "custom:weekheat-room-card", room: "", layout: "dial", ...config };
   if (typeof settings.room !== "string") throw new Error("Weekheat: room must be a room id.");
-  if (!LAYOUTS.includes(
+  if (!LAYOUTS2.includes(
     /** @type {Layout} */
     settings.layout
   ))
@@ -4167,134 +4365,6 @@ var CARD_STYLES = i`
   }
   .field select {
     width: 100%;
-  }
-`;
-
-// frontend/src/views/slider-styles.js
-var SLIDER_STYLES = i`
-  .slider {
-    margin: 10px 0 4px;
-    outline: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .slider.framed {
-    border: 1px solid var(--divider-color, #e0e0e0);
-    border-radius: 8px;
-    padding: 8px 10px 4px;
-  }
-  .slider.disabled {
-    opacity: 0.6;
-  }
-  .slider:focus-visible .slider-knob {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color) 35%, transparent);
-  }
-  .slider-name {
-    font-size: 0.9em;
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .slider-top {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .slider-value {
-    font-size: 2.1em;
-    font-weight: 300;
-  }
-  .slider-status {
-    font-size: 0.9em;
-    color: var(--secondary-text-color);
-  }
-  .slider-status.heat {
-    color: var(--wh-heat);
-  }
-  .slider-status.manual,
-  .slider-status.window {
-    color: var(--wh-manual);
-  }
-  .slider-status.ok {
-    color: var(--wh-free);
-  }
-  .slider-status.bad {
-    color: var(--wh-bad);
-  }
-  .slider-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .slider-bar {
-    position: relative;
-    flex: 1;
-    height: 36px;
-    margin: 2px 12px 0;
-    cursor: pointer;
-    touch-action: pan-y;
-  }
-  .slider.disabled .slider-bar {
-    cursor: default;
-  }
-  .slider-track,
-  .slider-fill {
-    position: absolute;
-    left: 0;
-    top: 14px;
-    height: 8px;
-    border-radius: 4px;
-  }
-  .slider-track {
-    right: 0;
-    background: var(--secondary-background-color, #e5e5e5);
-  }
-  .slider-fill {
-    background: var(--wh-heat);
-  }
-  .slider-fill.off {
-    background: var(--wh-off);
-  }
-  .slider-room {
-    position: absolute;
-    top: 7px;
-    width: 3px;
-    height: 22px;
-    margin-left: -1.5px;
-    border-radius: 2px;
-    background: var(--primary-text-color);
-  }
-  .slider-plan {
-    position: absolute;
-    top: 27px;
-    width: 6px;
-    height: 6px;
-    margin-left: -3px;
-    border-radius: 50%;
-    background: var(--wh-manual);
-  }
-  .slider-knob {
-    position: absolute;
-    top: 6px;
-    width: 24px;
-    height: 24px;
-    margin-left: -12px;
-    border-radius: 50%;
-    box-sizing: border-box;
-    background: var(--card-background-color, #fff);
-    border: 4px solid var(--wh-heat);
-  }
-  .slider-knob.off {
-    border-color: var(--wh-off);
-  }
-  .slider-scale {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.72em;
-    color: var(--secondary-text-color);
-    margin: 0 52px;
   }
 `;
 
@@ -4403,7 +4473,7 @@ function editorView(model, config, change) {
     </label>
     <label class="field">${text.card_layout}
       <select @change=${onValue((value) => change({ layout: value }))}>
-        ${LAYOUTS.map(layout)}</select>
+        ${LAYOUTS2.map(layout)}</select>
     </label>`;
 }
 

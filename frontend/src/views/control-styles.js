@@ -101,7 +101,6 @@ export const CONTROL_STYLES = css`
     fill: none;
     stroke: var(--wh-heat);
     stroke-width: 12;
-    stroke-linecap: round;
   }
   .dial-handle {
     fill: var(--card-background-color, #fff);

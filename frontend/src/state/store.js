@@ -24,6 +24,7 @@
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {DayForm | null} day the exception form of a day
  * @property {number} dayPage the page of the next days shown: 0 the first 7, 1 the next 7
+ * @property {import('../views/control.js').Layout} layout the page's control: a dial or sliders
  * @property {boolean} arranging the rooms are being reordered (*Anordnen*)
  * @property {boolean} editingWeek the home's week is being edited
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
@@ -81,7 +82,7 @@
 function emptyUi() {
   const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
   const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
-  return { ...rooms, adding: null, ...page };
+  return { ...rooms, adding: null, layout: 'dial', ...page };
 }
 
 /**

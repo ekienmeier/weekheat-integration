@@ -4,7 +4,7 @@
 
 import { html, svg, nothing } from 'lit';
 import { DIAL, dialAngle, dialArc, dialPoint } from '../domain/dial.js';
-import { formatNumber, formatTemp } from '../domain/format.js';
+import { formatNumber, formatTemp, tempColor, tempSpans } from '../domain/format.js';
 import { scaleOf } from '../state/selectors.js';
 import { dialHandlers } from './pointer.js';
 
@@ -43,22 +43,41 @@ function angleOf(model, value) {
   return dialAngle(value, low, high);
 }
 
+/** How far each stretch of the fill reaches into the next, in degrees, so that no seam shows. */
+const OVERLAP = 0.6;
+
 /**
- * The ring filled up to the setpoint, and its handle.
+ * The ring filled up to the setpoint in the day chart's colours: a stretch per degree, a round
+ * end at the start; nothing at or below the scale's lowest.
+ * @param {ViewModel} model
+ * @param {number} value
+ * @returns {unknown}
+ */
+function fill(model, value) {
+  const spans = tempSpans(scaleOf(model.state).low, value);
+  if (!spans.length) return nothing;
+  const [x, y] = at(DIAL.start, DIAL.radius);
+  const stretch = (/** @type {import('../domain/format.js').TempSpan} */ span) => {
+    const to = Math.min(angleOf(model, span.to) + OVERLAP, angleOf(model, value));
+    return svg`<path d=${dialArc(angleOf(model, span.from), to)} class="dial-fill"
+      style="stroke:${span.color}"/>`;
+  };
+  return svg`<circle cx=${x} cy=${y} r="6" style="fill:${spans[0].color}"/>${spans.map(stretch)}`;
+}
+
+/**
+ * The fill up to the setpoint and its handle in the setpoint's colour; grey for Off.
  * @param {ViewModel} model
  * @param {number | null} value
  * @returns {unknown}
  */
 function fillAndHandle(model, value) {
   if (value == null) return nothing;
-  const angle = angleOf(model, value);
-  const off = value <= scaleOf(model.state).off ? ' off' : '';
-  const [x, y] = at(angle, DIAL.radius);
-  const fill =
-    angle > DIAL.start + 0.5
-      ? svg`<path d=${dialArc(DIAL.start, angle)} class="dial-fill${off}"/>`
-      : nothing;
-  return svg`${fill}<circle cx=${x} cy=${y} r="9" class="dial-handle${off}"/>`;
+  const [x, y] = at(angleOf(model, value), DIAL.radius);
+  if (value <= scaleOf(model.state).off)
+    return svg`<circle cx=${x} cy=${y} r="9" class="dial-handle off"/>`;
+  return svg`${fill(model, value)}<circle cx=${x} cy=${y} r="9" class="dial-handle"
+    style="stroke:${tempColor(value)}"/>`;
 }
 
 /**

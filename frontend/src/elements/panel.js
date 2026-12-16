@@ -9,6 +9,7 @@ import { viewModel } from '../state/view-model.js';
 import { pageView } from '../views/page.js';
 import { STYLES } from '../views/styles.js';
 import { navigate } from '../api/navigate.js';
+import { rememberedLayout, rememberLayout } from '../api/remembered.js';
 
 /** The page /weekheat. */
 export class WeekheatPanel extends LitElement {
@@ -32,7 +33,9 @@ export class WeekheatPanel extends LitElement {
     this.route = undefined;
     /** @type {unknown} Home Assistant's panel configuration; unused */
     this.panel = undefined;
-    this.live = new Live({ reload: () => location.reload(), navigate }, () => this.requestUpdate());
+    const shell = { reload: () => location.reload(), navigate, rememberLayout };
+    this.live = new Live(shell, () => this.requestUpdate());
+    this.live.store.updateUi({ layout: rememberedLayout() });
   }
 
   /**

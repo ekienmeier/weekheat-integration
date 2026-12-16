@@ -10,6 +10,7 @@ import {
   formatNumber,
   formatTemp,
   tempColor,
+  tempSpans,
   weekdayOf,
 } from '../../src/domain/format.js';
 import { formattingOf } from '../../src/domain/formatting.js';
@@ -72,4 +73,17 @@ test('a minute of the day is written on the user clock', () => {
 test('the chart colours go from blue to orange-red', () => {
   assert.equal(tempColor(10), 'hsl(210, 70%, 55%)');
   assert.equal(tempColor(30), 'hsl(15, 70%, 50%)');
+});
+
+test('the fill is coloured in stretches of at most a degree, each by its middle', () => {
+  const spans = tempSpans(5, 7.5);
+  const ends = spans.map((span) => [span.from, span.to].map((value) => value.toFixed(3)));
+  assert.deepEqual(ends, [
+    ['5.000', '5.833'],
+    ['5.833', '6.667'],
+    ['6.667', '7.500'],
+  ]);
+  assert.equal(tempSpans(19, 20)[0].color, tempColor(19.5));
+  assert.deepEqual(tempSpans(5, 5), []);
+  assert.deepEqual(tempSpans(6, 5), []);
 });

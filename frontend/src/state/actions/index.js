@@ -32,9 +32,22 @@ import {
 export const SETTINGS_PATH = '/config/integrations/integration/weekheat';
 
 /**
+ * Show the page's control as a dial or sliders, and keep the choice in this browser.
+ * @param {import('../context.js').Context} ctx
+ * @param {Shell} shell
+ * @param {import('../../views/control.js').Layout} layout
+ */
+function chooseLayout(ctx, shell, layout) {
+  ctx.store.updateUi({ layout });
+  shell.rememberLayout?.(layout);
+}
+
+/**
  * @typedef {object} Shell What the actions ask of the element that shows them.
  * @property {() => void} reload load the page again (after an update of Weekheat)
  * @property {(path: string) => void} navigate go to another page of Home Assistant
+ * @property {(layout: import('../../views/control.js').Layout) => void} [rememberLayout] keep the
+ *   page's layout for the next visit; the room card has none
  */
 
 /**
@@ -48,6 +61,7 @@ export function bindActions(ctx, shell) {
     reload: shell.reload,
     openPage: (id) => shell.navigate(`/weekheat?room=${encodeURIComponent(id)}`),
     openSettings: () => shell.navigate(SETTINGS_PATH),
+    chooseLayout: (layout) => chooseLayout(ctx, shell, layout),
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
@@ -79,7 +93,7 @@ function dayActions(ctx) {
  * The control's actions of a context.
  * @param {import('../context.js').Context} ctx
  * @returns {Omit<import('../view-model.js').BaseActions, 'reload' | 'dismiss' | 'openPage'
- *   | 'openSettings'>}
+ *   | 'openSettings' | 'chooseLayout'>}
  */
 function controlActions(ctx) {
   return {

@@ -12,6 +12,10 @@ export const PLAN_STYLES = css`
     gap: 6px;
     margin: 10px 0 6px;
   }
+  .layout-choice {
+    justify-content: flex-end;
+    margin: 0 0 4px;
+  }
   .tabs button,
   .pick {
     border: 1px solid var(--divider-color, #e0e0e0);

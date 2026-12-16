@@ -5,13 +5,30 @@
 
 import { html, nothing } from 'lit';
 import { sliderPercent } from '../domain/dial.js';
-import { formatTemp } from '../domain/format.js';
+import { formatTemp, tempColor, tempSpans } from '../domain/format.js';
 import { scaleOf } from '../state/selectors.js';
 import { valueText } from './dial.js';
 import { sliderHandlers } from './pointer.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('./dial.js').DialShown} Shown */
+
+/**
+ * The colour of the fill and the knob: the day chart's from the scale's lowest to the setpoint,
+ * none for Off (grey from the styles).
+ * @param {ViewModel} model
+ * @param {string} kind
+ * @param {number} value
+ * @returns {string} an inline style
+ */
+function colourOf(model, kind, value) {
+  const { low, off } = scaleOf(model.state);
+  if (value <= off) return '';
+  if (kind === 'slider-knob') return `border-color:${tempColor(value)}`;
+  if (kind !== 'slider-fill') return '';
+  const colours = tempSpans(low, value).map((span) => span.color);
+  return `background:linear-gradient(to right, ${[colours[0], ...colours].join(', ')})`;
+}
 
 /**
  * A mark on the bar at a setpoint: the fill, the plan's dot, the temperature's tick or the knob.
@@ -25,7 +42,8 @@ function mark(model, kind, value) {
   const scale = scaleOf(model.state);
   const percent = sliderPercent(value, scale);
   const off = value <= scale.off && ['slider-fill', 'slider-knob'].includes(kind) ? ' off' : '';
-  const style = kind === 'slider-fill' ? `width:${percent}%` : `left:${percent}%`;
+  const place = kind === 'slider-fill' ? `width:${percent}%` : `left:${percent}%`;
+  const style = [place, colourOf(model, kind, value)].filter(Boolean).join(';');
   return html`<div class="${kind}${off}" style=${style}></div>`;
 }
 
