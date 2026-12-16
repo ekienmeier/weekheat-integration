@@ -4,7 +4,7 @@ import { html, nothing } from 'lit';
 import { formatClock, formatTemp } from '../domain/format.js';
 import { fill } from '../i18n/text.js';
 import { openedView } from './tabs.js';
-import { roomLook } from './status.js';
+import { statusIcon } from './status.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../api/messages.js').RoomMessage} RoomMessage */
@@ -26,16 +26,15 @@ function nextChange(model, room) {
 }
 
 /**
- * A room's status line: its status in words, and today's plan.
+ * A room's status line: its status as an icon, and today's plan.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
  */
 function statusLine(model, room) {
   const { text } = model;
-  const { word, look } = roomLook(model, room.now.status);
   const plan = room.now.plan_today ? fill(text.plan_today, { plan: room.now.plan_today }) : '';
-  return html`<span class="state ${look}">${word}</span>
+  return html`${statusIcon(model, room.now.status)}
     ${plan ? html`<span class="dim">${plan}</span>` : nothing}`;
 }
 

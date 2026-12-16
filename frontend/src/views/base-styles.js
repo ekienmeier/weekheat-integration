@@ -13,6 +13,7 @@ export const BASE_STYLES = css`
     --wh-bad: var(--error-color, #db4437);
     --wh-heat: var(--state-climate-heat-color, #ff8a50);
     --wh-off: var(--state-climate-off-color, #8a8a8a);
+    --wh-cool: var(--state-climate-cool-color, #2b9af9);
   }
   h3 {
     font-size: 1rem;
@@ -34,9 +35,22 @@ export const BASE_STYLES = css`
     color: var(--wh-heat);
     font-weight: 500;
   }
-  .state.manual,
-  .state.window {
+  .state.manual {
     color: var(--wh-manual);
+  }
+  .state.window {
+    color: var(--wh-cool);
+  }
+  .state.ok {
+    color: var(--wh-free);
+  }
+  .state.dim {
+    color: var(--secondary-text-color);
+  }
+  .state-icon {
+    display: inline-flex;
+    align-items: center;
+    --mdc-icon-size: 18px;
   }
   .state.bad {
     color: var(--wh-bad);

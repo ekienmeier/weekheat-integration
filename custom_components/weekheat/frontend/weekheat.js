@@ -2776,11 +2776,29 @@ var LOOKS = {
   manual: "manual",
   plan: "dim"
 };
+var ICONS = {
+  paused: "mdi:calendar-remove",
+  exercise: "mdi:pipe-valve",
+  off: "mdi:fire-off",
+  window: "mdi:window-open-variant",
+  warm_enough: "mdi:thermometer-check",
+  unreachable: "mdi:alert-circle",
+  manual: "mdi:hand-back-right",
+  plan: "mdi:calendar-clock"
+};
 function roomLook(model, status) {
   const { text } = model;
-  if (!status) return { word: text.loading, look: "dim" };
-  if (status.state === "plan" && status.is_heating) return { word: text.heating, look: "heat" };
-  return { word: text[`state_${status.state}`], look: LOOKS[status.state] };
+  if (!status) return { word: text.loading, look: "dim", icon: null };
+  if (status.state === "plan" && status.is_heating)
+    return { word: text.heating, look: "heat", icon: "mdi:fire" };
+  const { state } = status;
+  return { word: text[`state_${state}`], look: LOOKS[state], icon: ICONS[state] };
+}
+function statusIcon(model, status) {
+  const { word, look, icon } = roomLook(model, status);
+  if (!icon) return b2`<span class="state ${look}">${word}</span>`;
+  return b2`<span class="state state-icon ${look}" role="img" aria-label=${word} title=${word}>
+    <ha-icon .icon=${icon}></ha-icon></span>`;
 }
 function thermostatLook(model, status) {
   const { text } = model;
@@ -3172,7 +3190,7 @@ function openedView(model, room) {
   const views = { control: pageControl, plan: planView, week: weekView };
   return b2`${tabButtons(model, room, shown)}${views[shown](model, room)}`;
 }
-var ICONS = {
+var ICONS2 = {
   dial: w`<path d="M6 17a8 8 0 1 1 12 0" /><circle cx="17.5" cy="8" r="2" class="knob" />`,
   sliders: w`<path d="M3 12h18" /><circle cx="14" cy="12" r="3" class="knob" />`
 };
@@ -3184,7 +3202,7 @@ function layoutButtons(model, shown) {
     const on = state.ui.layout === layout;
     return b2`<button class=${on ? "on" : ""} aria-pressed=${on} aria-label=${names[layout]}
       title=${names[layout]} @click=${() => actions.chooseLayout(layout)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[layout]}</svg></button>`;
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS2[layout]}</svg></button>`;
   };
   return b2`<div class="layout-switch" role="group" aria-label=${text.card_layout}>
     ${button("dial")}${button("sliders")}</div>`;
@@ -3205,9 +3223,8 @@ function nextChange(model, room) {
 }
 function statusLine(model, room) {
   const { text } = model;
-  const { word, look } = roomLook(model, room.now.status);
   const plan = room.now.plan_today ? fill(text.plan_today, { plan: room.now.plan_today }) : "";
-  return b2`<span class="state ${look}">${word}</span>
+  return b2`${statusIcon(model, room.now.status)}
     ${plan ? b2`<span class="dim">${plan}</span>` : A}`;
 }
 function roomHead(model, room) {
@@ -3359,6 +3376,7 @@ var BASE_STYLES = i`
     --wh-bad: var(--error-color, #db4437);
     --wh-heat: var(--state-climate-heat-color, #ff8a50);
     --wh-off: var(--state-climate-off-color, #8a8a8a);
+    --wh-cool: var(--state-climate-cool-color, #2b9af9);
   }
   h3 {
     font-size: 1rem;
@@ -3380,9 +3398,22 @@ var BASE_STYLES = i`
     color: var(--wh-heat);
     font-weight: 500;
   }
-  .state.manual,
-  .state.window {
+  .state.manual {
     color: var(--wh-manual);
+  }
+  .state.window {
+    color: var(--wh-cool);
+  }
+  .state.ok {
+    color: var(--wh-free);
+  }
+  .state.dim {
+    color: var(--secondary-text-color);
+  }
+  .state-icon {
+    display: inline-flex;
+    align-items: center;
+    --mdc-icon-size: 18px;
   }
   .state.bad {
     color: var(--wh-bad);
@@ -3548,9 +3579,11 @@ var CONTROL_STYLES = i`
   .dial-box .heat {
     fill: var(--wh-heat);
   }
-  .dial-box .manual,
-  .dial-box .window {
+  .dial-box .manual {
     fill: var(--wh-manual);
+  }
+  .dial-box .window {
+    fill: var(--wh-cool);
   }
   .dial-box .ok {
     fill: var(--wh-free);
@@ -4059,9 +4092,11 @@ var SLIDER_STYLES = i`
   .slider-status.heat {
     color: var(--wh-heat);
   }
-  .slider-status.manual,
-  .slider-status.window {
+  .slider-status.manual {
     color: var(--wh-manual);
+  }
+  .slider-status.window {
+    color: var(--wh-cool);
   }
   .slider-status.ok {
     color: var(--wh-free);
@@ -4404,13 +4439,12 @@ function cardConfig(config) {
 // frontend/src/views/card.js
 function cardHead(model, room) {
   const { text, format } = model;
-  const { word, look } = roomLook(model, room.now.status);
   const plan = room.now.plan_today ? fill(text.plan_today, { plan: room.now.plan_today }) : "";
   return b2`<div class="card-head">
       <h2>${room.name}</h2>
       <span title=${text.current}>${formatTemp(room.now.status?.current_c, format)}</span>
     </div>
-    <div class="room-lines"><span class="state ${look}">${word}</span>
+    <div class="room-lines">${statusIcon(model, room.now.status)}
       <span class="dim">${plan}</span></div>`;
 }
 function today(model, room) {

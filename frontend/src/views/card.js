@@ -9,7 +9,7 @@ import { findRoom } from '../state/selectors.js';
 import { chartView } from './chart.js';
 import { controlView } from './control.js';
 import { noticeView } from './page.js';
-import { roomLook } from './status.js';
+import { statusIcon } from './status.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../api/messages.js').RoomMessage} RoomMessage */
@@ -23,13 +23,12 @@ import { roomLook } from './status.js';
  */
 function cardHead(model, room) {
   const { text, format } = model;
-  const { word, look } = roomLook(model, room.now.status);
   const plan = room.now.plan_today ? fill(text.plan_today, { plan: room.now.plan_today }) : '';
   return html`<div class="card-head">
       <h2>${room.name}</h2>
       <span title=${text.current}>${formatTemp(room.now.status?.current_c, format)}</span>
     </div>
-    <div class="room-lines"><span class="state ${look}">${word}</span>
+    <div class="room-lines">${statusIcon(model, room.now.status)}
       <span class="dim">${plan}</span></div>`;
 }
 

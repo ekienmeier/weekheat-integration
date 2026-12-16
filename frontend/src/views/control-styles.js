@@ -134,9 +134,11 @@ export const CONTROL_STYLES = css`
   .dial-box .heat {
     fill: var(--wh-heat);
   }
-  .dial-box .manual,
-  .dial-box .window {
+  .dial-box .manual {
     fill: var(--wh-manual);
+  }
+  .dial-box .window {
+    fill: var(--wh-cool);
   }
   .dial-box .ok {
     fill: var(--wh-free);

@@ -398,6 +398,10 @@ As built (round 16): the room's switches are two tiles of half the width each (`
 (round 17) is a small chip centred above them, in the colour of a change by hand, with the plan's
 setpoint it returns to.
 
+As built (round 18): the room list and the room card's head show a room's status as an icon
+(`statusIcon` in `views/status.js`, one table with the words and colours), its word as the
+tooltip and for screen readers; the dial and the sliders keep the word.
+
 As built (step 6): administrators see *Anordnen* beside the rooms' heading (with more than one
 room); the rooms then show as a list with ↑ and ↓ per room (`views/arrange.js`). Each move is sent
 at once (`weekheat/rooms/order`, `state/actions/order.js`) and shows at once; the page keeps the

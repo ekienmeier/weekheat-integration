@@ -677,6 +677,19 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    in the dial), the plan's value as the button (hard to discover), a third tile (the tiles jump),
    the full-width button in orange outline (still a whole row).
 
+## 2026-12-16: The room's status as an icon (round 18)
+
+1. **The room list and the room card's head show the status as an icon only.** *Nach Plan*
+   `mdi:calendar-clock` (grey), *Heizt* `mdi:fire` (orange), *Warm genug*
+   `mdi:thermometer-check` (green), *Von Hand geändert* `mdi:hand-back-right` (amber), *Fenster
+   offen* `mdi:window-open-variant` and *Ventilpflege* `mdi:pipe-valve` (blue, Home Assistant's
+   cool colour, as in weekheat-card), *Aus* `mdi:fire-off` and *Pausiert* `mdi:calendar-remove`
+   (grey), *Nicht erreichbar* `mdi:alert-circle` (red). The word is the icon's tooltip and what
+   screen readers say; an opened room shows it on the dial and the sliders. *Accepted* after a
+   mock-up of icons only against icons with words for the unusual states (the owner chose icons
+   only: what is unclear, opening the room tells). The colours follow weekheat-card, also on the
+   dial and the sliders (*Fenster offen* and *Ventilpflege* were amber like *Von Hand*).
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

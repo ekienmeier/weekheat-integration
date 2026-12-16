@@ -45,9 +45,11 @@ export const SLIDER_STYLES = css`
   .slider-status.heat {
     color: var(--wh-heat);
   }
-  .slider-status.manual,
-  .slider-status.window {
+  .slider-status.manual {
     color: var(--wh-manual);
+  }
+  .slider-status.window {
+    color: var(--wh-cool);
   }
   .slider-status.ok {
     color: var(--wh-free);
