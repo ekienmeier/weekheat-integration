@@ -28,6 +28,9 @@ import {
   toggleScheduled,
 } from './rooms.js';
 
+/** Weekheat's page in Home Assistant's integrations' settings (decisions.md, round 14). */
+export const SETTINGS_PATH = '/config/integrations/integration/weekheat';
+
 /**
  * @typedef {object} Shell What the actions ask of the element that shows them.
  * @property {() => void} reload load the page again (after an update of Weekheat)
@@ -44,6 +47,7 @@ export function bindActions(ctx, shell) {
   return {
     reload: shell.reload,
     openPage: (id) => shell.navigate(`/weekheat?room=${encodeURIComponent(id)}`),
+    openSettings: () => shell.navigate(SETTINGS_PATH),
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
@@ -60,6 +64,7 @@ export function bindActions(ctx, shell) {
 function dayActions(ctx) {
   return {
     toggleDay: (date) => toggleDay(ctx, date),
+    showDayPage: (page) => ctx.store.updateUi({ dayPage: page }),
     editDay: (change) => editDay(ctx, change),
     saveDay: () => void saveDay(ctx),
     toggleArranging: () => toggleArranging(ctx),
@@ -73,7 +78,8 @@ function dayActions(ctx) {
 /**
  * The control's actions of a context.
  * @param {import('../context.js').Context} ctx
- * @returns {Omit<import('../view-model.js').BaseActions, 'reload' | 'dismiss' | 'openPage'>}
+ * @returns {Omit<import('../view-model.js').BaseActions, 'reload' | 'dismiss' | 'openPage'
+ *   | 'openSettings'>}
  */
 function controlActions(ctx) {
   return {

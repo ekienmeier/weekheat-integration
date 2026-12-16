@@ -84,7 +84,10 @@ test('the page link names the room, and the page opens it at its plans', () => {
   const went = [];
   const { live } = newLive((path) => went.push(path));
   live.actions.openPage('a b');
-  assert.deepEqual(went, ['/weekheat?room=a%20b']);
+  live.actions.openSettings();
+  assert.deepEqual(went, ['/weekheat?room=a%20b', '/config/integrations/integration/weekheat']);
+  live.actions.showDayPage(1);
+  assert.equal(live.store.state.ui.dayPage, 1);
   live.store.updateUi({ arranging: true });
   showRoom(live.context, 'x', 'plan');
   assert.deepEqual([live.store.state.ui.open, live.store.state.ui.tab.x], ['x', 'plan']);

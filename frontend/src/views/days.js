@@ -1,14 +1,16 @@
-// The next days: each with its name (today, tomorrow or the weekday), its date, its day type, and
-// what makes it special (a holiday, a keyword, an exception). A day is a button that opens each
-// room's plan for it and its exception form.
+// The next days, 7 to a page (decisions.md, round 14, point 1): each with its name (today, tomorrow
+// or the weekday), its date, its day type, and what makes it special (a holiday, a keyword, an
+// exception). A day is a button that opens each room's plan for it and its exception form.
 
 import { html, nothing } from 'lit';
 import { formatDayMonth, weekdayOf } from '../domain/format.js';
 import { textOf } from '../i18n/text.js';
+import { dayPageOf } from '../state/selectors.js';
 import { dayForm } from './day-form.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../api/messages.js').DayMessage} DayMessage */
+/** @typedef {import('../state/selectors.js').DayPage} DayPage */
 
 /** One day in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,11 +75,32 @@ function dayView(model, day) {
 }
 
 /**
- * The decided days from today on.
+ * The buttons between the pages, with the page's first and last date between them; nothing
+ * with a single page.
  * @param {ViewModel} model
- * @param {DayMessage[]} days
+ * @param {DayPage} shown
  * @returns {unknown}
  */
-export function daysView(model, days) {
-  return html`<ul class="days">${days.map((day) => dayView(model, day))}</ul>`;
+function pager(model, { days, page, pages }) {
+  const { text, actions, format } = model;
+  if (pages < 2 || !days.length) return nothing;
+  const span = [days[0], days[days.length - 1]].map((day) => formatDayMonth(day.date, format));
+  return html`<div class="pager">
+    <button class="btn flat" ?disabled=${page === 0}
+      @click=${() => actions.showDayPage(page - 1)}>‹ ${text.days_this_week}</button>
+    <span class="dim small">${span.join(' – ')}</span>
+    <button class="btn flat" ?disabled=${page >= pages - 1}
+      @click=${() => actions.showDayPage(page + 1)}>${text.days_next_week} ›</button>
+  </div>`;
+}
+
+/**
+ * The page of the next days shown, with the buttons between the pages.
+ * @param {ViewModel} model
+ * @returns {unknown}
+ */
+export function daysView(model) {
+  const shown = dayPageOf(model.state);
+  return html`${pager(model, shown)}
+    <ul class="days">${shown.days.map((day) => dayView(model, day))}</ul>`;
 }

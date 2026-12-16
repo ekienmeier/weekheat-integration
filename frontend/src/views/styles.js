@@ -70,6 +70,25 @@ const PAGE_STYLES = css`
     padding: 3px 0;
     align-items: baseline;
   }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  dl.settings {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 8px 0 12px;
+  }
+  dl.settings dt {
+    color: var(--secondary-text-color);
+  }
+  dl.settings dd {
+    margin: 0;
+  }
   .section-head {
     display: flex;
     align-items: baseline;

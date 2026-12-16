@@ -82,6 +82,26 @@ async def test_a_change_sends_a_new_snapshot(home: Home, admin: ClientMaker) -> 
     assert (monday["label"]["reason"], monday["exception"]["kind"]) == ("exception", "holiday")
 
 
+async def test_the_snapshot_has_the_settings(home: Home, user: ClientMaker) -> None:
+    """What is set in *Configure*, entities by their names; every user gets it (round 14)."""
+    await home.start()
+    found = (await (await user()).subscribe())["settings"]
+    calendar = home.hass.states.get(EXCEPTIONS)
+    assert calendar is not None
+    assert found["exceptions_calendar"] == calendar.name
+    assert (found["holiday_calendar"], len(found["keyword_calendars"])) == (None, 1)
+    assert (found["exercise_weekday"], found["exercise_time"]) == ("sun", "13:00")
+
+
+async def test_without_options_the_settings_are_empty(home: Home, user: ClientMaker) -> None:
+    """Not configured yet: no calendars, no Workday sensor, no valve exercise."""
+    await home.start(options=False)
+    found = (await (await user()).subscribe())["settings"]
+    assert found["exceptions_calendar"] is None
+    assert (found["workday_sensor"], found["keyword_calendars"]) == (None, [])
+    assert found["exercise_weekday"] is None
+
+
 async def test_a_user_is_no_administrator(home: Home, user: ClientMaker) -> None:
     """Every user may subscribe; the snapshot says who is no administrator."""
     await home.start()

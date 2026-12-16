@@ -22,6 +22,8 @@ the rooms and the next days, and a room opens to its dial, its switches and *Zur
 plans with their keywords and its week (administrators edit them and the home's week); a day of
 the day list shows each room's plan and opens its exception, and administrators can reorder the
 rooms. The room card shows one room on a dashboard, with a dial or with sliders.
+Calendars are optional: without them the rooms follow their plans by the home's week, and only
+exceptions (an exceptions calendar, e.g. a local calendar) and keywords need one.
 The decisions are in [docs/decisions.md](docs/decisions.md), how it is built in
 [docs/design.md](docs/design.md). Until it is ready, weekheat-card stays in use and gets fixes only.
 

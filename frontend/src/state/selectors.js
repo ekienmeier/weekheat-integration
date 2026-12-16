@@ -124,3 +124,25 @@ export function differingValues(state, room) {
 export function canSet(room, th) {
   return room.heating_on && (room.scheduled || th !== '');
 }
+
+/** How many of the next days a page shows (decisions.md, round 14, point 1). */
+export const DAYS_PER_PAGE = 7;
+
+/**
+ * @typedef {object} DayPage A page of the next days.
+ * @property {import('../api/messages.js').DayMessage[]} days its days
+ * @property {number} page its number, from 0, within the pages there are
+ * @property {number} pages how many pages there are, at least 1
+ */
+
+/**
+ * The page of the next days shown: the chosen one, or the last if there are fewer now.
+ * @param {State} state
+ * @returns {DayPage}
+ */
+export function dayPageOf(state) {
+  const all = state.snapshot?.days ?? [];
+  const pages = Math.max(1, Math.ceil(all.length / DAYS_PER_PAGE));
+  const page = Math.min(Math.max(0, state.ui.dayPage), pages - 1);
+  return { days: all.slice(page * DAYS_PER_PAGE, (page + 1) * DAYS_PER_PAGE), page, pages };
+}

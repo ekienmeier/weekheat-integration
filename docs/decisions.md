@@ -617,6 +617,28 @@ exercise unless one finds it in *Configure*.
    valves stick most in summer while nobody thinks of heating. The exercise also runs in rooms
    whose heating is off; only rooms with *Zeitplan* off are left out.
 
+## 2026-12-16: The days in pages, a settings section, exceptions without a calendar (round 14)
+
+Found while trying the clean install: the list of the next 14 days is long, *Ventilpflege* is hard
+to find in *Configure*, and without an exceptions calendar saving an exception fails with an error.
+
+1. **The next days in pages of 7.** The page shows today and the next 6 days, then the 7 after
+   them, with *‹ Diese Woche* and *Nächste Woche ›*; still 14 days (round 5, point 1). Opening a
+   day's form keeps the page. *Accepted.* Why: a calendar grid of 14 days would be two half-empty
+   rows, and a day's details (type, reason, words, plans per room) do not fit a grid cell on a
+   phone.
+2. **A settings section on the page, for administrators.** At the bottom, *Einstellungen*: one
+   sentence that calendars, holidays, the valve exercise and rooms are set in the integration's
+   settings, a link there (Settings → Devices & services → Weekheat), and what is set now (valve
+   exercise, exceptions, holiday and keyword calendars, Workday sensor). *Accepted*; the texts in
+   German are written in the passive voice ("… werden in den Einstellungen der Integration
+   eingestellt.") rather than addressing the reader (the owner's wish).
+3. **Exceptions without an exceptions calendar.** Weekheat works without any calendar (plans by
+   the home week, manual control, windows, valve exercise, holidays from Workday if set); only
+   exceptions and keywords need calendars. Without an exceptions calendar, a day's form offers no
+   exception but says that exceptions need a calendar (for example a local calendar
+   *Ausnahmen*), with the link to the settings for administrators. *Accepted.*
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

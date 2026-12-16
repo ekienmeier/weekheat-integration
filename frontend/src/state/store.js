@@ -23,6 +23,7 @@
  * @property {string | null} renaming the plan whose name is being edited
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {DayForm | null} day the exception form of a day
+ * @property {number} dayPage the page of the next days shown: 0 the first 7, 1 the next 7
  * @property {boolean} arranging the rooms are being reordered (*Anordnen*)
  * @property {boolean} editingWeek the home's week is being edited
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
@@ -74,15 +75,24 @@
  */
 
 /**
+ * What the page shows before anything was chosen.
+ * @returns {Ui}
+ */
+function emptyUi() {
+  const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
+  return { ...rooms, adding: null, ...page };
+}
+
+/**
  * The state before anything was received or chosen.
  * @returns {State}
  */
 function emptyState() {
-  const ui = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, arranging: false, editingWeek: false, confirming: null },
+    ui: emptyUi(),
     pending: null,
     drag: null,
     drafts: {},

@@ -101,6 +101,19 @@ class DayMessage:
 
 
 @dataclass(frozen=True)
+class SettingsMessage:
+    """What is set in *Configure*, as the page's settings section shows it (round 14, point 2);
+    entities by their names."""
+
+    exceptions_calendar: str | None  # the exceptions calendar; None: none, so no exceptions
+    holiday_calendar: str | None  # the holiday calendar; None: none
+    keyword_calendars: list[str]  # the keyword calendars, in order
+    workday_sensor: str | None  # the Workday sensor; None: none
+    exercise_weekday: str | None  # the valve exercise's weekday key ("mon" … "sun"); None: off
+    exercise_time: str  # its time of day, "HH:MM"
+
+
+@dataclass(frozen=True)
 class Snapshot:
     """Everything the frontend shows, sent on subscribing and after every change."""
 
@@ -112,3 +125,4 @@ class Snapshot:
     days: list[DayMessage]  # the decided days from today on
     week: WeekJson | None  # the home's week; None while Weekheat does not run
     week_revision: str | None  # its revision, which `weekheat/week/save` must name
+    settings: SettingsMessage | None  # what is set in *Configure*; None while Weekheat does not run

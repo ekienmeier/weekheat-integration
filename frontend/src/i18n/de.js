@@ -133,4 +133,18 @@ export default {
   error_week_changed:
     'Die Woche wurde inzwischen anderswo gespeichert. Abbrechen zeigt sie, dann erneut bearbeiten.',
   error_week_invalid: 'Weekheat hat die Woche nicht gespeichert: sie passt nicht.',
+  days_this_week: 'Diese Woche',
+  days_next_week: 'Nächste Woche',
+  settings: 'Einstellungen',
+  settings_help:
+    'Kalender, Feiertage, Ventilpflege und Räume werden in den Einstellungen der Integration eingestellt: unter „Konfigurieren“, Räume mit „Raum hinzufügen“.',
+  settings_open: 'Einstellungen öffnen',
+  exercise: 'Ventilpflege',
+  exercise_off: 'Keine Ventilpflege',
+  exceptions: 'Ausnahmen',
+  keywords: 'Stichwörter',
+  not_set: 'nicht eingestellt',
+  close: 'Schließen',
+  exceptions_need_calendar:
+    'Für Ausnahmen wird ein Kalender gebraucht, z. B. ein lokaler Kalender „Ausnahmen“. Er wird in den Einstellungen der Integration unter „Konfigurieren“ eingestellt.',
 };

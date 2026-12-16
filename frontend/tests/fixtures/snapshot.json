@@ -408,5 +408,15 @@
       "sun": "we"
     }
   },
-  "week_revision": "89b73e3b5669fceb"
+  "week_revision": "89b73e3b5669fceb",
+  "settings": {
+    "exceptions_calendar": "weekheat ausnahmen",
+    "holiday_calendar": null,
+    "keyword_calendars": [
+      "familie"
+    ],
+    "workday_sensor": "workday sensor",
+    "exercise_weekday": "sun",
+    "exercise_time": "13:00"
+  }
 }

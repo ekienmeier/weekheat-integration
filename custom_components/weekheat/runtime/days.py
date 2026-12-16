@@ -43,6 +43,11 @@ class DayKeeper:
         self._listeners: list[Callable[[], None]] = []  # told when a decision changed
 
     @property
+    def options(self) -> DayOptions | None:
+        """The day settings; None: not configured yet."""
+        return self._options
+
+    @property
     def exceptions_calendar(self) -> str | None:
         """The calendar with the exceptions; None if there is none."""
         return self._options.exceptions_calendar if self._options else None

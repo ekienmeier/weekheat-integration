@@ -1,6 +1,7 @@
 // An opened day in the day list: each room's plan that day and why, and the day's exception form:
 // none, *wie die Woche*, *wie ein Feiertag*, like one of the day types, or one of the rooms'
-// plans (decisions.md, round 12, point 7); a note; cancel and save.
+// plans (decisions.md, round 12, point 7); a note; cancel and save. Without an exceptions
+// calendar, a hint instead of the form (round 14, point 3).
 
 import { html, nothing } from 'lit';
 import { planNames } from '../domain/plans.js';
@@ -82,21 +83,47 @@ function roomPlans(model, day) {
 }
 
 /**
- * The opened day: the rooms' plans and the exception form.
+ * Instead of the exception form without an exceptions calendar: that one is needed, and for
+ * administrators the button to the settings (decisions.md, round 14, point 3).
+ * @param {ViewModel} model
+ * @returns {unknown}
+ */
+function noCalendar(model) {
+  const { text, actions, state } = model;
+  const open = html`<button class="btn flat" @click=${actions.openSettings}>
+    ${text.settings_open}</button>`;
+  return html`<p class="dim small">${text.exceptions_need_calendar}</p>
+    <div class="actions"><span class="grow"></span>${state.snapshot?.is_admin ? open : nothing}
+      <button class="btn flat" @click=${() => actions.toggleDay(state.ui.day?.date ?? '')}>
+        ${text.close}</button></div>`;
+}
+
+/**
+ * The exception form: what the day is made, a note, cancel and save.
+ * @param {ViewModel} model
+ * @param {DayForm} form
+ * @returns {unknown}
+ */
+function exceptionForm(model, form) {
+  const { text, actions, state } = model;
+  const saving = state.saving === form.date;
+  return html`<p class="dim small">${text.exception_help}</p>
+    ${pickButtons(model, form)}${noteField(model, form)}
+    <div class="actions"><span class="grow"></span>
+      <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
+      <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>
+        ${saving ? text.saving : text.save}</button></div>`;
+}
+
+/**
+ * The opened day: the rooms' plans and the exception form, or why there is none.
  * @param {ViewModel} model
  * @param {DayForm} form
  * @param {DayMessage} day
  * @returns {unknown}
  */
 export function dayForm(model, form, day) {
-  const { text, actions, state } = model;
-  const saving = state.saving === form.date;
+  const calendar = model.state.snapshot?.settings?.exceptions_calendar;
   return html`<div class="panel">${roomPlans(model, day)}
-    <p class="dim small">${text.exception_help}</p>
-    ${pickButtons(model, form)}${noteField(model, form)}
-    <div class="actions"><span class="grow"></span>
-      <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
-      <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>
-        ${saving ? text.saving : text.save}</button></div>
-  </div>`;
+    ${calendar ? exceptionForm(model, form) : noCalendar(model)}</div>`;
 }

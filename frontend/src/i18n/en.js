@@ -133,4 +133,18 @@ export default {
   problem_weekdays: 'Every weekday needs a day type.',
   error_week_changed: 'The week was saved elsewhere meanwhile. Cancel to see it, then edit again.',
   error_week_invalid: 'Weekheat did not save the week: it does not fit.',
+  days_this_week: 'This week',
+  days_next_week: 'Next week',
+  settings: 'Settings',
+  settings_help:
+    "Calendars, holidays, the valve exercise and rooms are set in the integration's settings: under “Configure”, rooms with “Add room”.",
+  settings_open: 'Open settings',
+  exercise: 'Valve exercise',
+  exercise_off: 'No valve exercise',
+  exceptions: 'Exceptions',
+  keywords: 'Keywords',
+  not_set: 'not set',
+  close: 'Close',
+  exceptions_need_calendar:
+    "Exceptions need a calendar, for example a local calendar “Exceptions”. It is set in the integration's settings under “Configure”.",
 };

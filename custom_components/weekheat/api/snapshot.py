@@ -2,8 +2,8 @@
 
 The rooms in their order (each with its entities, switches, status, today's plan, next change,
 plans and their revision), the decided days with their labels, exceptions and each room's plan,
-the home's week with its revision, the heating's limits and the integration's version (guideline
-F10); the shapes are in `messages.py`. This module computes
+the home's week with its revision, what is set in *Configure*, the heating's limits and the
+integration's version (guideline F10); the shapes are in `messages.py`. This module computes
 nothing the runtime does not already know.
 """
 
@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from ..domain.constants import MAX_C, MIN_C, OFF_C, PLAN_STEP_C
 from ..domain.day_label import day_label
 from ..domain.days import Day
+from ..domain.exercise import ExerciseSettings
 from ..domain.plans import plan_choice
 from ..domain.status import (
     RoomStatus,
@@ -27,7 +28,8 @@ from ..runtime.entry import WeekheatRuntime
 from ..runtime.ids import BACK_KEY, MAIN_KEY, SCHEDULE_KEY, entity_id_of
 from ..runtime.room import RoomRunner
 from ..runtime.room_view import plan_today, upcoming_change
-from ..storage.codec import encode_plans, encode_week, plans_revision, week_revision
+from ..storage.codec import clock_text, encode_plans, encode_week, plans_revision, week_revision
+from ..storage.settings import DayOptions
 from .messages import (
     DayMessage,
     Limits,
@@ -36,6 +38,7 @@ from .messages import (
     RoomEntities,
     RoomMessage,
     RoomNow,
+    SettingsMessage,
     Snapshot,
     ThermostatMessage,
 )
@@ -126,6 +129,25 @@ def day_messages(runtime: WeekheatRuntime) -> list[DayMessage]:
     ]
 
 
+def optional_name(hass: HomeAssistant, entity_id: str | None) -> str | None:
+    """An entity's name as Home Assistant shows it; None without an entity."""
+    return entity_name(hass, entity_id) if entity_id else None
+
+
+def settings_message(hass: HomeAssistant, runtime: WeekheatRuntime) -> SettingsMessage:
+    """What is set in *Configure*: the calendars, the Workday sensor and the valve exercise."""
+    options = runtime.keeper.options or DayOptions()
+    exercise = runtime.exercise.settings if runtime.exercise else ExerciseSettings()
+    return SettingsMessage(
+        exceptions_calendar=optional_name(hass, options.exceptions_calendar),
+        holiday_calendar=optional_name(hass, options.holiday_calendar),
+        keyword_calendars=[entity_name(hass, each) for each in options.keyword_calendars],
+        workday_sensor=optional_name(hass, options.workday_sensor),
+        exercise_weekday=exercise.weekday,
+        exercise_time=clock_text(exercise.minute),
+    )
+
+
 def snapshot(
     hass: HomeAssistant, runtime: WeekheatRuntime | None, *, is_admin: bool, version: str
 ) -> Snapshot:
@@ -141,6 +163,7 @@ def snapshot(
         days=day_messages(runtime) if runtime else [],
         week=encode_week(runtime.keeper.week) if runtime else None,
         week_revision=week_revision(runtime.keeper.week) if runtime else None,
+        settings=settings_message(hass, runtime) if runtime else None,
     )
 
 

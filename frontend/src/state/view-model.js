@@ -43,6 +43,7 @@ import { VERSION } from '../version.js';
  * @property {() => void} reload load the page again (after an update of Weekheat)
  * @property {(id: string) => void} openPage open the page /weekheat at a room's plans
  * @property {() => void} dismiss hide the message of a failed action
+ * @property {() => void} openSettings open Weekheat's page in the integrations' settings
  * @property {(id: string) => void} toggleRoom open a room, or close it
  * @property {(room: string, th: string) => void} select choose the thermostat a dial sets
  * @property {(control: Control, steps: number) => void} step move a setpoint by some steps
@@ -57,6 +58,7 @@ import { VERSION } from '../version.js';
 /**
  * @typedef {object} DayActions What the day list, the room order and the home's week may do.
  * @property {(date: string) => void} toggleDay open a day's exception form, or close it
+ * @property {(page: number) => void} showDayPage show a page of the next days (0 or 1)
  * @property {(change: {pick?: string, note?: string}) => void} editDay change the form
  * @property {() => void} saveDay set the form's exception
  * @property {() => void} toggleArranging start or stop reordering the rooms

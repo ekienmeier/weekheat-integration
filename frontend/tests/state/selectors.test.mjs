@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canSet,
+  dayPageOf,
   differingValues,
   findRoom,
   scaleOf,
@@ -71,4 +72,17 @@ test('a control can be set while the heating is on and Weekheat runs the room', 
   assert.equal(canSet(paused, ''), false);
   assert.equal(canSet(paused, 'climate.bad_a'), true);
   assert.equal(canSet({ ...room, heating_on: false }, 'climate.bad_a'), false);
+});
+
+test('the next days come in pages of 7: the first, the second, never past the last', () => {
+  const { ctx } = contextWith();
+  const { state } = ctx.store;
+  const first = dayPageOf(state);
+  assert.deepEqual([first.page, first.pages, first.days.length], [0, 2, 7]);
+  assert.equal(first.days[0].date, state.snapshot?.days[0].date);
+  ctx.store.updateUi({ dayPage: 1 });
+  assert.equal(dayPageOf(ctx.store.state).days[0].date, state.snapshot?.days[7].date);
+  ctx.store.updateUi({ dayPage: 5 });
+  assert.equal(dayPageOf(ctx.store.state).page, 1);
+  assert.deepEqual(dayPageOf(new Store().state), { days: [], page: 0, pages: 1 });
 });

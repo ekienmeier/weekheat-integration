@@ -295,7 +295,7 @@ the user (round 1, point 7):
 
 | Command | Who | What |
 |---|---|---|
-| `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), exceptions and each room's plan and reason, the home's week with its revision, whether the user is an administrator |
+| `weekheat/subscribe` | everyone | A snapshot, sent again on every change: the rooms (name, entity ids, what `RoomRunner.status` shows, today's plan, the next change, the thermostats with their own setpoints), their plans and week, the decided days with their labels (`domain/day_label.py`), exceptions and each room's plan and reason, the home's week with its revision, what is set in *Configure* (calendars, Workday sensor, valve exercise, by their names), whether the user is an administrator |
 | `weekheat/plans/save` | administrators | A room's plans and week as a whole, with the revision it was edited from; refused if the room was saved meanwhile, or if a plan breaks `period_problems` |
 | `weekheat/week/save` | administrators | The home's week (day types, a day type per weekday), with the revision it was edited from; each room gets its plan of the first day type for a new one (`runtime/week_writer.py`), then every room runs; refused if saved meanwhile or if `week_problems` finds anything |
 | `weekheat/exception/set` | everyone | Sets or removes the exception of a date (its kind: like the week, a holiday, a day type, or a plan; a name; a note); Weekheat writes the event in the exceptions calendar (`exception_title`) and decides the days again |
@@ -376,6 +376,15 @@ Ausnahme*, *Wie die Woche*, *Wie ein Feiertag*, *Wie ein <day type>* for each da
 Weekheat writes the calendar event and decides the days again, and the next snapshot shows the day
 marked ✎. A missing or read-only exceptions calendar and an exception over several days are
 refused with the page's own words.
+
+As built (round 14): the day list shows 7 days at a time, with *‹ Diese Woche* and *Nächste Woche
+›* and the page's first and last date between them (`dayPageOf` in `state/selectors.js`). Without
+an exceptions calendar, an opened day shows its rooms' plans and a hint that exceptions need a
+calendar instead of the form (with the button to the settings for administrators). Administrators
+see *Einstellungen* at the bottom (`views/settings.js`): one sentence that calendars, holidays, the
+valve exercise and rooms are set in the integration's settings, what is set now (the snapshot's
+`settings`: valve exercise, exceptions, holiday calendar and Workday sensor, keyword calendars, by
+their names) and *Einstellungen öffnen* (`/config/integrations/integration/weekheat`).
 
 As built (step 6): administrators see *Anordnen* beside the rooms' heading (with more than one
 room); the rooms then show as a list with ↑ and ↓ per room (`views/arrange.js`). Each move is sent

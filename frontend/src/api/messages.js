@@ -151,6 +151,16 @@
  */
 
 /**
+ * @typedef {object} SettingsMessage What is set in *Configure*; entities by their names.
+ * @property {string | null} exceptions_calendar the exceptions calendar; null: no exceptions
+ * @property {string | null} holiday_calendar the holiday calendar; null: none
+ * @property {string[]} keyword_calendars the keyword calendars, in order
+ * @property {string | null} workday_sensor the Workday sensor; null: none
+ * @property {string | null} exercise_weekday the valve exercise's weekday key; null: off
+ * @property {string} exercise_time its time of day, "HH:MM"
+ */
+
+/**
  * @typedef {object} Snapshot Everything the frontend shows.
  * @property {string} version the integration's version
  * @property {boolean} running Weekheat runs
@@ -160,6 +170,8 @@
  * @property {DayMessage[]} days the decided days from today on
  * @property {WeekJson | null} week the home's week; null while Weekheat does not run
  * @property {string | null} week_revision its revision, sent back when saving it
+ * @property {SettingsMessage | null} settings what is set in *Configure*; null while Weekheat
+ *   does not run
  */
 
 /**
@@ -295,6 +307,16 @@ const WEEK = shape({
   weekdays: recordOf(isString),
 });
 
+/** The checks of what is set in *Configure*. */
+const SETTINGS = shape({
+  exceptions_calendar: orNull(isString),
+  holiday_calendar: orNull(isString),
+  keyword_calendars: listOf(isString),
+  workday_sensor: orNull(isString),
+  exercise_weekday: orNull(isString),
+  exercise_time: isString,
+});
+
 /** The checks of a snapshot. */
 const SNAPSHOT = shape({
   version: isString,
@@ -305,6 +327,7 @@ const SNAPSHOT = shape({
   days: listOf(DAY),
   week: orNull(WEEK),
   week_revision: orNull(isString),
+  settings: orNull(SETTINGS),
 });
 
 /**

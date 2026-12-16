@@ -636,6 +636,13 @@ function differingValues(state, room) {
 function canSet(room, th) {
   return room.heating_on && (room.scheduled || th !== "");
 }
+var DAYS_PER_PAGE = 7;
+function dayPageOf(state) {
+  const all = state.snapshot?.days ?? [];
+  const pages = Math.max(1, Math.ceil(all.length / DAYS_PER_PAGE));
+  const page = Math.min(Math.max(0, state.ui.dayPage), pages - 1);
+  return { days: all.slice(page * DAYS_PER_PAGE, (page + 1) * DAYS_PER_PAGE), page, pages };
+}
 
 // frontend/src/state/actions/attempt.js
 async function attempt(ctx, action) {
@@ -804,6 +811,14 @@ var WEEK = shape({
   day_types: listOf(shape({ id: isString, name: isString })),
   weekdays: recordOf(isString)
 });
+var SETTINGS = shape({
+  exceptions_calendar: orNull(isString),
+  holiday_calendar: orNull(isString),
+  keyword_calendars: listOf(isString),
+  workday_sensor: orNull(isString),
+  exercise_weekday: orNull(isString),
+  exercise_time: isString
+});
 var SNAPSHOT = shape({
   version: isString,
   running: isBoolean,
@@ -812,7 +827,8 @@ var SNAPSHOT = shape({
   rooms: listOf(ROOM),
   days: listOf(DAY),
   week: orNull(WEEK),
-  week_revision: orNull(isString)
+  week_revision: orNull(isString),
+  settings: orNull(SETTINGS)
 });
 function readSnapshot(received) {
   const problem = SNAPSHOT(received);
@@ -1459,10 +1475,12 @@ function setName(ctx, plan, name) {
 }
 
 // frontend/src/state/actions/index.js
+var SETTINGS_PATH = "/config/integrations/integration/weekheat";
 function bindActions(ctx, shell) {
   return {
     reload: shell.reload,
     openPage: (id) => shell.navigate(`/weekheat?room=${encodeURIComponent(id)}`),
+    openSettings: () => shell.navigate(SETTINGS_PATH),
     dismiss: () => dismiss(ctx),
     ...controlActions(ctx),
     ...planActions(ctx),
@@ -1473,6 +1491,7 @@ function bindActions(ctx, shell) {
 function dayActions(ctx) {
   return {
     toggleDay: (date) => toggleDay(ctx, date),
+    showDayPage: (page) => ctx.store.updateUi({ dayPage: page }),
     editDay: (change) => editDay(ctx, change),
     saveDay: () => void saveDay(ctx),
     toggleArranging: () => toggleArranging(ctx),
@@ -1561,12 +1580,16 @@ function makeContext(store, gateway) {
 }
 
 // frontend/src/state/store.js
+function emptyUi() {
+  const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
+  return { ...rooms, adding: null, ...page };
+}
 function emptyState() {
-  const ui = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
   return {
     snapshot: null,
     error: null,
-    ui: { ...ui, adding: null, day: null, arranging: false, editingWeek: false, confirming: null },
+    ui: emptyUi(),
     pending: null,
     drag: null,
     drafts: {},
@@ -1868,7 +1891,19 @@ var de_default = {
   problem_same_type_id: "Zwei Tagtypen haben dieselbe ID.",
   problem_weekdays: "Jeder Wochentag braucht einen Tagtyp.",
   error_week_changed: "Die Woche wurde inzwischen anderswo gespeichert. Abbrechen zeigt sie, dann erneut bearbeiten.",
-  error_week_invalid: "Weekheat hat die Woche nicht gespeichert: sie passt nicht."
+  error_week_invalid: "Weekheat hat die Woche nicht gespeichert: sie passt nicht.",
+  days_this_week: "Diese Woche",
+  days_next_week: "N\xE4chste Woche",
+  settings: "Einstellungen",
+  settings_help: "Kalender, Feiertage, Ventilpflege und R\xE4ume werden in den Einstellungen der Integration eingestellt: unter \u201EKonfigurieren\u201C, R\xE4ume mit \u201ERaum hinzuf\xFCgen\u201C.",
+  settings_open: "Einstellungen \xF6ffnen",
+  exercise: "Ventilpflege",
+  exercise_off: "Keine Ventilpflege",
+  exceptions: "Ausnahmen",
+  keywords: "Stichw\xF6rter",
+  not_set: "nicht eingestellt",
+  close: "Schlie\xDFen",
+  exceptions_need_calendar: "F\xFCr Ausnahmen wird ein Kalender gebraucht, z. B. ein lokaler Kalender \u201EAusnahmen\u201C. Er wird in den Einstellungen der Integration unter \u201EKonfigurieren\u201C eingestellt."
 };
 
 // frontend/src/i18n/en.js
@@ -1995,7 +2030,19 @@ var en_default = {
   problem_same_type_id: "Two day types have the same id.",
   problem_weekdays: "Every weekday needs a day type.",
   error_week_changed: "The week was saved elsewhere meanwhile. Cancel to see it, then edit again.",
-  error_week_invalid: "Weekheat did not save the week: it does not fit."
+  error_week_invalid: "Weekheat did not save the week: it does not fit.",
+  days_this_week: "This week",
+  days_next_week: "Next week",
+  settings: "Settings",
+  settings_help: "Calendars, holidays, the valve exercise and rooms are set in the integration's settings: under \u201CConfigure\u201D, rooms with \u201CAdd room\u201D.",
+  settings_open: "Open settings",
+  exercise: "Valve exercise",
+  exercise_off: "No valve exercise",
+  exceptions: "Exceptions",
+  keywords: "Keywords",
+  not_set: "not set",
+  close: "Close",
+  exceptions_need_calendar: "Exceptions need a calendar, for example a local calendar \u201CExceptions\u201D. It is set in the integration's settings under \u201CConfigure\u201D."
 };
 
 // frontend/src/i18n/text.js
@@ -2104,17 +2151,29 @@ function roomPlans(model, day) {
   };
   return b2`<ul class="room-days">${roomsInOrder(state).map(row)}</ul>`;
 }
-function dayForm(model, form, day) {
+function noCalendar(model) {
+  const { text, actions, state } = model;
+  const open = b2`<button class="btn flat" @click=${actions.openSettings}>
+    ${text.settings_open}</button>`;
+  return b2`<p class="dim small">${text.exceptions_need_calendar}</p>
+    <div class="actions"><span class="grow"></span>${state.snapshot?.is_admin ? open : A}
+      <button class="btn flat" @click=${() => actions.toggleDay(state.ui.day?.date ?? "")}>
+        ${text.close}</button></div>`;
+}
+function exceptionForm(model, form) {
   const { text, actions, state } = model;
   const saving = state.saving === form.date;
-  return b2`<div class="panel">${roomPlans(model, day)}
-    <p class="dim small">${text.exception_help}</p>
+  return b2`<p class="dim small">${text.exception_help}</p>
     ${pickButtons(model, form)}${noteField(model, form)}
     <div class="actions"><span class="grow"></span>
       <button class="btn flat" @click=${() => actions.toggleDay(form.date)}>${text.cancel}</button>
       <button class="btn" ?disabled=${saving} @click=${actions.saveDay}>
-        ${saving ? text.saving : text.save}</button></div>
-  </div>`;
+        ${saving ? text.saving : text.save}</button></div>`;
+}
+function dayForm(model, form, day) {
+  const calendar = model.state.snapshot?.settings?.exceptions_calendar;
+  return b2`<div class="panel">${roomPlans(model, day)}
+    ${calendar ? exceptionForm(model, form) : noCalendar(model)}</div>`;
 }
 
 // frontend/src/views/days.js
@@ -2150,8 +2209,22 @@ function dayView(model, day) {
     ${open && form ? dayForm(model, form, day) : A}
   </li>`;
 }
-function daysView(model, days) {
-  return b2`<ul class="days">${days.map((day) => dayView(model, day))}</ul>`;
+function pager(model, { days, page, pages }) {
+  const { text, actions, format } = model;
+  if (pages < 2 || !days.length) return A;
+  const span = [days[0], days[days.length - 1]].map((day) => formatDayMonth(day.date, format));
+  return b2`<div class="pager">
+    <button class="btn flat" ?disabled=${page === 0}
+      @click=${() => actions.showDayPage(page - 1)}>‹ ${text.days_this_week}</button>
+    <span class="dim small">${span.join(" \u2013 ")}</span>
+    <button class="btn flat" ?disabled=${page >= pages - 1}
+      @click=${() => actions.showDayPage(page + 1)}>${text.days_next_week} ›</button>
+  </div>`;
+}
+function daysView(model) {
+  const shown = dayPageOf(model.state);
+  return b2`${pager(model, shown)}
+    <ul class="days">${shown.days.map((day) => dayView(model, day))}</ul>`;
 }
 
 // node_modules/.pnpm/lit-html@3.3.3/node_modules/lit-html/directive.js
@@ -3066,6 +3139,40 @@ function roomsView(model, rooms) {
   return b2`<ul class="rooms">${rooms.map((room) => roomView(model, room))}</ul>`;
 }
 
+// frontend/src/views/settings.js
+function exerciseText(model, settings) {
+  const { text } = model;
+  const day = settings.exercise_weekday;
+  if (!day) return text.exercise_off;
+  return `${text.wd_long[WEEK_INDEX[day] ?? 0]}, ${settings.exercise_time}`;
+}
+function namesText(model, names) {
+  const found = names.filter(Boolean);
+  return found.length ? found.join(", ") : model.text.not_set;
+}
+function summary2(model, settings) {
+  const { text } = model;
+  const lines = [
+    [text.exercise, exerciseText(model, settings)],
+    [text.exceptions, namesText(model, [settings.exceptions_calendar])],
+    [text.holidays, namesText(model, [settings.holiday_calendar, settings.workday_sensor])],
+    [text.keywords, namesText(model, settings.keyword_calendars)]
+  ];
+  return b2`<dl class="settings">
+    ${lines.map(([name, value]) => b2`<dt>${name}</dt><dd>${value}</dd>`)}</dl>`;
+}
+function settingsView(model) {
+  const { text, actions, state } = model;
+  const settings = state.snapshot?.settings;
+  if (!state.snapshot?.is_admin || !settings) return A;
+  return b2`<section aria-labelledby="settings">
+    <h2 id="settings">${text.settings}</h2>
+    <p class="dim small">${text.settings_help}</p>
+    ${summary2(model, settings)}
+    <button class="btn" @click=${actions.openSettings}>${text.settings_open}</button>
+  </section>`;
+}
+
 // frontend/src/views/page.js
 function messageText(model, { code, words }) {
   const { text } = model;
@@ -3114,8 +3221,9 @@ function content(model) {
     </section>
     <section aria-labelledby="days">
       <h2 id="days">${text.days}</h2>
-      ${daysView(model, snapshot.days)}
-    </section>`;
+      ${daysView(model)}
+    </section>
+    ${settingsView(model)}`;
 }
 function pageView(model, menu) {
   return b2`<header>${menu}<h1>${model.text.title}</h1></header>
@@ -3779,6 +3887,25 @@ var PAGE_STYLES = i`
     gap: 8px;
     padding: 3px 0;
     align-items: baseline;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  dl.settings {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 8px 0 12px;
+  }
+  dl.settings dt {
+    color: var(--secondary-text-color);
+  }
+  dl.settings dd {
+    margin: 0;
   }
   .section-head {
     display: flex;

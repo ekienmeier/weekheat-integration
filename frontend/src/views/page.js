@@ -1,5 +1,5 @@
-// The sidebar page: its title, a notice when something is wrong, the home's week, the rooms and
-// the next days.
+// The sidebar page: its title, a notice when something is wrong, the home's week, the rooms, the
+// next days and, for administrators, what is set in the integration's settings.
 
 import { html, nothing } from 'lit';
 import { fill } from '../i18n/text.js';
@@ -8,6 +8,7 @@ import { roomsInOrder } from '../state/selectors.js';
 import { arrangeView } from './arrange.js';
 import { homeWeekView } from './home-week.js';
 import { roomsView } from './rooms.js';
+import { settingsView } from './settings.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 
@@ -71,7 +72,8 @@ function roomsList(model) {
 }
 
 /**
- * The content: the home's week, the rooms and the next days, or why there are none.
+ * The content: the home's week, the rooms, the next days and the settings, or why there are
+ * none.
  * @param {ViewModel} model
  * @returns {unknown}
  */
@@ -85,8 +87,9 @@ function content(model) {
     </section>
     <section aria-labelledby="days">
       <h2 id="days">${text.days}</h2>
-      ${daysView(model, snapshot.days)}
-    </section>`;
+      ${daysView(model)}
+    </section>
+    ${settingsView(model)}`;
 }
 
 /**
