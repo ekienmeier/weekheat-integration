@@ -49,7 +49,8 @@ WINDOW_SLACK_SECONDS: Final = 1
 # The room sensor's margin: how far above the setpoint the room must be before the valves close.
 MARGIN_MIN_C: Final = 0.1  # the smallest a room may set, in °C
 MARGIN_MAX_C: Final = 3.0  # the largest a room may set, in °C
-MARGIN_DEFAULT_C: Final = 0.5  # a new room's, in °C
+MARGIN_DEFAULT_C: Final = 0.1  # a new room's, in °C (round 21: 0.5 heated the room too much)
+CARD_MARGIN_DEFAULT_C: Final = 0.5  # weekheat-card's, for an imported room without one, in °C
 MARGIN_STEP_C: Final = 0.1  # the step of the form field, in °C
 # The shortest time between two switches the room temperature causes (saves batteries and motors);
 # fixed since round 3, point 7.

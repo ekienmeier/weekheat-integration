@@ -96,11 +96,12 @@ def test_a_room_is_imported_paused_with_its_plans_and_week() -> None:
 
 
 def test_a_room_without_settings_gets_the_defaults() -> None:
-    """Only thermostats and a plan: the alias as name, no free-day plan (the first plan)."""
+    """Only thermostats and a plan: the alias as name, no free-day plan (the first plan), the
+    card's margin of 0.5 °C."""
     inputs = {"thermostats": A, "plans": WERKTAG}
     room = CardRoom("Gästezimmer", inputs, SCHEDULES, is_heating_on=False)
     imported = import_room(room, ids(), HOME)
-    assert imported.config == RoomConfig("Gästezimmer", (A,))
+    assert imported.config == RoomConfig("Gästezimmer", (A,), margin_c=0.5)
     assert imported.record.plans.week.holiday_plan_id == "p1"
     assert imported.record.is_heating_on is False
 

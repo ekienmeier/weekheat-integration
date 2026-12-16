@@ -30,6 +30,7 @@ async def test_a_new_room_gets_the_starter_plans_and_runs(home: Home) -> None:
     record = entry.runtime_data.store.record(new_room_id(home, "Küche"))
     assert record is not None
     assert record.is_scheduled
+    assert entry.subentries[new_room_id(home, "Küche")].data[MARGIN] == 0.1  # round 21
     await home.at("06:00")
     assert home.setpoint(KUECHE) == 21.0
 

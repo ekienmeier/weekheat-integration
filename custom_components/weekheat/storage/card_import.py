@@ -18,9 +18,9 @@ from typing import Any, Final
 
 from ..domain.card_week import KeywordRule, card_room_week
 from ..domain.constants import (
+    CARD_MARGIN_DEFAULT_C,
     EXERCISE_MINUTE_DEFAULT,
     EXERCISE_WAIT_DEFAULT_SECONDS,
-    MARGIN_DEFAULT_C,
     MAX_C,
     MIN_C,
     OFF_C,
@@ -215,7 +215,7 @@ def imported_config(room: CardRoom) -> RoomConfig:
         windows=tuple(as_list(inputs.get("windows"))),
         window_delay_seconds=int(inputs.get("window_delay", WINDOW_DELAY_DEFAULT_SECONDS)),
         room_sensor=sensors[0] if sensors else None,
-        margin_c=float(inputs.get("room_margin", MARGIN_DEFAULT_C)),
+        margin_c=float(inputs.get("room_margin", CARD_MARGIN_DEFAULT_C)),
     )
 
 

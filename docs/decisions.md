@@ -726,6 +726,13 @@ The check of round 19, point 3; each *Accepted* as suggested.
    anything special is now *Plan für Werktag* (English *Plan for Werktag*), with the day's type;
    *Wie die Woche* stays.
 
+## 2026-12-16: A smaller margin (round 21)
+
+1. **A new room's margin (*Spielraum*) is 0.1 °C** (was 0.5 °C): with 0.5 °C the room sensor let
+   the room get too warm before it closed the valves. A room imported from weekheat-card without
+   a margin of its own still gets the card's 0.5 °C, so it behaves as before; rooms already set up
+   keep theirs.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

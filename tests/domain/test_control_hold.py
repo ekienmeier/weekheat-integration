@@ -18,8 +18,8 @@ from custom_components.weekheat.domain.room import RoomConfig
 from .room_sim import SENSOR, WINDOW, A, B, C, SimRoom
 
 WITH_WINDOW = RoomConfig("Bad", (A, B), windows=(WINDOW,), window_delay_seconds=30)  # the room
-# The room with a room sensor and the default margin of 0.5 °C.
-WITH_SENSOR = RoomConfig("Bad", (A, B), windows=(WINDOW,), room_sensor=SENSOR)
+# The room with a room sensor and a margin of 0.5 °C.
+WITH_SENSOR = RoomConfig("Bad", (A, B), windows=(WINDOW,), room_sensor=SENSOR, margin_c=0.5)
 
 
 def room_at_eight(config: RoomConfig = WITH_WINDOW) -> SimRoom:
