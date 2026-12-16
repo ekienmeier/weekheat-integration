@@ -1885,7 +1885,7 @@ var de_default = {
   why_keyword: "Stichwort \u201E{keyword}\u201C",
   why_holiday: "Feiertag",
   why_own_weekday: "Eigener Plan des Wochentags",
-  why_day_type: "Nach der Woche",
+  why_day_type: "Plan f\xFCr {type}",
   keywords_label: "Verwenden, wenn im Kalender steht:",
   add_keyword: "Stichwort",
   add: "Hinzuf\xFCgen",
@@ -2030,7 +2030,7 @@ var en_default = {
   why_keyword: "Keyword \u201C{keyword}\u201D",
   why_holiday: "Public holiday",
   why_own_weekday: "The weekday\u2019s own plan",
-  why_day_type: "As the week says",
+  why_day_type: "Plan for {type}",
   keywords_label: "Use when the calendar says:",
   add_keyword: "Keyword",
   add: "Add",
@@ -2170,7 +2170,8 @@ function roomPlans(model, day) {
     const found = day.rooms.find((each) => each.room_id === room.id);
     if (!found) return A;
     const plan = room.plans.plans.find((each) => each.id === found.plan_id);
-    const why = fill(textOf(text, `why_${found.reason}`), { keyword: found.keyword ?? "" });
+    const values = { keyword: found.keyword ?? "", type: day.label.day_type };
+    const why = fill(textOf(text, `why_${found.reason}`), values);
     return b2`<li><span>${room.name}</span><span>${plan?.name ?? ""}</span>
       <span class="dim small">${why}</span></li>`;
   };

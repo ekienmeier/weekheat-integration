@@ -75,7 +75,8 @@ function roomPlans(model, day) {
     const found = day.rooms.find((each) => each.room_id === room.id);
     if (!found) return nothing;
     const plan = room.plans.plans.find((each) => each.id === found.plan_id);
-    const why = fill(textOf(text, `why_${found.reason}`), { keyword: found.keyword ?? '' });
+    const values = { keyword: found.keyword ?? '', type: day.label.day_type };
+    const why = fill(textOf(text, `why_${found.reason}`), values);
     return html`<li><span>${room.name}</span><span>${plan?.name ?? ''}</span>
       <span class="dim small">${why}</span></li>`;
   };

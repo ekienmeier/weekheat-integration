@@ -112,7 +112,7 @@ export default {
   why_keyword: 'Stichwort „{keyword}“',
   why_holiday: 'Feiertag',
   why_own_weekday: 'Eigener Plan des Wochentags',
-  why_day_type: 'Nach der Woche',
+  why_day_type: 'Plan für {type}',
   keywords_label: 'Verwenden, wenn im Kalender steht:',
   add_keyword: 'Stichwort',
   add: 'Hinzufügen',

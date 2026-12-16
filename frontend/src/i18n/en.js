@@ -112,7 +112,7 @@ export default {
   why_keyword: 'Keyword “{keyword}”',
   why_holiday: 'Public holiday',
   why_own_weekday: 'The weekday’s own plan',
-  why_day_type: 'As the week says',
+  why_day_type: 'Plan for {type}',
   keywords_label: 'Use when the calendar says:',
   add_keyword: 'Keyword',
   add: 'Add',
