@@ -705,6 +705,24 @@ says *Wochentag* for any day of the week (*Eigene Wochentage*).
 3. **The other texts are checked for words that mean the same** and the findings listed before
    anything else changes. *Accepted.*
 
+## 2026-12-16: The texts' words, checked (round 20)
+
+The check of round 19, point 3; each *Accepted* as suggested.
+
+1. **"Von Hand" means only a setpoint changed by hand.** The Zeitplan tile off says *Aus*; the
+   room's status with its Zeitplan off is *Zeitplan aus* (was *Pausiert*; English *Schedule off*),
+   in the entity's states too, and "starts paused" in the import texts became "starts with its
+   Zeitplan off". English texts say *schedule* (they said *Zeitplan*).
+2. **German texts do not address the reader.** The setup, the import, the repairs, the errors and
+   the room card's hints are passive or impersonal ("… wird auf der Weekheat-Seite eingestellt",
+   "… muss zuerst eingeschaltet werden").
+3. **The Marketplace, not HACS,** in the repair about weekheat-card's leftovers ("aus dem
+   Marketplace (früher HACS)").
+4. ***Kalender und Feiertage*** (English *Calendars and holidays*) names the step and the
+   *Configure* menu item that were *Tageseinstellungen* (*Day settings*), and the repair about a
+   missing entity there.
+5. *Nach der Woche* (a room's reason) and *Wie die Woche* (an exception) stay: different roles.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

@@ -163,7 +163,7 @@ function heatingTile(model, room) {
 function scheduleTile(model, room, asking) {
   const { text, actions } = model;
   const on = room.scheduled;
-  const words = on ? text.by_plan : text.by_hand;
+  const words = on ? text.by_plan : text.off;
   return tileButton({
     kind: 'plan',
     icon: on ? 'mdi:calendar-clock' : 'mdi:calendar-remove',

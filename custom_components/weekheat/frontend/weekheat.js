@@ -1790,7 +1790,7 @@ var de_default = {
   wd_short: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
   reason_holiday: "Feiertag",
   reason_exception: "Ausnahme",
-  state_paused: "Pausiert",
+  state_paused: "Zeitplan aus",
   state_exercise: "Ventilpflege",
   state_off: "Aus",
   state_window: "Fenster offen",
@@ -1855,16 +1855,16 @@ var de_default = {
   error_unauthorized: "Das d\xFCrfen nur Administratoren.",
   day_is: "Der Tag ist",
   note: "Notiz",
-  error_no_calendar: "Es gibt keinen Ausnahmen-Kalender. W\xE4hle einen unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat \u2192 Konfigurieren.",
-  error_read_only: "In den Ausnahmen-Kalender kann nicht geschrieben werden. W\xE4hle unter Weekheat \u2192 Konfigurieren einen lokalen Kalender.",
-  error_several_days: "Dieser Tag geh\xF6rt zu einer mehrt\xE4gigen Ausnahme; \xE4ndere sie im Kalender.",
+  error_no_calendar: "Es gibt keinen Ausnahmen-Kalender. Er wird unter Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Weekheat \u2192 Konfigurieren eingestellt.",
+  error_read_only: "In den Ausnahmen-Kalender kann nicht geschrieben werden. Unter Weekheat \u2192 Konfigurieren muss daf\xFCr ein lokaler Kalender gew\xE4hlt werden.",
+  error_several_days: "Dieser Tag geh\xF6rt zu einer mehrt\xE4gigen Ausnahme; sie kann nur im Kalender ge\xE4ndert werden.",
   arrange: "Anordnen",
   move_up: "{room} nach oben",
   move_down: "{room} nach unten",
   error_invalid_order: "Die R\xE4ume haben sich inzwischen ge\xE4ndert; bitte noch einmal.",
   open_plans: "Pl\xE4ne und Woche",
-  pick_room: "W\xE4hle im Karteneditor einen Raum.",
-  room_gone: "Diesen Raum gibt es nicht mehr. W\xE4hle im Karteneditor einen anderen.",
+  pick_room: "Im Karteneditor muss ein Raum gew\xE4hlt werden.",
+  room_gone: "Diesen Raum gibt es nicht mehr. Im Karteneditor muss ein anderer gew\xE4hlt werden.",
   card_name: "Weekheat-Raum",
   card_description: "Ein Raum von Weekheat: Steuerung, Status und der Plan von heute.",
   card_room: "Raum",
@@ -1922,8 +1922,7 @@ var de_default = {
   sensor: "Sensor",
   quoted: "\u201E{name}\u201C",
   on: "An",
-  by_plan: "Nach Plan",
-  by_hand: "Aus \u2013 von Hand"
+  by_plan: "Nach Plan"
 };
 
 // frontend/src/i18n/en.js
@@ -1936,7 +1935,7 @@ var en_default = {
   wd_short: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   reason_holiday: "Public holiday",
   reason_exception: "Exception",
-  state_paused: "Paused",
+  state_paused: "Schedule off",
   state_exercise: "Valve exercise",
   state_off: "Off",
   state_window: "Window open",
@@ -2068,8 +2067,7 @@ var en_default = {
   sensor: "Sensor",
   quoted: "\u201C{name}\u201D",
   on: "On",
-  by_plan: "By the plan",
-  by_hand: "Off \u2013 by hand"
+  by_plan: "By the plan"
 };
 
 // frontend/src/i18n/text.js
@@ -2886,7 +2884,7 @@ function heatingTile(model, room) {
 function scheduleTile(model, room, asking) {
   const { text, actions } = model;
   const on = room.scheduled;
-  const words = on ? text.by_plan : text.by_hand;
+  const words = on ? text.by_plan : text.off;
   return tileButton({
     kind: "plan",
     icon: on ? "mdi:calendar-clock" : "mdi:calendar-remove",

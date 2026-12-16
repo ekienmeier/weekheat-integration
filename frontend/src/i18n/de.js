@@ -10,7 +10,7 @@ export default {
   wd_short: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
   reason_holiday: 'Feiertag',
   reason_exception: 'Ausnahme',
-  state_paused: 'Pausiert',
+  state_paused: 'Zeitplan aus',
   state_exercise: 'Ventilpflege',
   state_off: 'Aus',
   state_window: 'Fenster offen',
@@ -79,17 +79,18 @@ export default {
   day_is: 'Der Tag ist',
   note: 'Notiz',
   error_no_calendar:
-    'Es gibt keinen Ausnahmen-Kalender. Wähle einen unter Einstellungen → Geräte & Dienste → Weekheat → Konfigurieren.',
+    'Es gibt keinen Ausnahmen-Kalender. Er wird unter Einstellungen → Geräte & Dienste → Weekheat → Konfigurieren eingestellt.',
   error_read_only:
-    'In den Ausnahmen-Kalender kann nicht geschrieben werden. Wähle unter Weekheat → Konfigurieren einen lokalen Kalender.',
-  error_several_days: 'Dieser Tag gehört zu einer mehrtägigen Ausnahme; ändere sie im Kalender.',
+    'In den Ausnahmen-Kalender kann nicht geschrieben werden. Unter Weekheat → Konfigurieren muss dafür ein lokaler Kalender gewählt werden.',
+  error_several_days:
+    'Dieser Tag gehört zu einer mehrtägigen Ausnahme; sie kann nur im Kalender geändert werden.',
   arrange: 'Anordnen',
   move_up: '{room} nach oben',
   move_down: '{room} nach unten',
   error_invalid_order: 'Die Räume haben sich inzwischen geändert; bitte noch einmal.',
   open_plans: 'Pläne und Woche',
-  pick_room: 'Wähle im Karteneditor einen Raum.',
-  room_gone: 'Diesen Raum gibt es nicht mehr. Wähle im Karteneditor einen anderen.',
+  pick_room: 'Im Karteneditor muss ein Raum gewählt werden.',
+  room_gone: 'Diesen Raum gibt es nicht mehr. Im Karteneditor muss ein anderer gewählt werden.',
   card_name: 'Weekheat-Raum',
   card_description: 'Ein Raum von Weekheat: Steuerung, Status und der Plan von heute.',
   card_room: 'Raum',
@@ -153,5 +154,4 @@ export default {
   quoted: '„{name}“',
   on: 'An',
   by_plan: 'Nach Plan',
-  by_hand: 'Aus – von Hand',
 };

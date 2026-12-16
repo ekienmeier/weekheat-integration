@@ -10,7 +10,7 @@ export default {
   wd_short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   reason_holiday: 'Public holiday',
   reason_exception: 'Exception',
-  state_paused: 'Paused',
+  state_paused: 'Schedule off',
   state_exercise: 'Valve exercise',
   state_off: 'Off',
   state_window: 'Window open',
@@ -153,5 +153,4 @@ export default {
   quoted: '“{name}”',
   on: 'On',
   by_plan: 'By the plan',
-  by_hand: 'Off – by hand',
 };

@@ -10,14 +10,14 @@
       },
       "card": {
         "title": "Import from weekheat-card",
-        "description": "Weekheat found rooms of weekheat-card. Imported rooms start paused: their automation keeps heating until you switch the room's Zeitplan on.",
+        "description": "Weekheat found rooms of weekheat-card. Imported rooms start with their schedule off: their automation keeps heating until the room's schedule is switched on.",
         "data": {
           "rooms": "Rooms",
-          "card_settings": "Day settings and valve exercise from weekheat-card"
+          "card_settings": "Calendars, holidays and valve exercise from weekheat-card"
         }
       },
       "days": {
-        "title": "Day settings",
+        "title": "Calendars and holidays",
         "description": "Where Weekheat learns holidays, exceptions and keywords. The week (which weekday is which day type) is set on the Weekheat page. Every field may stay empty.",
         "data": {
           "workday_sensor": "Workday sensor",
@@ -69,12 +69,12 @@
       "description": "The room {room} in Weekheat uses {entity}, but Home Assistant does not know this entity (any more). The room keeps running without it. Bring the entity back, or choose another one in the room's settings."
     },
     "missing_day_entity": {
-      "title": "{entity} is missing in the day settings",
-      "description": "Weekheat's day settings use {entity}, but Home Assistant does not know this entity (any more). Weekheat decides the days without it. Bring the entity back, or choose another one in Weekheat's settings (Configure)."
+      "title": "{entity} is missing in “Calendars and holidays”",
+      "description": "Weekheat's calendars and holidays settings use {entity}, but Home Assistant does not know this entity (any more). Weekheat decides the days without it. Bring the entity back, or choose another one under Weekheat → Configure → Calendars and holidays."
     },
     "card_leftovers": {
       "title": "weekheat-card can be removed",
-      "description": "Weekheat runs every room weekheat-card ran. What the card left can now be deleted, by you (Weekheat deletes nothing):\n\n{items}\n\nDelete the automations under [Automations](/config/automation/dashboard), the scripts under [Scripts](/config/script/dashboard) and the helpers under [Helpers](/config/helpers); then the card's blueprints under [Blueprints](/config/blueprint/dashboard) and the card itself from your dashboards and HACS. This message goes away once they are gone."
+      "description": "Weekheat runs every room weekheat-card ran. What the card left can now be deleted, by you (Weekheat deletes nothing):\n\n{items}\n\nDelete the automations under [Automations](/config/automation/dashboard), the scripts under [Scripts](/config/script/dashboard) and the helpers under [Helpers](/config/helpers); then the card's blueprints under [Blueprints](/config/blueprint/dashboard) and the card itself from your dashboards and from the Marketplace (formerly HACS). This message goes away once they are gone."
     }
   },
   "options": {
@@ -82,13 +82,13 @@
       "init": {
         "title": "Configure Weekheat",
         "menu_options": {
-          "days": "Day settings",
+          "days": "Calendars and holidays",
           "exercise": "Valve exercise",
           "card": "Import from weekheat-card"
         }
       },
       "days": {
-        "title": "Day settings",
+        "title": "Calendars and holidays",
         "description": "Where Weekheat learns holidays, exceptions and keywords. The week (which weekday is which day type) is set on the Weekheat page. Every field may stay empty.",
         "data": {
           "workday_sensor": "Workday sensor",
@@ -114,7 +114,7 @@
       },
       "card": {
         "title": "Import from weekheat-card",
-        "description": "Weekheat found rooms of weekheat-card. Imported rooms start paused: their automation keeps heating until you switch the room's Zeitplan on.",
+        "description": "Weekheat found rooms of weekheat-card. Imported rooms start with their schedule off: their automation keeps heating until the room's schedule is switched on.",
         "data": {
           "rooms": "Rooms"
         }
@@ -140,8 +140,8 @@
           }
         },
         "paused": {
-          "title": "The room starts paused",
-          "description": "{automation} of weekheat-card still runs one of its thermostats. The room starts paused, so the two do not fight. Switch its Zeitplan on to take it over: that switches the automation off."
+          "title": "The room's schedule starts off",
+          "description": "{automation} of weekheat-card still runs one of its thermostats. The room's schedule starts off, so the two do not fight. Once it is switched on, Weekheat takes the room over and switches the automation off."
         },
         "reconfigure": {
           "title": "Room settings",
@@ -196,7 +196,7 @@
       "status": {
         "name": "Status",
         "state": {
-          "paused": "Paused",
+          "paused": "Schedule off",
           "exercise": "Valve exercise",
           "off": "Off",
           "window": "Window open",

@@ -6,19 +6,19 @@
     "step": {
       "user": {
         "title": "Weekheat einrichten",
-        "description": "Weekheat steuert die Heizpläne deiner Räume: Tagespläne, eine Woche mit Tagtypen, Feiertage und Stichwörter aus deinen Kalendern. Räume werden nach der Einrichtung hinzugefügt."
+        "description": "Weekheat steuert die Heizpläne der Räume: Tagespläne, eine Woche mit Tagtypen, Feiertage und Stichwörter aus Kalendern. Räume werden nach der Einrichtung hinzugefügt."
       },
       "card": {
         "title": "Aus weekheat-card übernehmen",
-        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten pausiert: ihre Automation heizt weiter, bis du den Zeitplan des Raums einschaltest.",
+        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten mit ausgeschaltetem Zeitplan: ihre Automation heizt weiter, bis der Zeitplan des Raums eingeschaltet wird.",
         "data": {
           "rooms": "Räume",
-          "card_settings": "Tageseinstellungen und Ventilpflege von weekheat-card"
+          "card_settings": "Kalender, Feiertage und Ventilpflege von weekheat-card"
         }
       },
       "days": {
-        "title": "Tageseinstellungen",
-        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) stellst du auf der Weekheat-Seite ein. Jedes Feld darf leer bleiben.",
+        "title": "Kalender und Feiertage",
+        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) wird auf der Weekheat-Seite eingestellt. Jedes Feld darf leer bleiben.",
         "data": {
           "workday_sensor": "Workday-Sensor",
           "exceptions_calendar": "Kalender für Ausnahmen",
@@ -66,15 +66,15 @@
   "issues": {
     "missing_room_entity": {
       "title": "{entity} fehlt im Raum {room}",
-      "description": "Der Raum {room} in Weekheat verwendet {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Der Raum läuft ohne sie weiter. Stelle die Entität wieder her oder wähle in den Einstellungen des Raums eine andere."
+      "description": "Der Raum {room} in Weekheat verwendet {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Der Raum läuft ohne sie weiter. Die Entität kann wiederhergestellt oder in den Einstellungen des Raums durch eine andere ersetzt werden."
     },
     "missing_day_entity": {
-      "title": "{entity} fehlt in den Tageseinstellungen",
-      "description": "Die Tageseinstellungen von Weekheat verwenden {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Weekheat entscheidet die Tage ohne sie. Stelle die Entität wieder her oder wähle in den Einstellungen von Weekheat (Konfigurieren) eine andere."
+      "title": "{entity} fehlt bei „Kalender und Feiertage“",
+      "description": "Die Einstellungen „Kalender und Feiertage“ von Weekheat verwenden {entity}, aber Home Assistant kennt diese Entität nicht (mehr). Weekheat entscheidet die Tage ohne sie. Die Entität kann wiederhergestellt oder unter Weekheat → Konfigurieren → Kalender und Feiertage durch eine andere ersetzt werden."
     },
     "card_leftovers": {
       "title": "weekheat-card kann entfernt werden",
-      "description": "Weekheat steuert alle Räume, die weekheat-card gesteuert hat. Was die Karte hinterlassen hat, kannst du jetzt löschen (Weekheat löscht nichts):\n\n{items}\n\nLösche die Automationen unter [Automationen](/config/automation/dashboard), die Skripte unter [Skripte](/config/script/dashboard) und die Helfer unter [Helfer](/config/helpers); danach die Blueprints der Karte unter [Blueprints](/config/blueprint/dashboard) und die Karte selbst aus deinen Dashboards und HACS. Diese Meldung verschwindet, sobald alles gelöscht ist."
+      "description": "Weekheat steuert alle Räume, die weekheat-card gesteuert hat. Was die Karte hinterlassen hat, kann jetzt gelöscht werden (Weekheat löscht nichts):\n\n{items}\n\nZuerst werden die Automationen unter [Automationen](/config/automation/dashboard), die Skripte unter [Skripte](/config/script/dashboard) und die Helfer unter [Helfer](/config/helpers) gelöscht, danach die Blueprints der Karte unter [Blueprints](/config/blueprint/dashboard) und die Karte selbst aus den Dashboards und aus dem Marketplace (früher HACS). Diese Meldung verschwindet, sobald alles gelöscht ist."
     }
   },
   "options": {
@@ -82,14 +82,14 @@
       "init": {
         "title": "Weekheat konfigurieren",
         "menu_options": {
-          "days": "Tageseinstellungen",
+          "days": "Kalender und Feiertage",
           "exercise": "Ventilpflege",
           "card": "Aus weekheat-card übernehmen"
         }
       },
       "days": {
-        "title": "Tageseinstellungen",
-        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) stellst du auf der Weekheat-Seite ein. Jedes Feld darf leer bleiben.",
+        "title": "Kalender und Feiertage",
+        "description": "Woher Weekheat Feiertage, Ausnahmen und Stichwörter kennt. Die Woche (welcher Wochentag welcher Tagtyp ist) wird auf der Weekheat-Seite eingestellt. Jedes Feld darf leer bleiben.",
         "data": {
           "workday_sensor": "Workday-Sensor",
           "exceptions_calendar": "Kalender für Ausnahmen",
@@ -114,7 +114,7 @@
       },
       "card": {
         "title": "Aus weekheat-card übernehmen",
-        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten pausiert: ihre Automation heizt weiter, bis du den Zeitplan des Raums einschaltest.",
+        "description": "Weekheat hat Räume von weekheat-card gefunden. Übernommene Räume starten mit ausgeschaltetem Zeitplan: ihre Automation heizt weiter, bis der Zeitplan des Raums eingeschaltet wird.",
         "data": {
           "rooms": "Räume"
         }
@@ -140,8 +140,8 @@
           }
         },
         "paused": {
-          "title": "Der Raum startet pausiert",
-          "description": "{automation} von weekheat-card steuert noch eines seiner Thermostate. Der Raum startet pausiert, damit sich die beiden nicht in die Quere kommen. Schalte seinen Zeitplan ein, um ihn zu übernehmen: das schaltet die Automation aus."
+          "title": "Der Zeitplan des Raums startet ausgeschaltet",
+          "description": "{automation} von weekheat-card steuert noch eines seiner Thermostate. Der Zeitplan des Raums startet ausgeschaltet, damit sich die beiden nicht in die Quere kommen. Sobald er eingeschaltet wird, übernimmt Weekheat den Raum und schaltet die Automation aus."
         },
         "reconfigure": {
           "title": "Raumeinstellungen",
@@ -196,7 +196,7 @@
       "status": {
         "name": "Status",
         "state": {
-          "paused": "Pausiert",
+          "paused": "Zeitplan aus",
           "exercise": "Ventilpflege",
           "off": "Aus",
           "window": "Fenster offen",
@@ -248,10 +248,10 @@
   },
   "exceptions": {
     "heating_off": {
-      "message": "Die Heizung des Raums ist ausgeschaltet. Schalte sie ein, um eine Temperatur einzustellen."
+      "message": "Die Heizung des Raums ist ausgeschaltet. Um eine Temperatur einzustellen, muss sie zuerst eingeschaltet werden."
     },
     "paused": {
-      "message": "Weekheat steuert diesen Raum nicht: sein Zeitplan ist aus. Schalte ihn zuerst ein."
+      "message": "Weekheat steuert diesen Raum nicht: sein Zeitplan ist aus und muss zuerst eingeschaltet werden."
     }
   }
 }
