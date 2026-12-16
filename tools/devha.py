@@ -193,7 +193,7 @@ def status(instance: Instance) -> None:
 def image_of(instance: Instance) -> str:
     """The image of the instance's container, as its definition names it."""
     command = ["docker", "compose", "--file", str(instance.compose), "config", "--images"]
-    found = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
+    found = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603 - fixed
     return found.stdout.split()[0]
 
 
@@ -205,7 +205,7 @@ def copy_folder(instance: Instance, source: str, target: str) -> None:
     script = f"rm -rf /state/{target} && cp -a /state/{source} /state/{target}"
     volume = f"{instance.state}:/state"
     command = ["docker", "run", "--rm", "--volume", volume, "--entrypoint", "sh"]
-    subprocess.run([*command, image_of(instance), "-c", script], check=True)  # noqa: S603
+    subprocess.run([*command, image_of(instance), "-c", script], check=True)  # noqa: S603 - fixed
 
 
 def save(instance: Instance) -> None:
