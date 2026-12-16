@@ -394,8 +394,9 @@ in the setpoint's colour, Off in grey.
 
 As built (round 16): the room's switches are two tiles of half the width each (`tileButton` in
 `views/control.js`): an icon (`ha-icon`, `mdi:fire`, `mdi:calendar-clock` or
-`mdi:calendar-remove`), the name and the state in words, tinted while on; *Zurück zum Plan* is a
-full-width button below them.
+`mdi:calendar-remove`), the name and the state in words, tinted while on. *Zurück zum Plan*
+(round 17) is a small chip centred above them, in the colour of a change by hand, with the plan's
+setpoint it returns to.
 
 As built (step 6): administrators see *Anordnen* beside the rooms' heading (with more than one
 room); the rooms then show as a list with ↑ and ↓ per room (`views/arrange.js`). Each move is sent

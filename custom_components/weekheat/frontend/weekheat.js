@@ -2878,19 +2878,27 @@ function scheduleTile(model, room, asking) {
     press: () => actions.toggleScheduled(room.id)
   });
 }
+function planValue(model, room) {
+  const value = room.now.plan_c;
+  if (value == null) return "";
+  return value <= scaleOf(model.state).off ? model.text.off : formatTemp(value, model.format);
+}
 function backButton(model, room) {
   if (!room.now.status?.is_manual) return A;
-  const back = () => model.actions.backToPlan(room.id);
-  return b2`<button class="btn back-button" @click=${back}>${model.text.to_plan}</button>`;
+  const value = planValue(model, room);
+  return b2`<div class="back-row"><button class="back-chip"
+      @click=${() => model.actions.backToPlan(room.id)}>
+      <ha-icon .icon=${"mdi:restore"}></ha-icon>${model.text.to_plan}
+      ${value ? b2`<span class="dim">· ${value}</span>` : A}</button></div>`;
 }
 function switches(model, room) {
   const { text, state } = model;
   const asking = state.ui.confirming === `schedule:${room.id}`;
   const question = asking ? b2`<p class="ask" role="alert">${text.take_over}</p>` : A;
-  return b2`<div class="switches">
+  return b2`${backButton(model, room)}<div class="switches">
       ${heatingTile(model, room)}${scheduleTile(model, room, asking)}
     </div>
-    ${backButton(model, room)}${question}`;
+    ${question}`;
 }
 function dialLayout(model, room) {
   const several = room.now.thermostats.length > 1;
@@ -3637,10 +3645,31 @@ var CONTROL_STYLES = i`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .back-button {
-    display: block;
-    width: 100%;
-    margin-top: 10px;
+  .back-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+  }
+  .back-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px 5px 10px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--wh-manual) 55%, transparent);
+    background: color-mix(in srgb, var(--wh-manual) 12%, transparent);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+  }
+  .back-chip ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--wh-manual);
+  }
+  .back-chip:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
   }
   .ask {
     margin: 8px 0 0;

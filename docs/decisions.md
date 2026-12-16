@@ -667,6 +667,16 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    the height), icon buttons (unclear without labels on a phone), one mode selector *Aus | Von Hand
    | Nach Plan* (cannot show "off, valve exercise still runs").
 
+## 2026-12-16: Zurück zum Plan as a small chip (round 17)
+
+1. ***Zurück zum Plan* is a chip.** After a change by hand, a small pill centred between the
+   control and the tiles: a restore icon, *Zurück zum Plan* and the plan's setpoint it returns to
+   (*· 22 °C*), outlined and tinted in the colour of *Von Hand geändert*; it replaces the
+   full-width button of round 16, which looked like the room's main action. *Accepted* after a
+   mock-up with the dial and the sliders. Alternatives weighed: beside the status (no room for it
+   in the dial), the plan's value as the button (hard to discover), a third tile (the tiles jump),
+   the full-width button in orange outline (still a whole row).
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

@@ -231,10 +231,31 @@ export const CONTROL_STYLES = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .back-button {
-    display: block;
-    width: 100%;
-    margin-top: 10px;
+  .back-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+  }
+  .back-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px 5px 10px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--wh-manual) 55%, transparent);
+    background: color-mix(in srgb, var(--wh-manual) 12%, transparent);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+  }
+  .back-chip ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--wh-manual);
+  }
+  .back-chip:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
   }
   .ask {
     margin: 8px 0 0;

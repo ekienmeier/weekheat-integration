@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit';
 import { formatNumber, formatTemp } from '../domain/format.js';
-import { canSet, differingValues, selectedOf, shownValue } from '../state/selectors.js';
+import { canSet, differingValues, scaleOf, selectedOf, shownValue } from '../state/selectors.js';
 import { dialView } from './dial.js';
 import { sliderView } from './slider.js';
 import { roomLook, thermostatLook } from './status.js';
@@ -175,19 +175,35 @@ function scheduleTile(model, room, asking) {
 }
 
 /**
- * Zurück zum Plan, after a change by hand: a row of its own under the tiles.
+ * The plan's setpoint a return to the plan sets, as shown: "21 °C", "Aus", or '' unknown.
+ * @param {ViewModel} model
+ * @param {RoomMessage} room
+ * @returns {string}
+ */
+function planValue(model, room) {
+  const value = room.now.plan_c;
+  if (value == null) return '';
+  return value <= scaleOf(model.state).off ? model.text.off : formatTemp(value, model.format);
+}
+
+/**
+ * Zurück zum Plan after a change by hand (decisions.md, round 17): a small chip in the colour of
+ * a change by hand, with the setpoint it returns to, centred above the tiles.
  * @param {ViewModel} model
  * @param {RoomMessage} room
  * @returns {unknown}
  */
 function backButton(model, room) {
   if (!room.now.status?.is_manual) return nothing;
-  const back = () => model.actions.backToPlan(room.id);
-  return html`<button class="btn back-button" @click=${back}>${model.text.to_plan}</button>`;
+  const value = planValue(model, room);
+  return html`<div class="back-row"><button class="back-chip"
+      @click=${() => model.actions.backToPlan(room.id)}>
+      <ha-icon .icon=${'mdi:restore'}></ha-icon>${model.text.to_plan}
+      ${value ? html`<span class="dim">· ${value}</span>` : nothing}</button></div>`;
 }
 
 /**
- * The room's switches as two tiles, heating and Zeitplan; Zurück zum Plan after a change by hand;
+ * Zurück zum Plan after a change by hand; the room's switches as two tiles, heating and Zeitplan;
  * and the question before Weekheat takes a room over from weekheat-card.
  * @param {ViewModel} model
  * @param {RoomMessage} room
@@ -197,10 +213,10 @@ function switches(model, room) {
   const { text, state } = model;
   const asking = state.ui.confirming === `schedule:${room.id}`;
   const question = asking ? html`<p class="ask" role="alert">${text.take_over}</p>` : nothing;
-  return html`<div class="switches">
+  return html`${backButton(model, room)}<div class="switches">
       ${heatingTile(model, room)}${scheduleTile(model, room, asking)}
     </div>
-    ${backButton(model, room)}${question}`;
+    ${question}`;
 }
 
 /**
