@@ -26,7 +26,7 @@
           "keyword_calendars": "Keyword calendars"
         },
         "data_description": {
-          "workday_sensor": "A Workday sensor: a working day it says \"no\" to is a holiday.",
+          "workday_sensor": "A Workday sensor: a workday it says \"no\" to is a holiday.",
           "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Holiday – Vacation\" or \"Plan: Home office\".",
           "holiday_calendar": "A calendar of public holidays: each event in it is a holiday, its title the reason shown.",
           "keyword_calendars": "Calendars searched for the plans' keywords, in this order."
@@ -54,9 +54,9 @@
     "log_not_warm": "{setpoints} – no longer warm enough",
     "log_not_reported": "{message}; not reported: {thermostats}",
     "log_exercise": "valve exercise",
-    "plan_working_day": "Working day",
+    "plan_working_day": "Workday",
     "plan_free_day": "Weekend",
-    "day_type_weekday": "Weekday",
+    "day_type_weekday": "Workday",
     "day_type_weekend": "Weekend",
     "reason_normal": "Normal",
     "reason_holiday": "Public holiday",
@@ -97,7 +97,7 @@
           "keyword_calendars": "Keyword calendars"
         },
         "data_description": {
-          "workday_sensor": "A Workday sensor: a working day it says \"no\" to is a holiday.",
+          "workday_sensor": "A Workday sensor: a workday it says \"no\" to is a holiday.",
           "exceptions_calendar": "A Local Calendar with single days set by hand, e.g. \"Holiday – Vacation\" or \"Plan: Home office\".",
           "holiday_calendar": "A calendar of public holidays: each event in it is a holiday, its title the reason shown.",
           "keyword_calendars": "Calendars searched for the plans' keywords, in this order."

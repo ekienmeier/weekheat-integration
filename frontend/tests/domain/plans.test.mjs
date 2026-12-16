@@ -49,10 +49,10 @@ const ROOM = {
   own_weekdays: {},
 };
 
-/** The home's week: Monday to Friday "Wochentag", Saturday and Sunday "Wochenende". */
+/** The home's week: Monday to Friday "Werktag", Saturday and Sunday "Wochenende". */
 const WEEK = {
   day_types: [
-    { id: 'wt', name: 'Wochentag' },
+    { id: 'wt', name: 'Werktag' },
     { id: 'we', name: 'Wochenende' },
   ],
   weekdays: { mon: 'wt', tue: 'wt', wed: 'wt', thu: 'wt', fri: 'wt', sat: 'we', sun: 'we' },

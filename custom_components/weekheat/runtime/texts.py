@@ -19,7 +19,7 @@ TEXT_PREFIX: Final = f"component.{DOMAIN}.common."  # the keys of Weekheat's `co
 DECIMAL_SEPARATOR: Final = "decimal_separator"  # the text that separates decimals
 PLAN_WORKING_DAY: Final = "plan_working_day"  # "Werktag": a new room's plan for the first day type
 PLAN_FREE_DAY: Final = "plan_free_day"  # "Wochenende": a new room's plan for the other day types
-DAY_TYPE_WEEKDAY: Final = "day_type_weekday"  # "Wochentag": a new home's day type for Mon to Fri
+DAY_TYPE_WEEKDAY: Final = "day_type_weekday"  # "Werktag": a new home's day type for Mon to Fri
 DAY_TYPE_WEEKEND: Final = "day_type_weekend"  # "Wochenende": a new home's day type for Sat, Sun
 REASON_PREFIX: Final = "reason_"  # a reason's text key is this and the reason, "reason_holiday"
 SUMMARY_SEPARATOR: Final = " · "  # between a calendar event's parts, "Feiertag · Christtag"
@@ -58,7 +58,7 @@ def reason_text(texts: Texts, label: DayLabel) -> str:
 
 
 def day_summary(texts: Texts, label: DayLabel) -> str:
-    """A day as a calendar event: "Wochentag" for a normal day, "Feiertag · Christtag",
+    """A day as a calendar event: "Werktag" for a normal day, "Feiertag · Christtag",
     "Stichwort · Mama krank", "Ausnahme · Brückentag"."""
     if label.reason is DayReason.NORMAL:
         return label.words or label.day_type

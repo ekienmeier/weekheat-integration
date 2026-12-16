@@ -27,7 +27,7 @@ from custom_components.weekheat.domain.week import DayType, HomeWeek
 from .homes import WEEK, WEEKDAY, WEEKEND, plain_day, room_week
 from .test_days import MONDAY, SATURDAY
 
-WORKING = Plan("werktag", "Werktag", STARTER_WORKING_DAY)  # the Wochentag plan
+WORKING = Plan("werktag", "Werktag", STARTER_WORKING_DAY)  # the Werktag plan
 FREE = Plan("wochenende", "Wochenende", STARTER_FREE_DAY, ("ferien",))  # Wochenende, holidays
 # A plan for sick days and home office, in this order before SICK.
 OFFICE = Plan("office", "Home office", (Period(0, 19.5),), ("Home Office", "krank"))
@@ -65,7 +65,7 @@ def test_a_part_of_a_name_finds_nothing(name: str) -> None:
 
 # Days and the room's choice on each.
 CASES = {
-    "a Wochentag uses its day type's plan": (
+    "a Werktag uses its day type's plan": (
         ROOM,
         day(),
         PlanChoice(WORKING, PlanReason.DAY_TYPE),

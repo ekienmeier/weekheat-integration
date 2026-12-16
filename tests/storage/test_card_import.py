@@ -79,7 +79,7 @@ INPUTS = {
 
 
 def test_a_room_is_imported_paused_with_its_plans_and_week() -> None:
-    """Name, devices, plans (without the room's name) and the week carry over: Wochentag the plan
+    """Name, devices, plans (without the room's name) and the week carry over: Werktag the plan
     most workdays had, Friday its own, the free-day plan on Wochenende and holidays."""
     imported = import_room(CardRoom("bad", INPUTS, SCHEDULES), ids(), HOME)
     windows = ("binary_sensor.fenster",)

@@ -2,7 +2,7 @@
 
 The room "Bad" (sub-entry id "bad") has two fake thermostats that take a setpoint at once (unless
 made unavailable or told to ignore writes), a window, and the starter plans, its "Freier Tag" with
-the keyword "schulfrei"; the home's week is the domain tests' (Monday to Friday "Wochentag").
+the keyword "schulfrei"; the home's week is the domain tests' (Monday to Friday "Werktag").
 Workday counts Monday to Friday unless a date is a holiday; the calendars answer from `events`.
 The home starts on Monday 2026-11-16 at 05:00 in Vienna; `at` moves the time and lets every timer
 fire.

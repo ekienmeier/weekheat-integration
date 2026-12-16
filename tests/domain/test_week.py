@@ -17,8 +17,8 @@ from .homes import WEEK, WEEKDAY, WEEKEND
 def test_a_new_home_has_weekdays_and_weekends() -> None:
     """Monday to Friday the first type, Saturday and Sunday the second; ids from `new_id`."""
     ids = count()
-    week = default_week(lambda: f"t{next(ids)}", "Wochentag", "Wochenende")
-    assert week.day_types == (DayType("t0", "Wochentag"), DayType("t1", "Wochenende"))
+    week = default_week(lambda: f"t{next(ids)}", "Werktag", "Wochenende")
+    assert week.day_types == (DayType("t0", "Werktag"), DayType("t1", "Wochenende"))
     assert [week.type_of(day) for day in ("fri", "sat")] == ["t0", "t1"]
     assert week_problems(week) == set()
 
@@ -39,7 +39,7 @@ def test_the_weeks_problems() -> None:
     assert week_problems(HomeWeek((), {})) == {WeekProblem.NO_TYPE}
     nameless = replace(WEEK, day_types=(replace(WEEKDAY, name=" "), WEEKEND))
     assert week_problems(nameless) == {WeekProblem.NO_NAME}
-    twins = replace(WEEK, day_types=(WEEKDAY, replace(WEEKEND, name="wochentag")))
+    twins = replace(WEEK, day_types=(WEEKDAY, replace(WEEKEND, name="werktag")))
     assert week_problems(twins) == {WeekProblem.SAME_NAME}
     same_id = replace(WEEK, day_types=(WEEKDAY, replace(WEEKEND, type_id=WEEKDAY.type_id)))
     assert week_problems(same_id) == {WeekProblem.SAME_ID, WeekProblem.WEEKDAYS}

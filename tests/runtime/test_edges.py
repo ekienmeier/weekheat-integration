@@ -53,7 +53,7 @@ async def test_a_room_without_a_record_gets_the_starter_plans(home: Home) -> Non
     entry = await home.start({})
     record = entry.runtime_data.store.record("bad")
     assert record is not None
-    assert [plan.name for plan in record.plans.plans] == ["Working day", "Weekend"]
+    assert [plan.name for plan in record.plans.plans] == ["Workday", "Weekend"]
     await home.at("06:00")
     assert home.setpoint(A) == 21.0
 
@@ -119,7 +119,7 @@ async def test_a_store_of_before_round_12_gets_the_week(home: Home) -> None:
     record = store.record("bad")
     assert week is not None
     assert record is not None
-    assert [kind.name for kind in week.day_types] == ["Weekday", "Weekend"]
+    assert [kind.name for kind in week.day_types] == ["Workday", "Weekend"]
     assert dict(record.plans.week.plan_id_by_day_type) == {"weekday": "werktag", "weekend": "frei"}
     await home.at("08:00")
     assert home.setpoint(A) == 17.0

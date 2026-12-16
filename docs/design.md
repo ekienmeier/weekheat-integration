@@ -120,7 +120,7 @@ marked *(R n)* follow round 4 in [decisions.md](decisions.md)):
 
 The store is one file, `.storage/weekheat` (Home Assistant's `Store`, version 1.3, written
 atomically; 1.2 added the rooms' order, round 8, point 1, which a 1.1 store gets from its rooms as
-they were stored; 1.3 the home's week, round 12, point 10: an older store gets *Wochentag* (Monday
+they were stored; 1.3 the home's week, round 12, point 10: an older store gets *Werktag* (Monday
 to Friday) and *Wochenende*, named in Home Assistant's language, and each room its week through
 `card_room_week`). `storage/` turns its JSON into the domain's dataclasses and back in one place
 (guideline A5) and migrates older versions (H9):
@@ -209,7 +209,7 @@ The home device "Weekheat" (a service device on the entry itself, no sub-entry) 
   such words, the reason's text ("Feiertag", "Ausnahme"). `domain/day_label.py` picks what is
   shown, `runtime/texts.py` words it. Each room's *Plan heute* says what the room does.
 - **The calendar "Weekheat"** (`calendar.weekheat`): the decided days (today and the next 13) as
-  all-day events, "Wochentag" on a normal day, "Feiertag · Christtag", "Stichwort · Mama krank",
+  all-day events, "Werktag" on a normal day, "Feiertag · Christtag", "Stichwort · Mama krank",
   "Ausnahme · Arzt". Read-only.
 
 ***Download diagnostics*** on the integration gives the options, the decided days and every room;
@@ -456,7 +456,7 @@ here first.
 | plan | Plan | A named day plan of a room: periods covering 00:00–24:00 |
 | period | Periode | Part of a plan: a start time and a temperature, or Off |
 | Off | Aus | 5 °C, never HVAC off (frost protection stays) |
-| day type | Tagtyp | A kind of day of the home's week, e.g. *Wochentag*, *Wochenende*, *Kurzer Schultag* |
+| day type | Tagtyp | A kind of day of the home's week, e.g. *Werktag*, *Wochenende*, *Kurzer Schultag* |
 | week (home) | Woche | Which day type each weekday is, once for the whole home |
 | week (room) | Woche | A room's plan for each day type and for holidays, and its own plan for single weekdays |
 | holiday | Feiertag | A day the holiday calendar or Workday names; rooms use their holiday plan |

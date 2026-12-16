@@ -51,7 +51,7 @@ def decide(*events: CalendarEvent, day: date = MONDAY, is_workday: bool | None =
     return decide_day(DaySources(day, is_workday, events), SETTINGS)
 
 
-def test_a_plain_monday_is_a_normal_wochentag() -> None:
+def test_a_plain_monday_is_a_normal_werktag() -> None:
     """Nothing applies: the week's day type."""
     assert decide() == Day(MONDAY, WEEKDAY.type_id)
     assert decide().weekday == "mon"

@@ -1,7 +1,7 @@
 # Weekheat Integration
 
 A Home Assistant integration for heating plans on heat-only thermostats (radiator valves with one
-setpoint): named day plans per room, a week of day types for the whole home (*Wochentag*,
+setpoint): named day plans per room, a week of day types for the whole home (*Werktag*,
 *Wochenende*, or your own), each room's plan per day type and for public holidays, and keywords:
 write "krank" or "Home Office" in your family calendar and the rooms whose plans carry that word
 use them that day (a late entry is noticed within 15 minutes).

@@ -21,7 +21,7 @@ class DayType:
     """A kind of day the week can give a weekday."""
 
     type_id: str  # stable, unique in the home; the week and the rooms refer to it
-    name: str  # as the user named it, e.g. "Wochentag"; what an exception names
+    name: str  # as the user named it, e.g. "Werktag"; what an exception names
 
 
 @dataclass(frozen=True)

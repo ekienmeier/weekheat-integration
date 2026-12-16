@@ -32,7 +32,7 @@ WINDOW = "binary_sensor.bad_window"  # the room's window, in rooms that have one
 SENSOR = "sensor.bad_temperature"  # the room sensor, in rooms that have one
 BAD = RoomConfig("Bad", (A, B))  # the room without windows and room sensor
 START = datetime(2026, 11, 16, 5, 0, tzinfo=ZoneInfo("Europe/Vienna"))  # Monday, 05:00
-# The starter plans: Werktag on Wochentag, Freier Tag on Wochenende and holidays.
+# The starter plans: Werktag on Werktag, Freier Tag on Wochenende and holidays.
 STARTER = RoomPlans(
     plans=(
         Plan("werktag", "Werktag", STARTER_WORKING_DAY),

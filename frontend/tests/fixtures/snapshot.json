@@ -148,8 +148,8 @@
       "date": "2026-11-16",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -166,7 +166,7 @@
       "label": {
         "reason": "exception",
         "words": "Arzt",
-        "day_type": "Wochentag"
+        "day_type": "Werktag"
       },
       "exception": {
         "kind": "plan",
@@ -187,7 +187,7 @@
       "label": {
         "reason": "keyword",
         "words": "Schulfrei",
-        "day_type": "Wochentag"
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -203,8 +203,8 @@
       "date": "2026-11-19",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -220,8 +220,8 @@
       "date": "2026-11-20",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -271,8 +271,8 @@
       "date": "2026-11-23",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -288,8 +288,8 @@
       "date": "2026-11-24",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -305,8 +305,8 @@
       "date": "2026-11-25",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -322,8 +322,8 @@
       "date": "2026-11-26",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -339,8 +339,8 @@
       "date": "2026-11-27",
       "label": {
         "reason": "normal",
-        "words": "Wochentag",
-        "day_type": "Wochentag"
+        "words": "Werktag",
+        "day_type": "Werktag"
       },
       "exception": null,
       "rooms": [
@@ -391,7 +391,7 @@
     "day_types": [
       {
         "id": "wt",
-        "name": "Wochentag"
+        "name": "Werktag"
       },
       {
         "id": "we",
@@ -408,7 +408,7 @@
       "sun": "we"
     }
   },
-  "week_revision": "89b73e3b5669fceb",
+  "week_revision": "559407d680e43613",
   "settings": {
     "exceptions_calendar": "weekheat ausnahmen",
     "holiday_calendar": null,

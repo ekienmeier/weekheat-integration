@@ -29,7 +29,7 @@ function setUp(days) {
  * @returns {object}
  */
 function exceptionDay({ kind, name = null, note = null }) {
-  const label = { reason: 'exception', words: note, day_type: 'Wochentag' };
+  const label = { reason: 'exception', words: note, day_type: 'Werktag' };
   return { ...FIRST, label, exception: { kind, name, note } };
 }
 

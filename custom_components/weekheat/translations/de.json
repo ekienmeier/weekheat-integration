@@ -26,7 +26,7 @@
           "keyword_calendars": "Kalender mit Stichwörtern"
         },
         "data_description": {
-          "workday_sensor": "Ein Workday-Sensor: ein Arbeitstag, an dem er „nein“ sagt, ist ein Feiertag.",
+          "workday_sensor": "Ein Workday-Sensor: ein Werktag, an dem er „nein“ sagt, ist ein Feiertag.",
           "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Feiertag – Urlaub“ oder „Plan: Home-Office“.",
           "holiday_calendar": "Ein Kalender mit den Feiertagen: jeder Termin darin ist ein Feiertag, sein Titel der angezeigte Grund.",
           "keyword_calendars": "Kalender, in denen nach den Stichwörtern der Pläne gesucht wird, in dieser Reihenfolge."
@@ -56,7 +56,7 @@
     "log_exercise": "Ventilpflege",
     "plan_working_day": "Werktag",
     "plan_free_day": "Wochenende",
-    "day_type_weekday": "Wochentag",
+    "day_type_weekday": "Werktag",
     "day_type_weekend": "Wochenende",
     "reason_normal": "Normal",
     "reason_holiday": "Feiertag",
@@ -97,7 +97,7 @@
           "keyword_calendars": "Kalender mit Stichwörtern"
         },
         "data_description": {
-          "workday_sensor": "Ein Workday-Sensor: ein Arbeitstag, an dem er „nein“ sagt, ist ein Feiertag.",
+          "workday_sensor": "Ein Workday-Sensor: ein Werktag, an dem er „nein“ sagt, ist ein Feiertag.",
           "exceptions_calendar": "Ein lokaler Kalender mit Tagen, die von Hand festgelegt werden, z. B. „Feiertag – Urlaub“ oder „Plan: Home-Office“.",
           "holiday_calendar": "Ein Kalender mit den Feiertagen: jeder Termin darin ist ein Feiertag, sein Titel der angezeigte Grund.",
           "keyword_calendars": "Kalender, in denen nach den Stichwörtern der Pläne gesucht wird, in dieser Reihenfolge."

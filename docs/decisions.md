@@ -690,6 +690,21 @@ to find in *Configure*, and without an exceptions calendar saving an exception f
    only: what is unclear, opening the room tells). The colours follow weekheat-card, also on the
    dial and the sliders (*Fenster offen* and *Ventilpflege* were amber like *Von Hand*).
 
+## 2026-12-16: One word for Monday to Friday (round 19)
+
+Found while trying the clean install: a new home's day type for Monday to Friday was called
+*Wochentag*, its starter plan *Werktag* (English *Weekday* and *Working day*), and the page also
+says *Wochentag* for any day of the week (*Eigene Wochentage*).
+
+1. ***Werktag* for Monday to Friday.** The day type and its starter plan are both *Werktag*
+   (English *Workday*), the others *Wochenende* (*Weekend*); *Wochentag* means only a day of the
+   week, Monday to Sunday. *Accepted.*
+2. **No migration.** Day types and plans are the user's to name, and only the test instances have
+   the old names: the dev instance's day type is renamed by hand, the clean instance is reset to
+   its saved base and Weekheat installed again. *Accepted.*
+3. **The other texts are checked for words that mean the same** and the findings listed before
+   anything else changes. *Accepted.*
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

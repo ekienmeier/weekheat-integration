@@ -23,7 +23,7 @@ def test_an_exception_shows_its_note_else_its_title() -> None:
     """ "Feiertag – Christtag": the note; "Plan: Krank" alone: the title."""
     noted = ExceptionDay(ExceptionKind.HOLIDAY, note="Christtag")
     day = Day(DAY, "wt", DayKind.EXCEPTION, noted, detail="Feiertag – Christtag")
-    assert day_label(day, WEEK) == DayLabel(DayReason.EXCEPTION, "Christtag", "Wochentag")
+    assert day_label(day, WEEK) == DayLabel(DayReason.EXCEPTION, "Christtag", "Werktag")
     bare = Day(DAY, "wt", DayKind.EXCEPTION, ExceptionDay(ExceptionKind.PLAN, "Krank"))
     assert day_label(Day(**{**bare.__dict__, "detail": "Plan: Krank"}), WEEK).words == (
         "Plan: Krank"
@@ -33,6 +33,6 @@ def test_an_exception_shows_its_note_else_its_title() -> None:
 def test_a_keyword_shows_its_event_and_a_holiday_its_name() -> None:
     """The keyword event's title; a holiday without a name has no words."""
     keyword = Day(DAY, "wt", DayKind.KEYWORD, detail=" Mama krank ")
-    assert day_label(keyword, WEEK) == DayLabel(DayReason.KEYWORD, "Mama krank", "Wochentag")
+    assert day_label(keyword, WEEK) == DayLabel(DayReason.KEYWORD, "Mama krank", "Werktag")
     holiday = Day(DAY, "wt", DayKind.HOLIDAY, is_holiday=True)
-    assert day_label(holiday, WEEK) == DayLabel(DayReason.HOLIDAY, None, "Wochentag")
+    assert day_label(holiday, WEEK) == DayLabel(DayReason.HOLIDAY, None, "Werktag")

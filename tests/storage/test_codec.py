@@ -113,7 +113,7 @@ OLD_ROOM = {
 def test_a_store_without_an_order_keeps_its_rooms_order() -> None:
     """1.1 had no order: the rooms as stored."""
     old = {"rooms": {"b": OLD_ROOM, "a": OLD_ROOM}}
-    assert migrate_store(1, old, ("Wochentag", "Wochenende"))["order"] == ["b", "a"]
+    assert migrate_store(1, old, ("Werktag", "Wochenende"))["order"] == ["b", "a"]
 
 
 def test_a_store_before_1_3_gets_the_week_and_the_rooms_theirs() -> None:

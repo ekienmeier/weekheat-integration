@@ -34,9 +34,9 @@ async def test_the_snapshot_has_the_days_and_limits(home: Home, admin: ClientMak
     assert len(found["days"]) == DAYS_AHEAD
     assert found["days"][0]["date"] == MONDAY.isoformat()
     monday = found["days"][0]
-    assert (monday["label"]["reason"], monday["label"]["day_type"]) == ("normal", "Wochentag")
+    assert (monday["label"]["reason"], monday["label"]["day_type"]) == ("normal", "Werktag")
     assert [room["reason"] for room in monday["rooms"]] == ["day_type"]
-    assert [kind["name"] for kind in found["week"]["day_types"]] == ["Wochentag", "Wochenende"]
+    assert [kind["name"] for kind in found["week"]["day_types"]] == ["Werktag", "Wochenende"]
     assert len(found["week_revision"]) == 16
 
 

@@ -40,11 +40,11 @@ async def summaries(home: Home, start: datetime, end: datetime) -> list[str]:
 async def test_an_ordinary_week_starts_with_two_working_days(home: Home) -> None:
     """Monday and Tuesday: normal days, named by their day type."""
     await home.start()
-    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("normal", "Wochentag")
-    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("normal", "Wochentag")
+    assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("normal", "Werktag")
+    assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("normal", "Werktag")
     assert shown(home, CALENDAR) == "on"
     found = await summaries(home, START, START + timedelta(days=7))
-    assert found[4:7] == ["Wochentag", "Wochenende", "Wochenende"]
+    assert found[4:7] == ["Werktag", "Wochenende", "Wochenende"]
 
 
 async def test_the_days_show_why_they_are_special(home: Home) -> None:
@@ -55,7 +55,7 @@ async def test_the_days_show_why_they_are_special(home: Home) -> None:
     assert (shown(home, TODAY), shown(home, REASON_TODAY)) == ("exception", "Christtag")
     assert (shown(home, TOMORROW), shown(home, REASON_TOMORROW)) == ("holiday", "Public holiday")
     found = await summaries(home, START, START + timedelta(days=3))
-    assert found[:3] == ["Exception · Christtag", "Public holiday", "Wochentag"]
+    assert found[:3] == ["Exception · Christtag", "Public holiday", "Werktag"]
 
 
 async def test_a_keywords_plan_shows_in_the_calendar(home: Home) -> None:
@@ -67,9 +67,9 @@ async def test_a_keywords_plan_shows_in_the_calendar(home: Home) -> None:
     await home.start()
     assert shown(home, "sensor.weekheat_heute") == "keyword"
     assert shown(home, "sensor.weekheat_grund_heute") == "Schulfrei!"
-    assert shown(home, "sensor.weekheat_grund_morgen") == "Wochentag"
+    assert shown(home, "sensor.weekheat_grund_morgen") == "Werktag"
     found = await summaries(home, START, START + timedelta(days=1))
-    assert found == ["Stichwort · Schulfrei!", "Wochentag"]
+    assert found == ["Stichwort · Schulfrei!", "Werktag"]
     assert shown(home, "sensor.bad_plan_heute") == "Freier Tag"
 
 
