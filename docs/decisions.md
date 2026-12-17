@@ -733,6 +733,28 @@ The check of round 19, point 3; each *Accepted* as suggested.
    a margin of its own still gets the card's 0.5 °C, so it behaves as before; rooms already set up
    keep theirs.
 
+## 2026-12-17: Dragging the day chart's lines (round 22)
+
+The owner's idea, with a mock-up of five states; 1–3 and 5 accepted, 4 left out.
+
+1. **A plan's day chart can be edited by dragging its lines** (administrators): a period's left
+   border moves its start, a bar's top edge its temperature. The period editor stays the exact
+   way (and the way without dragging, WCAG 2.5.7).
+2. **Only a line is grabbed, with a small reach:** ±6 px with a mouse, ±12 px by touch; where
+   reaches overlap, the nearest line wins. Elsewhere the chart scrolls and taps as before (a tap
+   on a bar still opens its period).
+3. **Touch needs a short hold** (0.3 s) before the line moves, so a swipe always scrolls; a mouse
+   drags at once, its pointer ↔ or ↕ over a line. A held or hovered line is drawn brighter, and a
+   bubble above it shows the value.
+4. **Steps:** starts in quarter hours, kept between the neighbours' starts (00:00 stays);
+   temperatures in the plan step (0.5 °C) between 5 and 30 °C, one step per 10 px of the
+   pointer's way, not by its height (the chart is 88 px high). The owner wants to try the 10 px
+   before anything is tuned.
+5. **Dragging never makes a period *Aus*** (mock-up state 4 dropped): *Aus* stays the period
+   editor's switch. An *Aus* period has no top edge to drag.
+6. **The keyboard:** each line is a slider (arrow keys one step, Page Up and Down four).
+7. Every change goes into the draft; *Speichern* saves it, *Verwerfen* throws it away.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

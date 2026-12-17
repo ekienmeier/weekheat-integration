@@ -11,7 +11,7 @@ import { DIAL, dialValue, sliderValue } from '../domain/dial.js';
 const RING = { inside: 28, outside: 22 };
 
 /** @type {Record<string, number>} steps per key */
-const KEY_STEPS = {
+export const KEY_STEPS = {
   ArrowUp: 1,
   ArrowRight: 1,
   ArrowDown: -1,

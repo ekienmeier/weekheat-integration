@@ -21,6 +21,18 @@ import { VERSION } from '../version.js';
  */
 
 /**
+ * @typedef {object} LineActions What the day chart's lines may do (decisions.md, round 22).
+ * @property {(line: LineRef | null) => void} hoverLine show a line under the pointer or focus
+ * @property {(line: LineRef, press: import('./actions/lines.js').Press) => void} pressLine press
+ *   a line (a touch holds it after a moment)
+ * @property {(to: {x: number, y: number, minute: number}) => void} moveLine the pointer moved
+ * @property {(options: {revert: boolean}) => void} releaseLine let go of the line
+ * @property {(line: LineRef, steps: number) => void} keyLine move a line with the keyboard
+ */
+
+/** @typedef {import('./actions/lines.js').LineRef} LineRef a line of a room's plan's chart */
+
+/**
  * @typedef {object} PlanActions What the Plan and Week views may do.
  * @property {(id: string, tab: import('./store.js').Tab) => void} chooseTab show a room's view
  * @property {(id: string, plan: string) => void} choosePlan show one of a room's plans
@@ -70,7 +82,7 @@ import { VERSION } from '../version.js';
  * @property {() => void} saveWeek save the home's week
  */
 
-/** @typedef {BaseActions & PlanActions & PeriodActions & DayActions} Actions */
+/** @typedef {BaseActions & PlanActions & PeriodActions & LineActions & DayActions} Actions */
 
 /** @typedef {{room: string, th: string}} Control a room's dial: room and thermostat ('' all) */
 /** @typedef {import('./store.js').Setting} Setting */

@@ -3,6 +3,7 @@
 
 import { css } from 'lit';
 import { BASE_STYLES } from './base-styles.js';
+import { CHART_STYLES } from './chart-styles.js';
 import { CONTROL_STYLES } from './control-styles.js';
 import { PLAN_STYLES } from './plan-styles.js';
 import { SLIDER_STYLES } from './slider-styles.js';
@@ -169,4 +170,11 @@ const PAGE_STYLES = css`
 `;
 
 /** The page's styles, an opened room's views included. */
-export const STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, SLIDER_STYLES, PLAN_STYLES];
+export const STYLES = [
+  BASE_STYLES,
+  PAGE_STYLES,
+  CONTROL_STYLES,
+  SLIDER_STYLES,
+  PLAN_STYLES,
+  CHART_STYLES,
+];

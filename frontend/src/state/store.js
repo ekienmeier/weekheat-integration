@@ -20,6 +20,7 @@
  * @property {Record<string, string>} selected the thermostat chosen in each room; '' all
  * @property {Record<string, string>} plan the plan shown in each room's Plan view
  * @property {{room: string, plan: string, index: number} | null} period the period being edited
+ * @property {Grip | null} line the chart's line under the pointer or the focus, or being dragged
  * @property {string | null} renaming the plan whose name is being edited
  * @property {{room: string, name: string, template: string} | null} adding the new-plan form
  * @property {DayForm | null} day the exception form of a day
@@ -28,6 +29,19 @@
  * @property {boolean} arranging the rooms are being reordered (*Anordnen*)
  * @property {boolean} editingWeek the home's week is being edited
  * @property {string | null} confirming the action that asks before it acts, e.g. "schedule:<id>"
+ */
+
+/**
+ * @typedef {object} Grip A line of a plan's day chart (decisions.md, round 22).
+ * @property {string} room the room's id
+ * @property {string} plan the plan's id
+ * @property {import('../domain/chart-lines.js').LineKind} kind a period's start or temperature
+ * @property {number} index the period's
+ * @property {'hover' | 'pressed' | 'held'} grip under the pointer or the focus; pressed (by touch,
+ *   waiting for the hold); held (it follows the pointer)
+ * @property {number} from the start (minutes) or temperature (°C) when it was pressed
+ * @property {number} x where it was pressed, in px from the chart's left
+ * @property {number} y where it was pressed, in px from the chart's top
  */
 
 /**
@@ -81,8 +95,9 @@
  */
 function emptyUi() {
   const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  const plans = { adding: null, line: null };
   const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
-  return { ...rooms, adding: null, layout: 'dial', ...page };
+  return { ...rooms, ...plans, layout: 'dial', ...page };
 }
 
 /**

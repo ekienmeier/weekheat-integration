@@ -1326,6 +1326,50 @@ async function moveRoom(ctx, id, places) {
   return sent;
 }
 
+// frontend/src/domain/chart-lines.js
+var CHART_RANGE = { low: 10, high: 26 };
+var MINUTE_STEP = 15;
+var PX_PER_STEP = 10;
+var REACH = { mouse: 6, touch: 12 };
+function barHeight(period) {
+  if (period.off) return 16;
+  const share = ((period.temperature ?? CHART_RANGE.low) - CHART_RANGE.low) / (CHART_RANGE.high - CHART_RANGE.low);
+  return 28 + 72 * Math.max(0, Math.min(1, share));
+}
+function endOf(periods, index) {
+  const next = periods[index + 1];
+  return next ? toMinute(next.start) : DAY_MINUTES;
+}
+function linesNear(periods, index, spot) {
+  const perMinute = spot.width / DAY_MINUTES;
+  const left = toMinute(periods[index].start) * perMinute;
+  const right = endOf(periods, index) * perMinute;
+  const found = [];
+  if (index > 0) found.push({ line: { kind: "start", index }, distance: Math.abs(spot.x - left) });
+  if (!periods[index].off && spot.x >= left && spot.x <= right) {
+    const top = spot.height * (1 - barHeight(periods[index]) / 100);
+    found.push({ line: { kind: "temp", index }, distance: Math.abs(spot.y - top) });
+  }
+  return (
+    /** @type {{line: Line, distance: number}[]} */
+    found
+  );
+}
+function lineAt(periods, spot, reach) {
+  const near = periods.flatMap((_2, index) => linesNear(periods, index, spot)).filter((each) => each.distance <= reach).sort((a3, b3) => a3.distance - b3.distance);
+  return near[0]?.line ?? null;
+}
+function movedStart(periods, index, minute) {
+  const low = toMinute(periods[index - 1].start) + MINUTE_STEP;
+  const high = endOf(periods, index) - MINUTE_STEP;
+  if (low > high) return toMinute(periods[index].start);
+  const snapped2 = Math.round(minute / MINUTE_STEP) * MINUTE_STEP;
+  return Math.min(high, Math.max(low, snapped2));
+}
+function stepsOf(up) {
+  return Math.round(up / PX_PER_STEP);
+}
+
 // frontend/src/state/drafts.js
 function plansOf(state, room) {
   return state.drafts[room.id]?.plans ?? room.plans;
@@ -1474,6 +1518,76 @@ function setName(ctx, plan, name) {
   edit2(ctx, plan.room, (plans) => withPlan(plans, plan.plan, (each) => ({ ...each, name })));
 }
 
+// frontend/src/state/actions/lines.js
+var HOLD_MS2 = 300;
+var SLOP_PX = 8;
+var HOLD = "line-hold";
+function periodsOf(ctx, line) {
+  const room = findRoom(ctx.store.state, line.room);
+  if (!room) return [];
+  const plan = plansOf(ctx.store.state, room).plans.find((each) => each.id === line.plan);
+  return plan?.periods ?? [];
+}
+function hoverLine(ctx, line) {
+  const shown = ctx.store.state.ui.line;
+  if (shown && shown.grip !== "hover") return;
+  if (!line && !shown) return;
+  if (line && shown && sameLine(line, shown)) return;
+  const grip = line ? { ...line, grip: (
+    /** @type {const} */
+    "hover"
+  ), from: 0, x: 0, y: 0 } : null;
+  ctx.store.updateUi({ line: grip });
+}
+function sameLine(a3, b3) {
+  return a3.room === b3.room && a3.plan === b3.plan && a3.kind === b3.kind && a3.index === b3.index;
+}
+function pressLine(ctx, line, { x: x2, y: y3, touch }) {
+  const period = periodsOf(ctx, line)[line.index];
+  if (!period) return;
+  const from = line.kind === "start" ? toMinute(period.start) : period.temperature ?? 0;
+  ctx.store.updateUi({ line: { ...line, grip: "pressed", from, x: x2, y: y3 } });
+  if (touch) ctx.timers.later(HOLD, () => holdLine(ctx), HOLD_MS2);
+  else holdLine(ctx);
+}
+function holdLine(ctx) {
+  const { line } = ctx.store.state.ui;
+  if (line?.grip === "pressed") ctx.store.updateUi({ line: { ...line, grip: "held" } });
+}
+function moveLine(ctx, { x: x2, y: y3, minute }) {
+  const { line } = ctx.store.state.ui;
+  if (line?.grip === "pressed" && Math.hypot(x2 - line.x, y3 - line.y) > SLOP_PX)
+    releaseLine(ctx, { revert: false });
+  if (line?.grip !== "held") return;
+  if (line.kind === "start")
+    setStart(ctx, line, movedStart(periodsOf(ctx, line), line.index, minute));
+  else setTemperature(ctx, line, { from: line.from, steps: stepsOf(line.y - y3) });
+}
+function setTemperature(ctx, line, { from, steps }) {
+  const limits = limitsOf(ctx.store.state);
+  const change = (period) => stepped({ ...period, temperature: from }, steps, limits);
+  edit2(ctx, line.room, (plans) => withPeriod(plans, line, change));
+}
+function releaseLine(ctx, { revert }) {
+  ctx.timers.cancel(HOLD);
+  const { line } = ctx.store.state.ui;
+  if (!line || line.grip === "hover") return;
+  if (revert && line.grip === "held" && line.kind === "start") setStart(ctx, line, line.from);
+  if (revert && line.grip === "held" && line.kind === "temp")
+    setTemperature(ctx, line, { from: line.from, steps: 0 });
+  ctx.store.updateUi({ line: null });
+}
+function keyLine(ctx, line, steps) {
+  if (line.kind === "temp") {
+    stepPeriod(ctx, line, steps);
+    return;
+  }
+  const periods = periodsOf(ctx, line);
+  if (line.index < 1 || !periods[line.index]) return;
+  const start = toMinute(periods[line.index].start);
+  setStart(ctx, line, movedStart(periods, line.index, start + steps * MINUTE_STEP));
+}
+
 // frontend/src/state/actions/index.js
 var SETTINGS_PATH = "/config/integrations/integration/weekheat";
 function chooseLayout(ctx, shell, layout) {
@@ -1490,7 +1604,17 @@ function bindActions(ctx, shell) {
     ...controlActions(ctx),
     ...planActions(ctx),
     ...periodActions(ctx),
+    ...lineActions(ctx),
     ...dayActions(ctx)
+  };
+}
+function lineActions(ctx) {
+  return {
+    hoverLine: (line) => hoverLine(ctx, line),
+    pressLine: (line, press) => pressLine(ctx, line, press),
+    moveLine: (to) => moveLine(ctx, to),
+    releaseLine: (options) => releaseLine(ctx, options),
+    keyLine: (line, steps) => keyLine(ctx, line, steps)
   };
 }
 function dayActions(ctx) {
@@ -1587,8 +1711,9 @@ function makeContext(store, gateway) {
 // frontend/src/state/store.js
 function emptyUi() {
   const rooms = { open: null, tab: {}, selected: {}, plan: {}, period: null, renaming: null };
+  const plans = { adding: null, line: null };
   const page = { day: null, dayPage: 0, arranging: false, editingWeek: false, confirming: null };
-  return { ...rooms, adding: null, layout: "dial", ...page };
+  return { ...rooms, ...plans, layout: "dial", ...page };
 }
 function emptyState() {
   return {
@@ -1810,6 +1935,8 @@ var de_default = {
   reload: "Neu laden",
   failed: "Weekheat kann gerade nicht gelesen werden; das Gezeigte ist vielleicht nicht aktuell.",
   heating: "Heizt",
+  line_start: "Zeitraum {number}: Beginn",
+  line_temp: "Zeitraum {number}: Temperatur",
   colder: "K\xE4lter",
   warmer: "W\xE4rmer",
   plan: "Plan",
@@ -1955,6 +2082,8 @@ var en_default = {
   reload: "Reload",
   failed: "Weekheat cannot be read right now; what is shown may be out of date.",
   heating: "Heating",
+  line_start: "Period {number}: start",
+  line_temp: "Period {number}: temperature",
   colder: "Colder",
   warmer: "Warmer",
   plan: "Plan",
@@ -2937,13 +3066,147 @@ function controlView(model, room, layout = "dial") {
   return b2`<div class="control">${shown}${switches(model, room)}</div>`;
 }
 
-// frontend/src/views/chart.js
-var RANGE = { low: 10, high: 26 };
-function barHeight(period) {
-  if (period.off) return 16;
-  const share = ((period.temperature ?? RANGE.low) - RANGE.low) / (RANGE.high - RANGE.low);
-  return 28 + 72 * Math.max(0, Math.min(1, share));
+// frontend/src/views/chart-lines.js
+var BUBBLE_EDGE = 6;
+function shownLine(model, chart) {
+  const { line } = model.state.ui;
+  return line && line.room === chart.plan.room && line.plan === chart.plan.plan ? line : null;
 }
+function placeOf(chart, index) {
+  const left = toMinute(chart.periods[index].start) / DAY_MINUTES * 100;
+  return { left, right: endOf(chart.periods, index) / DAY_MINUTES * 100 };
+}
+function valueText2(model, chart, line) {
+  const period = chart.periods[line.index];
+  if (line.kind === "start") return formatMinute(toMinute(period.start), model.format);
+  return formatTemp(period.temperature, model.format);
+}
+function valueRange(model, chart, line) {
+  const period = chart.periods[line.index];
+  if (line.kind === "start") return { now: toMinute(period.start), min: 0, max: DAY_MINUTES };
+  const limits = limitsOf(model.state);
+  return { now: period.temperature ?? limits.min_c, min: limits.min_c, max: limits.max_c };
+}
+function lookOf(shown, line) {
+  if (!shown || shown.kind !== line.kind || shown.index !== line.index) return "";
+  return shown.grip === "held" ? "held" : "hot";
+}
+function lineStyle(chart, line) {
+  const { left, right } = placeOf(chart, line.index);
+  if (line.kind === "start") return `left:${left}%`;
+  const bottom = barHeight(chart.periods[line.index]);
+  return `left:${left}%;width:${right - left}%;bottom:${bottom}%`;
+}
+function keyHandler2(model, ref) {
+  return (event) => {
+    if (!(event.key in KEY_STEPS)) return;
+    event.preventDefault();
+    model.actions.keyLine(ref, KEY_STEPS[event.key]);
+  };
+}
+function lineSlider(model, chart, line) {
+  const { actions, text } = model;
+  const ref = { ...chart.plan, ...line };
+  const key = keyHandler2(model, ref);
+  const words = line.kind === "start" ? text.line_start : text.line_temp;
+  const look = lookOf(shownLine(model, chart), line);
+  const { now, min, max } = valueRange(model, chart, line);
+  return b2`<div class="chart-line ${line.kind} ${look}" style=${lineStyle(chart, line)}
+    role="slider" tabindex="0" aria-label=${fill(words, { number: String(line.index + 1) })}
+    aria-valuenow=${now} aria-valuemin=${min} aria-valuemax=${max}
+    aria-valuetext=${valueText2(model, chart, line)} @keydown=${key}
+    @focus=${() => actions.hoverLine(ref)} @blur=${() => actions.hoverLine(null)}></div>`;
+}
+function bubble(model, chart, line) {
+  const { left, right } = placeOf(chart, line.index);
+  const middle2 = line.kind === "start" ? left : (left + right) / 2;
+  const across = Math.min(100 - BUBBLE_EDGE, Math.max(BUBBLE_EDGE, middle2));
+  const bottom = line.kind === "start" ? 100 : barHeight(chart.periods[line.index]);
+  return b2`<div class="chart-bubble" style="left:${across}%;bottom:${bottom}%">
+    ${valueText2(model, chart, line)}</div>`;
+}
+function chartLines(model, chart) {
+  const lines = chart.periods.flatMap((period, index) => {
+    const start = index > 0 ? [{ kind: (
+      /** @type {const} */
+      "start"
+    ), index }] : [];
+    return period.off ? start : [...start, { kind: (
+      /** @type {const} */
+      "temp"
+    ), index }];
+  });
+  const shown = shownLine(model, chart);
+  const valid = shown && chart.periods[shown.index] ? shown : null;
+  return b2`<div class="chart-lines">
+    ${lines.map((line) => lineSlider(model, chart, line))}
+    ${valid ? bubble(model, chart, valid) : A}</div>`;
+}
+function cursorOf(model, chart) {
+  return shownLine(model, chart)?.kind ?? "";
+}
+
+// frontend/src/views/chart-pointer.js
+function spotOf(event) {
+  const box = (
+    /** @type {Element} */
+    event.currentTarget.querySelector(".chart")
+  );
+  const { left, top, width, height } = (
+    /** @type {Element} */
+    box.getBoundingClientRect()
+  );
+  return { x: event.clientX - left, y: event.clientY - top, width, height };
+}
+function isGripped(model, chart) {
+  const { line } = model.state.ui;
+  return Boolean(line && line.grip !== "hover" && line.plan === chart.plan.plan);
+}
+function downHandler2(model, chart) {
+  return (event) => {
+    if (event.button > 0) return;
+    const spot = spotOf(event);
+    const touch = event.pointerType !== "mouse";
+    const line = lineAt(chart.periods, spot, touch ? REACH.touch : REACH.mouse);
+    if (!line) return;
+    if (!touch) event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    model.actions.pressLine({ ...chart.plan, ...line }, { x: spot.x, y: spot.y, touch });
+  };
+}
+function moveHandler(model, chart) {
+  return (event) => {
+    const spot = spotOf(event);
+    if (isGripped(model, chart)) {
+      const minute = spot.x / spot.width * DAY_MINUTES;
+      model.actions.moveLine({ x: spot.x, y: spot.y, minute });
+      return;
+    }
+    if (event.pointerType !== "mouse") return;
+    const line = lineAt(chart.periods, spot, REACH.mouse);
+    model.actions.hoverLine(line ? { ...chart.plan, ...line } : null);
+  };
+}
+function stillWhileHeld(model) {
+  return (event) => {
+    if (model.state.ui.line?.grip === "held") event.preventDefault();
+  };
+}
+function chartHandlers(model, chart) {
+  const { actions, state } = model;
+  const gripped = isGripped(model, chart);
+  return {
+    down: downHandler2(model, chart),
+    move: moveHandler(model, chart),
+    up: () => actions.releaseLine({ revert: false }),
+    cancel: () => actions.releaseLine({ revert: true }),
+    leave: () => state.ui.line?.grip === "hover" && actions.hoverLine(null),
+    touchMove: { handleEvent: stillWhileHeld(model), passive: false },
+    menu: (event) => gripped && event.preventDefault()
+  };
+}
+
+// frontend/src/views/chart.js
 function bar(model, period, width) {
   const value = period.off ? model.text.off : formatNumber(period.temperature ?? 0, model.format);
   const color = period.off ? "" : `background:${tempColor(period.temperature ?? 0)}`;
@@ -2957,7 +3220,7 @@ function periodName(model, period) {
 function segment(model, chart, index) {
   const period = chart.periods[index];
   const start = toMinute(period.start);
-  const end = toMinute(chart.periods[index + 1]?.start ?? "24:00");
+  const end = endOf(chart.periods, index);
   const width = (end - start) / DAY_MINUTES * 100;
   const on = chart.selected === index ? "on" : "";
   const classes = `chart-segment ${period.off ? "off" : ""} ${on}`;
@@ -2968,13 +3231,22 @@ function segment(model, chart, index) {
   return b2`<button class=${classes} style=${style} aria-label=${periodName(model, period)}
     @click=${edit3}>${inside}</button>`;
 }
-function chartView(model, chart) {
-  const now = chart.now == null ? A : b2`<div class="chart-now"
-    style="left:${chart.now / DAY_MINUTES * 100}%"></div>`;
-  const ticks = [0, 6, 12, 18, 24].map((hour) => b2`<span>${hour}</span>`);
+function bars(model, chart) {
+  const now = chart.now == null ? A : b2`<div class="chart-now" style="left:${chart.now / DAY_MINUTES * 100}%"></div>`;
   return b2`<div class="chart" aria-hidden=${chart.editable ? "false" : "true"}>
-      ${chart.periods.map((_2, i7) => segment(model, chart, i7))}${now}</div>
-    <div class="chart-ticks" aria-hidden="true">${ticks}</div>`;
+    ${chart.periods.map((_2, i7) => segment(model, chart, i7))}${now}</div>`;
+}
+function editableChart(model, chart) {
+  const on = chartHandlers(model, chart);
+  return b2`<div class="chart-box editable ${cursorOf(model, chart)}"
+    @pointerdown=${on.down} @pointermove=${on.move} @pointerup=${on.up}
+    @pointercancel=${on.cancel} @pointerleave=${on.leave} @touchmove=${on.touchMove}
+    @contextmenu=${on.menu}>${bars(model, chart)}${chartLines(model, chart)}</div>`;
+}
+function chartView(model, chart) {
+  const ticks = [0, 6, 12, 18, 24].map((hour) => b2`<span>${hour}</span>`);
+  const shown = chart.editable ? editableChart(model, chart) : b2`<div class="chart-box">${bars(model, chart)}</div>`;
+  return b2`${shown}<div class="chart-ticks" aria-hidden="true">${ticks}</div>`;
 }
 
 // frontend/src/views/plan-form.js
@@ -3444,6 +3716,90 @@ var BASE_STYLES = i`
   :where(button):focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
+  }
+`;
+
+// frontend/src/views/chart-styles.js
+var CHART_STYLES = i`
+  .chart-box {
+    position: relative;
+  }
+  .chart-box.editable {
+    margin-top: 30px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .chart-box.start,
+  .chart-box.start .chart-segment {
+    cursor: ew-resize;
+  }
+  .chart-box.temp,
+  .chart-box.temp .chart-segment {
+    cursor: ns-resize;
+  }
+  .chart-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .chart-line {
+    position: absolute;
+    outline: none;
+  }
+  .chart-line.start {
+    top: 0;
+    bottom: 0;
+    width: 0;
+  }
+  .chart-line.temp {
+    height: 0;
+  }
+  .chart-line.hot::after,
+  .chart-line.held::after,
+  .chart-line:focus-visible::after {
+    content: '';
+    position: absolute;
+    background: var(--primary-text-color);
+    border-radius: 2px;
+  }
+  .chart-line.start::after {
+    top: 0;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+  }
+  .chart-line.temp::after {
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 2px;
+  }
+  .chart-line.start.held::after {
+    top: -4px;
+    bottom: -4px;
+    left: -2px;
+    width: 4px;
+  }
+  .chart-line.temp.held::after {
+    top: -2px;
+    height: 4px;
+  }
+  .chart-line.held::after,
+  .chart-line:focus-visible::after {
+    box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+  }
+  .chart-bubble {
+    position: absolute;
+    transform: translate(-50%, -8px);
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
+    font-size: 0.8em;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   }
 `;
 
@@ -4338,7 +4694,14 @@ var PAGE_STYLES = i`
     font-size: 0.9em;
   }
 `;
-var STYLES = [BASE_STYLES, PAGE_STYLES, CONTROL_STYLES, SLIDER_STYLES, PLAN_STYLES];
+var STYLES = [
+  BASE_STYLES,
+  PAGE_STYLES,
+  CONTROL_STYLES,
+  SLIDER_STYLES,
+  PLAN_STYLES,
+  CHART_STYLES
+];
 
 // frontend/src/api/navigate.js
 function navigate(path) {

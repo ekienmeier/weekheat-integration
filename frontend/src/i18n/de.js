@@ -30,6 +30,8 @@ export default {
   reload: 'Neu laden',
   failed: 'Weekheat kann gerade nicht gelesen werden; das Gezeigte ist vielleicht nicht aktuell.',
   heating: 'Heizt',
+  line_start: 'Zeitraum {number}: Beginn',
+  line_temp: 'Zeitraum {number}: Temperatur',
   colder: 'Kälter',
   warmer: 'Wärmer',
   plan: 'Plan',

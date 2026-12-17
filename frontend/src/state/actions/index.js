@@ -5,6 +5,7 @@ import { editDay, saveDay, toggleDay } from './days.js';
 import { editWeek, saveWeek, toggleWeek } from './week.js';
 import { moveRoom, toggleArranging } from './order.js';
 import { dragTo, endDrag, setTarget, stepTarget, WRITE_DELAY } from './control.js';
+import { hoverLine, keyLine, moveLine, pressLine, releaseLine } from './lines.js';
 import { addPeriod, deletePeriod, setName, setOff, setStart, stepPeriod } from './periods.js';
 import {
   addPlan,
@@ -66,7 +67,23 @@ export function bindActions(ctx, shell) {
     ...controlActions(ctx),
     ...planActions(ctx),
     ...periodActions(ctx),
+    ...lineActions(ctx),
     ...dayActions(ctx),
+  };
+}
+
+/**
+ * The day chart's line actions of a context (decisions.md, round 22).
+ * @param {import('../context.js').Context} ctx
+ * @returns {import('../view-model.js').LineActions}
+ */
+function lineActions(ctx) {
+  return {
+    hoverLine: (line) => hoverLine(ctx, line),
+    pressLine: (line, press) => pressLine(ctx, line, press),
+    moveLine: (to) => moveLine(ctx, to),
+    releaseLine: (options) => releaseLine(ctx, options),
+    keyLine: (line, steps) => keyLine(ctx, line, steps),
   };
 }
 
