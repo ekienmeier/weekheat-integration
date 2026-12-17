@@ -767,6 +767,15 @@ The owner found that a dragged top edge lagged behind the mouse: with 10 px of w
    limits, 5–30 °C (was 10–26), so every temperature can be pointed at; a step is about 2.3 px.
    The room card's and a user's chart stay as they were.
 
+## 2026-12-17: The week's fields in two columns (round 24)
+
+The owner found the room's *Woche* uneven: the day types in one column, the own weekdays in three.
+Mock-ups of two and three columns; two chosen ("tidy and calm").
+
+1. **Both sections of a room's *Woche* use two columns** (one on a narrow screen), the label beside
+   the field, all labels one width, so the fields line up under each other. The home's week editor
+   shares the weekdays' styles and shows them in two columns too.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

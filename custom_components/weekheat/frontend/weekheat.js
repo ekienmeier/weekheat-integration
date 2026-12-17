@@ -4251,32 +4251,29 @@ var PLAN_STYLES = i`
     height: 32px;
     font-size: 1.1em;
   }
-  .week {
+  /* Two columns, one on a narrow screen; labels of one width, so the fields line up (round 24). */
+  .week,
+  .week-types {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 6px 10px;
+    grid-template-columns: repeat(auto-fit, minmax(max(260px, calc(50% - 7px)), 1fr));
+    gap: 6px 14px;
     margin: 8px 0;
   }
   .week-day,
   .week-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 6.2em minmax(0, 1fr);
     align-items: center;
     gap: 6px;
   }
-  .week-day span {
-    width: 2.4em;
-    flex: none;
-  }
-  .week-day select {
-    flex: 1;
+  .week-day select,
+  .week-row select {
+    width: 100%;
     min-width: 0;
   }
   .week-day.own span {
     font-weight: 600;
     color: var(--primary-color);
-  }
-  .week-types {
-    margin: 4px 0 12px;
   }
   .small-head {
     font-size: 0.95em;
@@ -4334,10 +4331,6 @@ var PLAN_STYLES = i`
   }
   .keyword-add input {
     width: 10em;
-  }
-  .week-row {
-    justify-content: space-between;
-    margin: 8px 0 4px;
   }
   .actions {
     display: flex;
