@@ -3,7 +3,7 @@
 // pointer, focused or held, with a bubble showing its value.
 
 import { html, nothing } from 'lit';
-import { barHeight, endOf } from '../domain/chart-lines.js';
+import { barHeight, EDIT_RANGE, endOf } from '../domain/chart-lines.js';
 import { formatMinute, formatTemp } from '../domain/format.js';
 import { DAY_MINUTES, toMinute } from '../domain/time.js';
 import { fill } from '../i18n/text.js';
@@ -87,7 +87,7 @@ function lookOf(shown, line) {
 function lineStyle(chart, line) {
   const { left, right } = placeOf(chart, line.index);
   if (line.kind === 'start') return `left:${left}%`;
-  const bottom = barHeight(chart.periods[line.index]);
+  const bottom = barHeight(chart.periods[line.index], EDIT_RANGE);
   return `left:${left}%;width:${right - left}%;bottom:${bottom}%`;
 }
 
@@ -137,7 +137,7 @@ function bubble(model, chart, line) {
   const { left, right } = placeOf(chart, line.index);
   const middle = line.kind === 'start' ? left : (left + right) / 2;
   const across = Math.min(100 - BUBBLE_EDGE, Math.max(BUBBLE_EDGE, middle));
-  const bottom = line.kind === 'start' ? 100 : barHeight(chart.periods[line.index]);
+  const bottom = line.kind === 'start' ? 100 : barHeight(chart.periods[line.index], EDIT_RANGE);
   return html`<div class="chart-bubble" style="left:${across}%;bottom:${bottom}%">
     ${valueText(model, chart, line)}</div>`;
 }

@@ -42,6 +42,8 @@
  * @property {number} from the start (minutes) or temperature (°C) when it was pressed
  * @property {number} x where it was pressed, in px from the chart's left
  * @property {number} y where it was pressed, in px from the chart's top
+ * @property {number} offset how far from the line it was pressed, in px (across for a start, down
+ *   for a temperature)
  */
 
 /**

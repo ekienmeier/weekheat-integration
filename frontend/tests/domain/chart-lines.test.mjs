@@ -4,11 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   barHeight,
+  CHART_RANGE,
+  EDIT_RANGE,
   endOf,
   lineAt,
+  minuteAt,
   movedStart,
   REACH,
-  stepsOf,
+  tempAt,
+  topOf,
 } from '../../src/domain/chart-lines.js';
 
 /** A plan like the example's Werktag. */
@@ -21,20 +25,23 @@ const PERIODS = [
 ];
 
 /**
- * A spot on a chart one pixel per minute wide and 100 px high.
+ * A spot on a chart one pixel per minute wide and 100 px high, of the room card's range.
  * @param {number} x
  * @param {number} y
+ * @param {import('../../src/domain/chart-lines.js').Range} range
  * @returns {import('../../src/domain/chart-lines.js').Spot}
  */
-function at(x, y) {
-  return { x, y, width: 1440, height: 100 };
+function at(x, y, range = CHART_RANGE) {
+  return { x, y, width: 1440, height: 100, range };
 }
 
-test('a bar is low for Off and between 28 and 100 % by temperature', () => {
-  assert.equal(barHeight({ start: '00:00', off: true }), 16);
-  assert.equal(barHeight({ start: '00:00', temperature: 10 }), 28);
-  assert.equal(barHeight({ start: '00:00', temperature: 21 }), 77.5);
-  assert.equal(barHeight({ start: '00:00', temperature: 40 }), 100);
+test('a bar is low for Off and between 28 and 100 % by temperature in its range', () => {
+  assert.equal(barHeight({ start: '00:00', off: true }, CHART_RANGE), 16);
+  assert.equal(barHeight({ start: '00:00', temperature: 10 }, CHART_RANGE), 28);
+  assert.equal(barHeight({ start: '00:00', temperature: 21 }, CHART_RANGE), 77.5);
+  assert.equal(barHeight({ start: '00:00', temperature: 40 }, CHART_RANGE), 100);
+  assert.equal(barHeight({ start: '00:00', temperature: 5 }, EDIT_RANGE), 28);
+  assert.equal(barHeight({ start: '00:00', temperature: 30 }, EDIT_RANGE), 100);
   assert.equal(endOf(PERIODS, 1), 420);
   assert.equal(endOf(PERIODS, 4), 1440);
 });
@@ -63,9 +70,10 @@ test('a start moves in quarter hours, a quarter hour inside its neighbours', () 
   assert.equal(movedStart(tight, 1, 30), 10);
 });
 
-test('the pointer’s way gives the temperature steps, 10 px each', () => {
-  assert.equal(stepsOf(25), 3);
-  assert.equal(stepsOf(14), 1);
-  assert.equal(stepsOf(-14), -1);
-  assert.equal(stepsOf(4), 0);
+test('a spot gives the temperature at its height and the minute across, unrounded', () => {
+  const top = topOf({ start: '00:00', temperature: 22.5 }, at(0, 0, EDIT_RANGE));
+  assert.ok(Math.abs(top - 21.6) < 1e-9);
+  assert.ok(Math.abs(tempAt(at(0, 21.6, EDIT_RANGE)) - 22.5) < 1e-9);
+  assert.ok(Math.abs(tempAt(at(0, 72, EDIT_RANGE)) - 5) < 1e-9);
+  assert.equal(minuteAt(at(495, 0)), 495);
 });

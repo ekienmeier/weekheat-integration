@@ -2,7 +2,8 @@
 // pressing it (by touch it waits for a short hold, and a move before that lets it go), moving it
 // into the room's draft, letting go, and the arrow keys.
 
-import { movedStart, MINUTE_STEP, stepsOf } from '../../domain/chart-lines.js';
+import { minuteAt, movedStart, MINUTE_STEP, tempAt, topOf } from '../../domain/chart-lines.js';
+import { DAY_MINUTES } from '../../domain/time.js';
 import { stepped, withPeriod } from '../../domain/plan-edit.js';
 import { toMinute } from '../../domain/time.js';
 import { limitsOf, plansOf } from '../drafts.js';
@@ -22,10 +23,11 @@ import { edit } from './plans.js';
  * @property {number} index the period's
  */
 
+/** @typedef {import('../../domain/chart-lines.js').Spot} Spot */
+
 /**
- * @typedef {object} Press Where a line was pressed, in px from the chart's top left.
- * @property {number} x
- * @property {number} y
+ * @typedef {object} Press Where a line was pressed.
+ * @property {Spot} spot the pointer in the chart
  * @property {boolean} touch whether by touch, which waits for the hold
  */
 
@@ -61,7 +63,9 @@ export function hoverLine(ctx, line) {
   if (shown && shown.grip !== 'hover') return;
   if (!line && !shown) return;
   if (line && shown && sameLine(line, shown)) return;
-  const grip = line ? { ...line, grip: /** @type {const} */ ('hover'), from: 0, x: 0, y: 0 } : null;
+  const grip = line
+    ? { ...line, grip: /** @type {const} */ ('hover'), from: 0, x: 0, y: 0, offset: 0 }
+    : null;
   ctx.store.updateUi({ line: grip });
 }
 
@@ -81,11 +85,15 @@ function sameLine(a, b) {
  * @param {LineRef} line
  * @param {Press} press
  */
-export function pressLine(ctx, line, { x, y, touch }) {
+export function pressLine(ctx, line, { spot, touch }) {
   const period = periodsOf(ctx, line)[line.index];
   if (!period) return;
-  const from = line.kind === 'start' ? toMinute(period.start) : (period.temperature ?? 0);
-  ctx.store.updateUi({ line: { ...line, grip: 'pressed', from, x, y } });
+  const start = line.kind === 'start';
+  const from = start ? toMinute(period.start) : (period.temperature ?? 0);
+  const at = start ? (from / DAY_MINUTES) * spot.width : topOf(period, spot);
+  const offset = (start ? spot.x : spot.y) - at;
+  const grip = { ...line, grip: /** @type {const} */ ('pressed'), from, x: spot.x, y: spot.y };
+  ctx.store.updateUi({ line: { ...grip, offset } });
   if (touch) ctx.timers.later(HOLD, () => holdLine(ctx), HOLD_MS);
   else holdLine(ctx);
 }
@@ -100,23 +108,29 @@ export function holdLine(ctx) {
 }
 
 /**
- * The pointer moved, in px from the chart's top left; `minute` is the time under it. A held line
- * follows; a pressed one that moved too far before the hold is let go (the page scrolls).
+ * The pointer moved. A held line follows it, as far from it as it was pressed (the line does not
+ * jump to the pointer); a pressed one that moved too far before the hold is let go (the page
+ * scrolls).
  * @param {Context} ctx
- * @param {{x: number, y: number, minute: number}} to
+ * @param {Spot} spot
  */
-export function moveLine(ctx, { x, y, minute }) {
+export function moveLine(ctx, spot) {
   const { line } = ctx.store.state.ui;
-  if (line?.grip === 'pressed' && Math.hypot(x - line.x, y - line.y) > SLOP_PX)
+  if (line?.grip === 'pressed' && Math.hypot(spot.x - line.x, spot.y - line.y) > SLOP_PX)
     releaseLine(ctx, { revert: false });
   if (line?.grip !== 'held') return;
-  if (line.kind === 'start')
-    setStart(ctx, line, movedStart(periodsOf(ctx, line), line.index, minute));
-  else setTemperature(ctx, line, { from: line.from, steps: stepsOf(line.y - y) });
+  if (line.kind === 'temp') {
+    const to = tempAt({ ...spot, y: spot.y - line.offset });
+    setTemperature(ctx, line, { from: to, steps: 0 });
+    return;
+  }
+  const minute = minuteAt({ ...spot, x: spot.x - line.offset });
+  setStart(ctx, line, movedStart(periodsOf(ctx, line), line.index, minute));
 }
 
 /**
- * Set a period's temperature some steps from another.
+ * Set a period's temperature some steps from another, rounded to the plan step and kept within
+ * the limits.
  * @param {Context} ctx
  * @param {LineRef} line
  * @param {{from: number, steps: number}} change the temperature in °C, and the steps from it

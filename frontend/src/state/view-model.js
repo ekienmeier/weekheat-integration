@@ -25,7 +25,7 @@ import { VERSION } from '../version.js';
  * @property {(line: LineRef | null) => void} hoverLine show a line under the pointer or focus
  * @property {(line: LineRef, press: import('./actions/lines.js').Press) => void} pressLine press
  *   a line (a touch holds it after a moment)
- * @property {(to: {x: number, y: number, minute: number}) => void} moveLine the pointer moved
+ * @property {(spot: import('../domain/chart-lines.js').Spot) => void} moveLine the pointer moved
  * @property {(options: {revert: boolean}) => void} releaseLine let go of the line
  * @property {(line: LineRef, steps: number) => void} keyLine move a line with the keyboard
  */

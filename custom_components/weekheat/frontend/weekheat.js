@@ -1328,13 +1328,25 @@ async function moveRoom(ctx, id, places) {
 
 // frontend/src/domain/chart-lines.js
 var CHART_RANGE = { low: 10, high: 26 };
+var EDIT_RANGE = { low: 5, high: 30 };
 var MINUTE_STEP = 15;
-var PX_PER_STEP = 10;
 var REACH = { mouse: 6, touch: 12 };
-function barHeight(period) {
-  if (period.off) return 16;
-  const share = ((period.temperature ?? CHART_RANGE.low) - CHART_RANGE.low) / (CHART_RANGE.high - CHART_RANGE.low);
-  return 28 + 72 * Math.max(0, Math.min(1, share));
+var HEIGHT = { off: 16, low: 28, high: 100 };
+function barHeight(period, range) {
+  if (period.off) return HEIGHT.off;
+  const share = ((period.temperature ?? range.low) - range.low) / (range.high - range.low);
+  return HEIGHT.low + (HEIGHT.high - HEIGHT.low) * Math.max(0, Math.min(1, share));
+}
+function topOf(period, spot) {
+  return spot.height * (1 - barHeight(period, spot.range) / 100);
+}
+function tempAt(spot) {
+  const height = (1 - spot.y / spot.height) * 100;
+  const share = (height - HEIGHT.low) / (HEIGHT.high - HEIGHT.low);
+  return spot.range.low + share * (spot.range.high - spot.range.low);
+}
+function minuteAt(spot) {
+  return spot.x / spot.width * DAY_MINUTES;
 }
 function endOf(periods, index) {
   const next = periods[index + 1];
@@ -1347,8 +1359,8 @@ function linesNear(periods, index, spot) {
   const found = [];
   if (index > 0) found.push({ line: { kind: "start", index }, distance: Math.abs(spot.x - left) });
   if (!periods[index].off && spot.x >= left && spot.x <= right) {
-    const top = spot.height * (1 - barHeight(periods[index]) / 100);
-    found.push({ line: { kind: "temp", index }, distance: Math.abs(spot.y - top) });
+    const distance = Math.abs(spot.y - topOf(periods[index], spot));
+    found.push({ line: { kind: "temp", index }, distance });
   }
   return (
     /** @type {{line: Line, distance: number}[]} */
@@ -1365,9 +1377,6 @@ function movedStart(periods, index, minute) {
   if (low > high) return toMinute(periods[index].start);
   const snapped2 = Math.round(minute / MINUTE_STEP) * MINUTE_STEP;
   return Math.min(high, Math.max(low, snapped2));
-}
-function stepsOf(up) {
-  return Math.round(up / PX_PER_STEP);
 }
 
 // frontend/src/state/drafts.js
@@ -1536,17 +1545,24 @@ function hoverLine(ctx, line) {
   const grip = line ? { ...line, grip: (
     /** @type {const} */
     "hover"
-  ), from: 0, x: 0, y: 0 } : null;
+  ), from: 0, x: 0, y: 0, offset: 0 } : null;
   ctx.store.updateUi({ line: grip });
 }
 function sameLine(a3, b3) {
   return a3.room === b3.room && a3.plan === b3.plan && a3.kind === b3.kind && a3.index === b3.index;
 }
-function pressLine(ctx, line, { x: x2, y: y3, touch }) {
+function pressLine(ctx, line, { spot, touch }) {
   const period = periodsOf(ctx, line)[line.index];
   if (!period) return;
-  const from = line.kind === "start" ? toMinute(period.start) : period.temperature ?? 0;
-  ctx.store.updateUi({ line: { ...line, grip: "pressed", from, x: x2, y: y3 } });
+  const start = line.kind === "start";
+  const from = start ? toMinute(period.start) : period.temperature ?? 0;
+  const at2 = start ? from / DAY_MINUTES * spot.width : topOf(period, spot);
+  const offset = (start ? spot.x : spot.y) - at2;
+  const grip = { ...line, grip: (
+    /** @type {const} */
+    "pressed"
+  ), from, x: spot.x, y: spot.y };
+  ctx.store.updateUi({ line: { ...grip, offset } });
   if (touch) ctx.timers.later(HOLD, () => holdLine(ctx), HOLD_MS2);
   else holdLine(ctx);
 }
@@ -1554,14 +1570,18 @@ function holdLine(ctx) {
   const { line } = ctx.store.state.ui;
   if (line?.grip === "pressed") ctx.store.updateUi({ line: { ...line, grip: "held" } });
 }
-function moveLine(ctx, { x: x2, y: y3, minute }) {
+function moveLine(ctx, spot) {
   const { line } = ctx.store.state.ui;
-  if (line?.grip === "pressed" && Math.hypot(x2 - line.x, y3 - line.y) > SLOP_PX)
+  if (line?.grip === "pressed" && Math.hypot(spot.x - line.x, spot.y - line.y) > SLOP_PX)
     releaseLine(ctx, { revert: false });
   if (line?.grip !== "held") return;
-  if (line.kind === "start")
-    setStart(ctx, line, movedStart(periodsOf(ctx, line), line.index, minute));
-  else setTemperature(ctx, line, { from: line.from, steps: stepsOf(line.y - y3) });
+  if (line.kind === "temp") {
+    const to = tempAt({ ...spot, y: spot.y - line.offset });
+    setTemperature(ctx, line, { from: to, steps: 0 });
+    return;
+  }
+  const minute = minuteAt({ ...spot, x: spot.x - line.offset });
+  setStart(ctx, line, movedStart(periodsOf(ctx, line), line.index, minute));
 }
 function setTemperature(ctx, line, { from, steps }) {
   const limits = limitsOf(ctx.store.state);
@@ -3094,7 +3114,7 @@ function lookOf(shown, line) {
 function lineStyle(chart, line) {
   const { left, right } = placeOf(chart, line.index);
   if (line.kind === "start") return `left:${left}%`;
-  const bottom = barHeight(chart.periods[line.index]);
+  const bottom = barHeight(chart.periods[line.index], EDIT_RANGE);
   return `left:${left}%;width:${right - left}%;bottom:${bottom}%`;
 }
 function keyHandler2(model, ref) {
@@ -3121,7 +3141,7 @@ function bubble(model, chart, line) {
   const { left, right } = placeOf(chart, line.index);
   const middle2 = line.kind === "start" ? left : (left + right) / 2;
   const across = Math.min(100 - BUBBLE_EDGE, Math.max(BUBBLE_EDGE, middle2));
-  const bottom = line.kind === "start" ? 100 : barHeight(chart.periods[line.index]);
+  const bottom = line.kind === "start" ? 100 : barHeight(chart.periods[line.index], EDIT_RANGE);
   return b2`<div class="chart-bubble" style="left:${across}%;bottom:${bottom}%">
     ${valueText2(model, chart, line)}</div>`;
 }
@@ -3156,7 +3176,7 @@ function spotOf(event) {
     /** @type {Element} */
     box.getBoundingClientRect()
   );
-  return { x: event.clientX - left, y: event.clientY - top, width, height };
+  return { x: event.clientX - left, y: event.clientY - top, width, height, range: EDIT_RANGE };
 }
 function isGripped(model, chart) {
   const { line } = model.state.ui;
@@ -3171,15 +3191,14 @@ function downHandler2(model, chart) {
     if (!line) return;
     if (!touch) event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    model.actions.pressLine({ ...chart.plan, ...line }, { x: spot.x, y: spot.y, touch });
+    model.actions.pressLine({ ...chart.plan, ...line }, { spot, touch });
   };
 }
 function moveHandler(model, chart) {
   return (event) => {
     const spot = spotOf(event);
     if (isGripped(model, chart)) {
-      const minute = spot.x / spot.width * DAY_MINUTES;
-      model.actions.moveLine({ x: spot.x, y: spot.y, minute });
+      model.actions.moveLine(spot);
       return;
     }
     if (event.pointerType !== "mouse") return;
@@ -3207,10 +3226,11 @@ function chartHandlers(model, chart) {
 }
 
 // frontend/src/views/chart.js
-function bar(model, period, width) {
+function bar(model, chart, { period, width }) {
   const value = period.off ? model.text.off : formatNumber(period.temperature ?? 0, model.format);
   const color = period.off ? "" : `background:${tempColor(period.temperature ?? 0)}`;
-  const style = `height:${barHeight(period)}%;${color}`;
+  const range = chart.editable ? EDIT_RANGE : CHART_RANGE;
+  const style = `height:${barHeight(period, range)}%;${color}`;
   return b2`<div class="chart-bar" style=${style}>${width > 6 ? value : ""}</div>`;
 }
 function periodName(model, period) {
@@ -3225,7 +3245,7 @@ function segment(model, chart, index) {
   const on = chart.selected === index ? "on" : "";
   const classes = `chart-segment ${period.off ? "off" : ""} ${on}`;
   const style = `left:${start / DAY_MINUTES * 100}%;width:${width}%`;
-  const inside = bar(model, period, width);
+  const inside = bar(model, chart, { period, width });
   if (!chart.editable) return b2`<div class=${classes} style=${style}>${inside}</div>`;
   const edit3 = () => model.actions.togglePeriod({ ...chart.plan, index });
   return b2`<button class=${classes} style=${style} aria-label=${periodName(model, period)}
@@ -3729,6 +3749,9 @@ var CHART_STYLES = i`
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+  .chart-box.editable .chart {
+    height: 160px;
   }
   .chart-box.start,
   .chart-box.start .chart-segment {

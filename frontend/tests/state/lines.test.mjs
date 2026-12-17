@@ -2,6 +2,7 @@
 // draft (decisions.md, round 22) (T7).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EDIT_RANGE } from '../../src/domain/chart-lines.js';
 import { bindActions } from '../../src/state/actions/index.js';
 import { HOLD_MS } from '../../src/state/actions/lines.js';
 import { isDirty, plansOf } from '../../src/state/drafts.js';
@@ -13,6 +14,16 @@ const WORKING = SNAPSHOT.rooms[0].plans.plans[0];
 /** The start of its 07:00 period, and the temperature of its 06:00 one. */
 const START = { room: 'bad', plan: WORKING.id, kind: /** @type {const} */ ('start'), index: 2 };
 const TEMP = { room: 'bad', plan: WORKING.id, kind: /** @type {const} */ ('temp'), index: 1 };
+
+/**
+ * A spot on an editable chart one pixel per minute wide and 100 px high.
+ * @param {number} x
+ * @param {number} y
+ * @returns {import('../../src/domain/chart-lines.js').Spot}
+ */
+function at(x, y) {
+  return { x, y, width: 1440, height: 100, range: EDIT_RANGE };
+}
 
 /**
  * Bound actions on the example snapshot.
@@ -35,13 +46,13 @@ function periodIn(ctx, index) {
   return /** @type {import('../../src/api/messages.js').PlanJson} */ (plan).periods[index];
 }
 
-test('a mouse holds a start at once; it follows in quarter hours into the draft', () => {
+test('a mouse holds a start at once; it follows, without a jump, in quarter hours', () => {
   const { ctx, actions } = setUp();
-  actions.pressLine(START, { x: 140, y: 50, touch: false });
+  actions.pressLine(START, { spot: at(425, 50), touch: false });
   assert.equal(ctx.store.state.ui.line?.grip, 'held');
-  actions.moveLine({ x: 166, y: 70, minute: 500 });
+  actions.moveLine(at(500, 70));
   assert.equal(periodIn(ctx, 2).start, '08:15');
-  actions.moveLine({ x: 0, y: 70, minute: 0 });
+  actions.moveLine(at(0, 70));
   assert.equal(periodIn(ctx, 2).start, '06:15');
   actions.releaseLine({ revert: false });
   assert.equal(ctx.store.state.ui.line, null);
@@ -51,8 +62,8 @@ test('a mouse holds a start at once; it follows in quarter hours into the draft'
 test('a touch holds after a moment; a small move before that keeps it', (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const { ctx, actions } = setUp();
-  actions.pressLine(START, { x: 140, y: 50, touch: true });
-  actions.moveLine({ x: 143, y: 52, minute: 500 });
+  actions.pressLine(START, { spot: at(425, 50), touch: true });
+  actions.moveLine(at(428, 52));
   assert.equal(ctx.store.state.ui.line?.grip, 'pressed');
   assert.equal(periodIn(ctx, 2).start, '07:00');
   context.mock.timers.tick(HOLD_MS);
@@ -62,24 +73,24 @@ test('a touch holds after a moment; a small move before that keeps it', (context
 test('a touch that moves before the hold lets the line go: the page scrolls', (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const { ctx, actions } = setUp();
-  actions.pressLine(START, { x: 140, y: 50, touch: true });
-  actions.moveLine({ x: 140, y: 80, minute: 420 });
+  actions.pressLine(START, { spot: at(425, 50), touch: true });
+  actions.moveLine(at(425, 80));
   assert.equal(ctx.store.state.ui.line, null);
   context.mock.timers.tick(HOLD_MS);
   assert.equal(ctx.store.state.ui.line, null);
 });
 
-test('a top edge moves a step per 10 px within the limits; a cancel puts it back', () => {
+test('a top edge follows the pointer in steps within the limits; a cancel puts it back', () => {
   const { ctx, actions } = setUp();
-  actions.pressLine(TEMP, { x: 40, y: 50, touch: false });
-  actions.moveLine({ x: 40, y: 25, minute: 0 });
+  actions.pressLine(TEMP, { spot: at(400, 30), touch: false });
+  actions.moveLine(at(400, 25.7));
   assert.equal(periodIn(ctx, 1).temperature, 22.5);
-  actions.moveLine({ x: 40, y: -1000, minute: 0 });
+  actions.moveLine(at(400, -1000));
   assert.equal(periodIn(ctx, 1).temperature, 30);
   actions.releaseLine({ revert: true });
   assert.equal(periodIn(ctx, 1).temperature, 21);
-  actions.pressLine(START, { x: 140, y: 50, touch: false });
-  actions.moveLine({ x: 166, y: 70, minute: 500 });
+  actions.pressLine(START, { spot: at(425, 50), touch: false });
+  actions.moveLine(at(500, 70));
   actions.releaseLine({ revert: true });
   assert.equal(periodIn(ctx, 2).start, '07:00');
 });
@@ -100,10 +111,10 @@ test('hovering shows a line, once; letting go of a hovered line keeps it', () =>
 test('a hover does not replace a pressed line; a period that is gone is not pressed', () => {
   const { ctx, actions } = setUp();
   actions.hoverLine(null);
-  actions.pressLine(TEMP, { x: 0, y: 0, touch: false });
+  actions.pressLine(TEMP, { spot: at(0, 0), touch: false });
   actions.hoverLine(START);
   assert.equal(ctx.store.state.ui.line?.kind, 'temp');
-  actions.pressLine({ ...TEMP, index: 40 }, { x: 0, y: 0, touch: false });
+  actions.pressLine({ ...TEMP, index: 40 }, { spot: at(0, 0), touch: false });
   assert.equal(ctx.store.state.ui.line?.index, 1);
 });
 

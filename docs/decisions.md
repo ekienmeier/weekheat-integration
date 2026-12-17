@@ -755,6 +755,18 @@ The owner's idea, with a mock-up of five states; 1–3 and 5 accepted, 4 left ou
 6. **The keyboard:** each line is a slider (arrow keys one step, Page Up and Down four).
 7. Every change goes into the draft; *Speichern* saves it, *Verwerfen* throws it away.
 
+## 2026-12-17: The temperature line follows the pointer (round 23)
+
+The owner found that a dragged top edge lagged behind the mouse: with 10 px of way per step
+(round 22, point 4) it moved about 2 px per 10 px. Option 1 of three chosen.
+
+1. **A dragged line follows the pointer**, the top edge as the border already did: the
+   temperature is the one at the pointer's height, rounded to the plan step. A line keeps the
+   distance it was grabbed at, so it does not jump to the pointer.
+2. **An administrator's chart on the page is 160 px high** (was 88) and its scale is the plan
+   limits, 5–30 °C (was 10–26), so every temperature can be pointed at; a step is about 2.3 px.
+   The room card's and a user's chart stay as they were.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today

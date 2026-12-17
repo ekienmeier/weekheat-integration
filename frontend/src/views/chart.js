@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit';
 import { formatMinute, formatNumber, formatTemp, tempColor } from '../domain/format.js';
-import { barHeight, endOf } from '../domain/chart-lines.js';
+import { barHeight, CHART_RANGE, EDIT_RANGE, endOf } from '../domain/chart-lines.js';
 import { DAY_MINUTES, toMinute } from '../domain/time.js';
 import { chartLines, cursorOf } from './chart-lines.js';
 import { chartHandlers } from './chart-pointer.js';
@@ -22,16 +22,18 @@ import { chartHandlers } from './chart-pointer.js';
  */
 
 /**
- * A period's bar, coloured by its temperature, with the temperature when it is wide enough.
+ * A period's bar, coloured by its temperature, with the temperature when it is wide enough; an
+ * editable chart is taller and shows the plan limits (round 23).
  * @param {ViewModel} model
- * @param {PeriodJson} period
- * @param {number} width in percent of the day
+ * @param {Chart} chart
+ * @param {{period: PeriodJson, width: number}} shown the period and its width in percent
  * @returns {unknown}
  */
-function bar(model, period, width) {
+function bar(model, chart, { period, width }) {
   const value = period.off ? model.text.off : formatNumber(period.temperature ?? 0, model.format);
   const color = period.off ? '' : `background:${tempColor(period.temperature ?? 0)}`;
-  const style = `height:${barHeight(period)}%;${color}`;
+  const range = chart.editable ? EDIT_RANGE : CHART_RANGE;
+  const style = `height:${barHeight(period, range)}%;${color}`;
   return html`<div class="chart-bar" style=${style}>${width > 6 ? value : ''}</div>`;
 }
 
@@ -61,7 +63,7 @@ function segment(model, chart, index) {
   const on = chart.selected === index ? 'on' : '';
   const classes = `chart-segment ${period.off ? 'off' : ''} ${on}`;
   const style = `left:${(start / DAY_MINUTES) * 100}%;width:${width}%`;
-  const inside = bar(model, period, width);
+  const inside = bar(model, chart, { period, width });
   if (!chart.editable) return html`<div class=${classes} style=${style}>${inside}</div>`;
   const edit = () => model.actions.togglePeriod({ ...chart.plan, index });
   return html`<button class=${classes} style=${style} aria-label=${periodName(model, period)}

@@ -406,8 +406,9 @@ As built (round 22): on the page, an administrator's day chart has draggable lin
 (`views/chart.js` with `chart-pointer.js` and `chart-lines.js`, `state/actions/lines.js`, the
 geometry in `domain/chart-lines.js`). The pointer grabs the nearest line within reach (±6 px with a
 mouse, ±12 px by touch): a period's left border moves its start in quarter hours between its
-neighbours, a bar's top edge its temperature one plan step per 10 px of the pointer's way (5–30
-°C); Off has no top edge. A mouse drags at once (↔ or ↕ over a line), a touch after a 0.3 s hold
+neighbours, a bar's top edge its temperature in plan steps (5–30 °C); Off has no top edge. Both
+follow the pointer, keeping the distance they were grabbed at (round 23); the editable chart is
+160 px high on a 5–30 °C scale (the room card's: 88 px, 10–26 °C). A mouse drags at once (↔ or ↕ over a line), a touch after a 0.3 s hold
 (a move before that lets the page scroll; while held, the page stays still). The line shown is
 drawn, with a bubble showing its value; each line is also a slider for the keyboard. Every change
 goes into the room's draft; a cancelled pointer puts the line back. The room card's chart cannot

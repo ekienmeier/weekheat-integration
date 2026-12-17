@@ -13,6 +13,9 @@ export const CHART_STYLES = css`
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+  .chart-box.editable .chart {
+    height: 160px;
+  }
   .chart-box.start,
   .chart-box.start .chart-segment {
     cursor: ew-resize;
