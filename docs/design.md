@@ -536,3 +536,7 @@ here first.
   tried from the same clean start. `save` and `reset` copy the folder in a container of the same
   image, because Home Assistant's files belong to the container's root. Its discovery sees only
   the container's bridge network.
+- Dragging the day chart's lines (rounds 22, 23) was tried on 2026-12-17: by script in the
+  development instance (a mouse, and touch through the browser's DevTools protocol: a swipe
+  scrolls, a hold and drag moves the start and the temperature, a tap opens the period), and by
+  the owner with a mouse and on an iPhone 13 Pro Max: "feels just right".
