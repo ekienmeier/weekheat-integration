@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 
 from ..runtime.entry import WeekheatConfigEntry
 from .commands import COMMANDS
-from .panel import async_serve_bundle, async_show_frontend, async_version
+from .panel import async_serve_bundle, async_show_frontend
 
 
 async def async_setup_api(hass: HomeAssistant) -> None:
@@ -27,4 +27,4 @@ async def async_setup_api(hass: HomeAssistant) -> None:
 
 async def async_start_frontend(hass: HomeAssistant, entry: WeekheatConfigEntry) -> None:
     """Show the page and load the room card while the config entry is set up."""
-    entry.async_on_unload(await async_show_frontend(hass, await async_version(hass)))
+    entry.async_on_unload(await async_show_frontend(hass))

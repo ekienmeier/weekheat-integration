@@ -1,13 +1,16 @@
 """The sidebar page and the bundle on every page (api/panel.py; decisions.md, round 7, point 1)."""
 
+import hashlib
+
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS, UrlManager
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.weekheat.api.panel import BUNDLE, PANEL_ICON, PANEL_PATH, STATIC_URL
+from custom_components.weekheat.api.panel import BUNDLE, FOLDER, PANEL_ICON, PANEL_PATH, STATIC_URL
 
 from ..runtime.home import Home
 
-URL = "/weekheat_static/weekheat.js?v=0.0.0"  # the bundle's URL at the test's version
+TAG = hashlib.sha256((FOLDER / BUNDLE).read_bytes()).hexdigest()[:12]  # the bundle's hash
+URL = f"/weekheat_static/weekheat.js?v=0.0.0-{TAG}"  # its URL at the test's version
 
 
 def with_frontend(home: Home) -> UrlManager:
@@ -20,7 +23,8 @@ def with_frontend(home: Home) -> UrlManager:
 
 
 async def test_the_page_is_in_the_sidebar_for_everyone(home: Home) -> None:
-    """While Weekheat runs: /weekheat with the radiator, for every user, from the bundle."""
+    """While Weekheat runs: /weekheat with the radiator, for every user, from the bundle at a URL
+    with the version and the bundle's hash, so a rebuilt bundle is never taken from a cache."""
     urls = with_frontend(home)
     await home.start()
     panel = home.hass.data[DATA_PANELS][PANEL_PATH]

@@ -284,9 +284,10 @@ services), one install for everything, and a start from a copy of weekheat-card'
 integration (`hass.http` static path, with the version in the URL so an update is never cached).
 It is registered as the sidebar panel `/weekheat` and loaded on every page
 (`frontend.add_extra_js_url`), so the room card exists on dashboards without adding a resource. As
-built (`api/panel.py`): the folder is served under `/weekheat_static` without cache headers (the
-browser revalidates, so a rebuilt bundle with the same version is never stale on the test
-instance); the page and the extra module URL `/weekheat_static/weekheat.js?v=<version>` are added
+built (`api/panel.py`): the folder is served under `/weekheat_static` without cache headers; the
+URL carries the version and a short hash of the bundle (`?v=<version>-<hash>`), because an install
+from a commit keeps the version and browsers kept the old bundle at the same URL (seen on the clean
+instance, 2026-12-17); the page and that extra module URL are added
 when the config entry is set up and removed when it unloads; without Home Assistant's frontend
 (a minimal installation, or the tests) there is no page.
 
