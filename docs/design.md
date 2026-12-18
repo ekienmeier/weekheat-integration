@@ -481,6 +481,15 @@ here first.
 | room sensor | Raumsensor | A thermometer in the room; with the margin (Spielraum) it closes the valve when the room is warm enough |
 | valve exercise | Ventilpflege | Opening and closing the valves now and then so they do not stick |
 
+## Releasing
+
+`uv run tools/release.py X.Y.Z "What the release brings" [--co-author "…"]` prepares a release
+(decisions.md, round 10, point 5): on a clean `main` it sets the version in `manifest.json`,
+`pyproject.toml` (and `uv.lock`) and `frontend/src/version.js` (a test checks that all three
+agree), rebuilds the bundle, runs `tools/check.sh` and commits "What the release brings (X.Y.Z)".
+Tagging `vX.Y.Z`, pushing and the GitHub release named like the tag (`gh release create`) publish
+it and wait for the owner's go-ahead.
+
 ## Testing
 
 - `tools/check.sh` runs format, lint, types and the tests with coverage (at least 95 %).
@@ -494,7 +503,7 @@ here first.
   | weekheat-card test | What it covers | Here |
   |---|---|---|
   | `test_room_plan.py` | applying periods, Off, writes only on a change | domain: `tests/domain/test_control_plan.py`; runtime: `tests/runtime/test_room_runs.py` |
-  | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime: windows, changed and unavailable thermostats in `tests/runtime/test_room_runs.py`, the room sensor open |
+  | `test_room_hold.py` | windows, the room sensor, the heating switch, changed thermostats | domain: `tests/domain/test_control_hold.py` (changed thermostats as round 3, point 4); runtime: windows, changed and unavailable thermostats and the room sensor in `tests/runtime/test_room_runs.py` |
   | `test_plan_names.py` | the plan a day uses (week, day types, holidays, keywords, exceptions) | domain: `tests/domain/test_days.py`, `test_plans.py`; runtime: holiday, exception, keyword in `tests/runtime/test_room_runs.py` |
   | `test_exercise.py` | the valve exercise | domain: `tests/domain/test_exercise.py`; runtime: `tests/runtime/test_exercise.py` (*Run now*, the waits, giving back) |
 

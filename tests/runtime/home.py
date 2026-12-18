@@ -91,6 +91,7 @@ class Home:
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by calendar
     # The valve exercise: on Sundays, which no test reaches, unless a test sets another.
     exercise: ExerciseSettings = field(default_factory=lambda: ExerciseSettings("sun"))
+    config: RoomConfig = ROOM  # Bad's configuration, unless a test sets another
     logged: list[str] = field(default_factory=list)  # the logbook entries, "name: message"
     entry: MockConfigEntry | None = None  # Weekheat's config entry, once set up
     device: Callable[[str], FakeThermostat] = field(init=False)  # a thermostat by entity id
@@ -179,9 +180,10 @@ class Home:
         return await self.set_up(settings, unique_id)
 
     async def set_up(self, settings: dict[str, Any], unique_id: str | None) -> MockConfigEntry:
-        """Add Weekheat's entry with these options (Bad's sub-entry with this unique id) and set
-        it up."""
-        subentries = [{**SUBENTRIES[0], "unique_id": unique_id}, *SUBENTRIES[1:]]
+        """Add Weekheat's entry with these options (Bad's sub-entry, of `config`, with this
+        unique id) and set it up."""
+        bad = {**SUBENTRIES[0], "data": encode_room(self.config), "unique_id": unique_id}
+        subentries = [bad, *SUBENTRIES[1:]]
         self.entry = MockConfigEntry(domain=DOMAIN, options=settings, subentries_data=subentries)
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)

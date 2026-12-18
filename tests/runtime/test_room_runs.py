@@ -1,10 +1,15 @@
 """A room at work in Home Assistant (runtime/): the card's blueprint scenarios, end to end."""
 
+from dataclasses import replace
+
 from custom_components.weekheat.domain.constants import OFF_C
 from custom_components.weekheat.storage.codec import RoomRecord
 
 from ..domain.room_sim import STARTER
-from .home import EXCEPTIONS, FAMILY, MONDAY, WINDOW, A, B, Home
+from .home import EXCEPTIONS, FAMILY, MONDAY, ROOM, WINDOW, A, B, Home
+
+SENSOR = "sensor.bad_temperature"  # the room sensor of `WITH_SENSOR`
+WITH_SENSOR = replace(ROOM, room_sensor=SENSOR, margin_c=0.5)  # Bad with a room sensor
 
 
 async def test_a_period_boundary_writes_the_new_temperature(home: Home) -> None:
@@ -148,3 +153,25 @@ async def test_a_window_open_before_a_restart_counts_from_when_it_opened(home: H
     home.take()
     await home.at("06:31")
     assert home.take() == [(A, OFF_C), (B, OFF_C)]
+
+
+def room_at(home: Home, celsius: float) -> None:
+    """The room sensor reads this temperature."""
+    home.hass.states.async_set(SENSOR, str(celsius), {"unit_of_measurement": "°C"})
+
+
+async def test_the_room_sensor_closes_the_valves_and_releases_them(home: Home) -> None:
+    """Room 19 °C at the 17 °C period: closed at 07:00; cooled below 17 °C at once: given back by
+    the 07:15 tick, once the 10-minute hold is over (weekheat-card's test_room_hold.py)."""
+    room_at(home, 19.0)
+    home.config = WITH_SENSOR
+    await home.start()
+    await home.at("06:30")
+    home.take()
+    await home.at("07:00")
+    assert home.take() == [(A, OFF_C), (B, OFF_C)]
+    room_at(home, 16.7)
+    await home.settle()
+    assert home.take() == []
+    await home.at("07:16")
+    assert home.take() == [(A, 17.0), (B, 17.0)]
