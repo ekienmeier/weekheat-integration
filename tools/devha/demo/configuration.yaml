@@ -1,0 +1,31 @@
+# The demo test instance's configuration (tools/devha.py; decisions.md, round 26): English, only
+# what Weekheat and its checks need, like the development instance (no default_config, so nothing
+# discovers devices on the network and nothing talks to the cloud). Its devices are the simulated
+# ones of simulation.yaml (a package). Workday, the calendars, Weekheat and its dashboard are
+# config entries and storage that the Playwright run creates afresh (tools/e2e/seed.mjs).
+
+homeassistant:
+  name: "Home"
+  time_zone: "Europe/Vienna"
+  country: "AT"
+  language: "en"
+  unit_system: "metric"
+  currency: "EUR"
+  # A place in Austria, not the owner's home.
+  latitude: 48.21
+  longitude: 16.37
+  elevation: 170
+  packages: !include_dir_named packages
+
+# The web interface with its configuration pages and dashboards, the history and the logbook.
+frontend:
+config:
+history:
+logbook:
+lovelace:
+# Calendar actions (calendar.get_events), which Weekheat calls.
+calendar:
+
+# A few days of history are enough for a demo.
+recorder:
+  purge_keep_days: 3

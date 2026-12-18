@@ -1,0 +1,23 @@
+# The demo test instance of Home Assistant (decisions.md, round 26), started by
+# tools/devha.py demo up. The Playwright run (pnpm run e2e) gives it neutral, made-up data and
+# takes the README's screenshots here, so the development instance stays a playground. Isolated
+# like the other two: its own bridge network with one mapped port (no host network, so no
+# discovery of real devices), simulated devices only, and its files in the git-ignored .demoha/.
+name: "weekheat-demoha"
+
+services:
+  homeassistant:
+    # The version the live instance runs, as in the development instance.
+    image: "ghcr.io/home-assistant/home-assistant:2026.12.2"
+    container_name: "weekheat-demoha"
+    ports:
+      - "8126:8123"
+    volumes:
+      - "../../../.demoha/config:/config"
+      - "./configuration.yaml:/config/configuration.yaml:ro"
+      - "./simulation.yaml:/config/packages/simulation.yaml:ro"
+      - "../../../custom_components/weekheat:/config/custom_components/weekheat:ro"
+    environment:
+      TZ: "Europe/Vienna"
+    # Started on demand by tools/devha.py demo up, never by itself (e.g. after a reboot).
+    restart: "no"

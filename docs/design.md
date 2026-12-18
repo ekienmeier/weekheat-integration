@@ -455,7 +455,7 @@ the plans' checks and edits (`plans.js`, `plan-edit.js`); `i18n/` has the texts.
 
 **Build and tests** *(W 9)*: pnpm, esbuild and Lit as in the card; `node --test` for the frontend's
 `domain/` and `state/` (at least 90 % of `domain/`, guideline T4); the bundle is committed and
-`tools/check.sh` fails when it is not up to date; a Playwright run against the test instance.
+`tools/check.sh` fails when it is not up to date; the Playwright run against the demo instance (*Testing*).
 
 ## Terms
 
@@ -550,3 +550,27 @@ it and wait for the owner's go-ahead.
   development instance (a mouse, and touch through the browser's DevTools protocol: a swipe
   scrolls, a hold and drag moves the start and the temperature, a tap opens the period), and by
   the owner with a mouse and on an iPhone 13 Pro Max: "feels just right".
+- The demo instance (decisions.md, round 26) is where the Playwright run works and takes the
+  README's screenshots: `uv run tools/devha.py demo up` starts it at port 8126 (files in
+  `.demoha/`, definition in `tools/devha/demo/`), in English, Weekheat mounted like in the
+  development instance, its own simulated devices with English names
+  (`tools/devha/demo/simulation.yaml`: Living room with Sofa and Dining table, a terrace door and a
+  room sensor; Bedroom with a window; Bathroom). The development instance stays a playground, and
+  no family names reach the screenshots.
+- **The Playwright run** *(T8)*: `pnpm run e2e` (`tools/e2e/`; Playwright 1.65.1, a
+  devDependency, uses the browser already on the Pi). It needs the demo instance running and is
+  not part of `tools/check.sh` or CI. First `seed.mjs` makes the demo home afresh through Home
+  Assistant's own flows and Weekheat's commands: it removes Weekheat, Workday, the local calendars
+  and the dashboard of an earlier run, then creates Workday (Austria, English holiday names), the
+  calendars "Exceptions" and "Family", Weekheat with three rooms, their plans
+  (`demo-data.mjs`: Workday, Weekend, Day off with the keyword "School holiday"), the week, a
+  "School holiday" event, an exception ("Bridge day", like the weekend) and a dashboard "Heating"
+  with two room cards (dial and sliders). Then each step runs in four variants (English and German,
+  light and dark, desktop and phone) and checks what Home Assistant holds afterwards: the page
+  lists the rooms in order; a step warmer on the bathroom reaches its thermostat and *Back to
+  plan* undoes it; tomorrow is made like a holiday and back; the living room's 06:30 is dragged
+  (mouse, or a held touch on the phone) and saved, then the seed's plans are put back; both
+  cards show on the dashboard. The English variants take the four screenshots in
+  `docs/screenshots/`: `page.png` (desktop, light), `exception.png` (the bridge day's form),
+  `cards.png` (both layouts), `plan.png` (the plan editor on a phone, dark). First green run:
+  2026-12-18.

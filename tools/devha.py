@@ -1,9 +1,9 @@
 """Starts, stops and sets up the test instances of Home Assistant (decisions.md, start, point 5,
 and round 11).
 
-Usage: uv run tools/devha.py [dev | clean] up | down | status | save | reset
+Usage: uv run tools/devha.py [dev | clean | demo] up | down | status | save | reset
 
-There are two instances, never the live Home Assistant:
+There are three instances, never the live Home Assistant:
 
 - `dev` (the default) at this machine's port 8124, its files in .devha/: the development
   instance, with Weekheat mounted from custom_components/weekheat/ and weekheat-card's rooms.
@@ -12,6 +12,9 @@ There are two instances, never the live Home Assistant:
   2026.12, not yet in 2026.10). The owner connects the Marketplace to GitHub in the browser,
   which custom repositories need; `save` then keeps that state as the base, and `reset` goes
   back to it.
+- `demo` at port 8126, its files in .demoha/: English, Weekheat mounted like `dev`; the Playwright
+  run (pnpm run e2e) gives it neutral, made-up data and takes the README's screenshots there
+  (round 26).
 
 `up` starts the instance's container and waits until Home Assistant answers. On the first start
 it also finishes Home Assistant's onboarding: an administrator "dev" with a random password
@@ -53,6 +56,7 @@ class Instance:
     compose: Path  # the container's definition
     state: Path  # its files (git-ignored): the config, the credentials, a saved base
     port: int  # its port on this machine
+    language: str = "de"  # its user's language
 
     @property
     def url(self) -> str:
@@ -69,6 +73,9 @@ INSTANCES = {  # the test instances by name; `dev` is the default
     "dev": Instance("dev", ROOT / "tools" / "devha" / "compose.yaml", ROOT / ".devha", 8124),
     "clean": Instance(
         "clean", ROOT / "tools" / "devha" / "clean" / "compose.yaml", ROOT / ".cleanha", 8125
+    ),
+    "demo": Instance(
+        "demo", ROOT / "tools" / "devha" / "demo" / "compose.yaml", ROOT / ".demoha", 8126, "en"
     ),
 }
 
@@ -143,7 +150,8 @@ def create_user(instance: Instance) -> str:
     password = secrets.token_urlsafe(18)
     client_id = f"{instance.url}/"  # Home Assistant's own frontend at this address
     body = {"client_id": client_id, "name": "Dev", "username": USER, "password": password}
-    code = post_json(instance, "/api/onboarding/users", {**body, "language": "de"})["auth_code"]
+    body["language"] = instance.language
+    code = post_json(instance, "/api/onboarding/users", body)["auth_code"]
     fields = {"grant_type": "authorization_code", "code": code, "client_id": client_id}
     tokens = post_form(instance, "/auth/token", fields)
     save_secret(instance, "password", password)

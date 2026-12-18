@@ -6,5 +6,8 @@
 !frontend/**/*.js
 !frontend/**/*.mjs
 !eslint.config.js
+!tools/
+!tools/e2e/
+!tools/e2e/*.mjs
 # Written by tests/api/test_snapshot.py, as Python writes it.
 frontend/tests/fixtures/

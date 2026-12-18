@@ -1,0 +1,169 @@
+# The demo instance's simulated devices (tools/devha.py demo; decisions.md, round 26): the
+# development instance's ../simulation.yaml with English names. Every device is simulated:
+#
+#   Bedroom      one thermostat, a window
+#   Bathroom     one thermostat
+#   Living room  two thermostats (Sofa, Dining table), a terrace door, a room sensor
+#
+# A thermostat is Home Assistant's Generic Thermostat on a simulated valve (input_boolean.valve_*)
+# and a simulated air temperature (input_number.air_*, shown as sensor.air_*). The automation
+# "Simulated room air" warms the air while a valve is open and cools it while it is closed.
+
+input_boolean:
+  valve_bedroom:
+    name: "Valve Bedroom"
+  valve_bathroom:
+    name: "Valve Bathroom"
+  valve_living_room_sofa:
+    name: "Valve Living room Sofa"
+  valve_living_room_dining_table:
+    name: "Valve Living room Dining table"
+  bedroom_window_open:
+    name: "Bedroom window open"
+  terrace_door_open:
+    name: "Terrace door open"
+
+input_number:
+  air_bedroom:
+    name: "Air Bedroom"
+    min: 10
+    max: 30
+    step: 0.1
+    initial: 18.2
+    unit_of_measurement: "°C"
+  air_bathroom:
+    name: "Air Bathroom"
+    min: 10
+    max: 30
+    step: 0.1
+    initial: 20.4
+    unit_of_measurement: "°C"
+  air_living_room_sofa:
+    name: "Air Living room Sofa"
+    min: 10
+    max: 30
+    step: 0.1
+    initial: 18.4
+    unit_of_measurement: "°C"
+  air_living_room_dining_table:
+    name: "Air Living room Dining table"
+    min: 10
+    max: 30
+    step: 0.1
+    initial: 18.8
+    unit_of_measurement: "°C"
+  living_room_sensor:
+    name: "Living room Sensor"
+    min: 10
+    max: 30
+    step: 0.1
+    initial: 17.6
+    unit_of_measurement: "°C"
+
+template:
+  - sensor:
+      - name: "Air Bedroom"
+        unique_id: "air_bedroom"
+        device_class: "temperature"
+        unit_of_measurement: "°C"
+        state: "{{ states('input_number.air_bedroom') }}"
+      - name: "Air Bathroom"
+        unique_id: "air_bathroom"
+        device_class: "temperature"
+        unit_of_measurement: "°C"
+        state: "{{ states('input_number.air_bathroom') }}"
+      - name: "Air Living room Sofa"
+        unique_id: "air_living_room_sofa"
+        device_class: "temperature"
+        unit_of_measurement: "°C"
+        state: "{{ states('input_number.air_living_room_sofa') }}"
+      - name: "Air Living room Dining table"
+        unique_id: "air_living_room_dining_table"
+        device_class: "temperature"
+        unit_of_measurement: "°C"
+        state: "{{ states('input_number.air_living_room_dining_table') }}"
+      - name: "Living room Sensor"
+        unique_id: "living_room_sensor"
+        device_class: "temperature"
+        unit_of_measurement: "°C"
+        state: "{{ states('input_number.living_room_sensor') }}"
+  - binary_sensor:
+      - name: "Bedroom window"
+        unique_id: "bedroom_window"
+        device_class: "window"
+        state: "{{ is_state('input_boolean.bedroom_window_open', 'on') }}"
+      - name: "Terrace door"
+        unique_id: "terrace_door"
+        device_class: "door"
+        state: "{{ is_state('input_boolean.terrace_door_open', 'on') }}"
+
+# Heat-only thermostats like the real radiator valves: one setpoint from 5 to 30 °C in 0.5 steps,
+# heat or off.
+climate:
+  - platform: generic_thermostat
+    name: "Bedroom radiator"
+    unique_id: "thermostat_bedroom"
+    heater: "input_boolean.valve_bedroom"
+    target_sensor: "sensor.air_bedroom"
+    min_temp: 5
+    max_temp: 30
+    target_temp: 20
+    target_temp_step: 0.5
+    initial_hvac_mode: "heat"
+  - platform: generic_thermostat
+    name: "Bathroom radiator"
+    unique_id: "thermostat_bathroom"
+    heater: "input_boolean.valve_bathroom"
+    target_sensor: "sensor.air_bathroom"
+    min_temp: 5
+    max_temp: 30
+    target_temp: 22
+    target_temp_step: 0.5
+    initial_hvac_mode: "heat"
+  - platform: generic_thermostat
+    name: "Sofa"
+    unique_id: "thermostat_living_room_sofa"
+    heater: "input_boolean.valve_living_room_sofa"
+    target_sensor: "sensor.air_living_room_sofa"
+    min_temp: 5
+    max_temp: 30
+    target_temp: 21
+    target_temp_step: 0.5
+    initial_hvac_mode: "heat"
+  - platform: generic_thermostat
+    name: "Dining table"
+    unique_id: "thermostat_living_room_dining_table"
+    heater: "input_boolean.valve_living_room_dining_table"
+    target_sensor: "sensor.air_living_room_dining_table"
+    min_temp: 5
+    max_temp: 30
+    target_temp: 21
+    target_temp_step: 0.5
+    initial_hvac_mode: "heat"
+
+automation:
+  - id: "simulated_room_air"
+    alias: "Simulated room air"
+    description: >-
+      Every minute, the air warms by 0.2 °C where a valve is open and cools by 0.1 °C where it is
+      closed, between 15 and 28 °C.
+    triggers:
+      - trigger: "time_pattern"
+        minutes: "/1"
+    actions:
+      - repeat:
+          for_each:
+            - "bedroom"
+            - "bathroom"
+            - "living_room_sofa"
+            - "living_room_dining_table"
+          sequence:
+            - action: "input_number.set_value"
+              target:
+                entity_id: "input_number.air_{{ repeat.item }}"
+              data:
+                value: >-
+                  {% set air = states('input_number.air_' ~ repeat.item) | float(18) %}
+                  {% set open = is_state('input_boolean.valve_' ~ repeat.item, 'on') %}
+                  {% set step = 0.2 if open else -0.1 %}
+                  {{ [[air + step, 15] | max, 28] | min | round(1) }}

@@ -91,6 +91,7 @@ export default [
       '.venv/',
       '.devha/',
       '.cleanha/',
+      '.demoha/',
       'node_modules/',
       'frontend/tests/fixtures/',
     ],
@@ -116,7 +117,10 @@ export default [
     },
     languageOptions: { globals: globals.browser },
   },
-  { files: ['frontend/tests/**', 'eslint.config.js'], languageOptions: { globals: globals.node } },
+  {
+    files: ['frontend/tests/**', 'tools/e2e/**', 'eslint.config.js'],
+    languageOptions: { globals: globals.node },
+  },
   // Texts are sentences: a line may be as long as its sentence.
   {
     files: ['frontend/src/i18n/*.js'],

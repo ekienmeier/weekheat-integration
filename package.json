@@ -15,7 +15,8 @@
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "types": "tsc -p jsconfig.json"
+    "types": "tsc -p jsconfig.json",
+    "e2e": "node tools/e2e/run.mjs"
   },
   "dependencies": {
     "lit": "3.3.3"
@@ -30,6 +31,7 @@
     "eslint-plugin-no-unsanitized": "4.1.5",
     "eslint-plugin-wc": "3.1.1",
     "globals": "17.15.0",
+    "playwright": "1.65.1",
     "prettier": "3.10.2",
     "typescript": "5.9.3"
   }
