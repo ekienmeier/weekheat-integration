@@ -776,6 +776,23 @@ Mock-ups of two and three columns; two chosen ("tidy and calm").
    the field, all labels one width, so the fields line up under each other. The home's week editor
    shares the weekdays' styles and shows them in two columns too.
 
+## 2026-12-18: The road to 0.1.0 (round 25)
+
+The release plan's phases: close the gaps (the room sensor's runtime test, the version test over
+all three files, `tools/release.py`, `docs/quality-scale.md`, the Playwright run, the README, a
+review), test the candidate on the clean instance, release, then the live installation. Answered
+so far:
+
+1. **The live installation takes over every room at once,** not the bedroom first (changes the
+   plan's suggestion). Problems are fixed fast, as patch releases. *Why:* the owner wants one
+   switch-over, not weeks of two systems side by side.
+2. **3–5 screenshots in the 0.1.0 README,** of the page, its dialogs and the card, taken by the
+   Playwright run; they are also 1.0.0's screenshots unless the screens change before then
+   (fills in round 10, point 4).
+
+Open: the quality scale (list only, or fix the open rules too), the release notes' language,
+the migration rehearsal before or after 0.1.0, the order of the first phase.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
