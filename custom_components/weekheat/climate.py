@@ -79,9 +79,12 @@ class RoomClimate(RoomEntity, ClimateEntity):
         return status.setpoint_c if status else None
 
     async def async_set_temperature(self, **kwargs: Any) -> None:  # noqa: ANN401 - Home Assistant's signature
-        """A manual change for the whole room; refused while it is off or paused."""
+        """A manual change for the whole room; refused while it is off or paused. With the mode
+        off, only the heating goes off: an off room takes no setpoint."""
         if (mode := kwargs.get("hvac_mode")) is not None:
             await self.async_set_hvac_mode(mode)
+            if mode == HVACMode.OFF:
+                return
         try:
             self.room.set_setpoint(float(kwargs[ATTR_TEMPERATURE]))
         except HeatingOffError as error:

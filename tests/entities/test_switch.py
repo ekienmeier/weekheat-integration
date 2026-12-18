@@ -1,5 +1,8 @@
 """The room's switch *Zeitplan* (switch.py; decisions.md, round 2, point 4; round 5, point 5)."""
 
+from dataclasses import replace
+
+import pytest
 from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
@@ -55,6 +58,26 @@ async def test_on_takes_an_imported_room_over_from_the_card(home: Home) -> None:
     await switch(home, "turn_off")
     await switch(home, "turn_on")
     assert turned_off == [AUTOMATION]  # already off: nothing to take over
+
+
+async def test_taking_over_keeps_what_changed_meanwhile(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The heating is switched off while the card's automation is turned off: it stays off."""
+    entry = await home.start({"bad": RoomRecord(STARTER, is_scheduled=False)}, unique_id=AUTOMATION)
+    store = entry.runtime_data.store
+
+    async def take_over(*_: object) -> None:
+        """Someone switches Bad's heating off meanwhile."""
+        record = store.record("bad")
+        assert record is not None
+        await store.async_save_now("bad", replace(record, is_heating_on=False))
+
+    monkeypatch.setattr("custom_components.weekheat.runtime.room.async_take_over", take_over)
+    await switch(home, "turn_on")
+    record = store.record("bad")
+    assert record is not None
+    assert (record.is_scheduled, record.is_heating_on) == (True, False)
 
 
 async def test_its_entity_id_follows_home_assistants_language(home: Home) -> None:

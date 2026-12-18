@@ -387,6 +387,7 @@ class RoomRunner:
             return
         if is_on and self.card_automation is not None:
             await async_take_over(self.hass, self.card_automation)
+            record = self.record() or record  # it may have changed while the card was asked
         await self.store.async_save_now(self.room_id, replace(record, is_scheduled=is_on))
         self.notify()
         if is_on:

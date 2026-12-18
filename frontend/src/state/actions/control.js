@@ -51,9 +51,10 @@ export async function writePending(ctx) {
 export function setTarget(ctx, setting, delay) {
   const { state } = ctx.store;
   const other = state.pending;
-  if (other && (other.room !== setting.room || other.th !== setting.th)) writePending(ctx);
+  // Not awaited: the page goes on at once; writePending reports a failure itself (attempt).
+  if (other && (other.room !== setting.room || other.th !== setting.th)) void writePending(ctx);
   ctx.store.update({ pending: { ...setting, value: snapped(state, setting.value) } });
-  ctx.timers.later('pending', () => writePending(ctx), delay);
+  ctx.timers.later('pending', () => void writePending(ctx), delay);
 }
 
 /**
@@ -98,5 +99,6 @@ export function endDrag(ctx, cancelled) {
  * @param {Context} ctx
  */
 export function flush(ctx) {
-  if (ctx.timers.running.has('pending')) writePending(ctx);
+  // Not awaited: the page is being left; writePending reports a failure itself (attempt).
+  if (ctx.timers.running.has('pending')) void writePending(ctx);
 }

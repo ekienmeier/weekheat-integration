@@ -149,7 +149,7 @@ the exercise's setpoints are not changes by hand; stopped midway, it still gives
 | Module | What it does |
 |---|---|
 | `runtime/entry.py` | `WeekheatRuntime`: the store, the day keeper and the rooms; set up and torn down with the config entry (H3) |
-| `runtime/days.py` | `DayKeeper`: reads the Workday sensor (`workday.check_date`) and the calendars (`calendar.get_events`), decides the days ahead *(T 1)*, decides again at midnight, every 15 minutes and when the options or an exception change, and tells the rooms |
+| `runtime/days.py` | `DayKeeper`: reads the Workday sensor (`workday.check_date`) and the calendars (`calendar.get_events`, one calendar at a time, so a failing one leaves the others), decides the days ahead *(T 1)*, decides again at midnight, every 15 minutes and when the options or an exception change, and tells the rooms |
 | `runtime/room.py` | `RoomRunner`: one per room. Listens to its thermostats, windows (with a timer for the delay, from the window's `last_changed`, so a restart keeps counting), room sensor; wakes at the next change (`schedule.next_change`), at midnight and every 15 minutes (round 3, point 9). Runs one at a time, queued like the room blueprint (`mode: queued`). Stores its memory (round 4, point 2) |
 | `runtime/day_sources.py`, `runtime/readings.py` | Read Workday, the calendars and the room's states for `days.py` and `room.py` |
 | `runtime/logbook.py` | The logbook entry of a run *(T 3)*: `domain/report.py`'s reason as a text in Home Assistant's language, fired as a `logbook_entry` event |

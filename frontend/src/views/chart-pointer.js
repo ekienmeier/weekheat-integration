@@ -3,6 +3,7 @@
 // the line it would grab. While a touch holds a line, the page does not scroll.
 
 import { EDIT_RANGE, lineAt, REACH } from '../domain/chart-lines.js';
+import { shownLine } from './chart-lines.js';
 
 /** @typedef {import('../state/view-model.js').ViewModel} ViewModel */
 /** @typedef {import('../domain/chart-lines.js').Spot} Spot */
@@ -26,8 +27,8 @@ function spotOf(event) {
  * @returns {boolean}
  */
 export function isGripped(model, chart) {
-  const { line } = model.state.ui;
-  return Boolean(line && line.grip !== 'hover' && line.plan === chart.plan.plan);
+  const line = shownLine(model, chart);
+  return Boolean(line && line.grip !== 'hover');
 }
 
 /**

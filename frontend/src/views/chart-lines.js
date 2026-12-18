@@ -24,7 +24,7 @@ const BUBBLE_EDGE = 6;
  * @param {Chart} chart
  * @returns {Grip | null}
  */
-function shownLine(model, chart) {
+export function shownLine(model, chart) {
   const { line } = model.state.ui;
   return line && line.room === chart.plan.room && line.plan === chart.plan.plan ? line : null;
 }

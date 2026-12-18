@@ -2,6 +2,9 @@
 
 from dataclasses import replace
 
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+
 from custom_components.weekheat.domain.constants import OFF_C
 from custom_components.weekheat.storage.codec import RoomRecord
 
@@ -129,6 +132,17 @@ async def test_without_day_settings_the_week_decides(home: Home) -> None:
 async def test_a_keyword_event_uses_the_plan_with_the_keyword(home: Home) -> None:
     """A "Schulfrei" event in the family calendar: Freier Tag (it has the keyword), 21 °C at
     08:00."""
+    home.all_day(FAMILY, "Schulfrei (Herbst)", MONDAY)
+    await home.start()
+    await home.at("08:00")
+    assert home.setpoint(B) == 21.0
+
+
+@pytest.mark.parametrize("error", [HomeAssistantError("offline"), ValueError("odd answer")])
+async def test_a_failing_calendar_leaves_the_others_events(home: Home, error: Exception) -> None:
+    """The exceptions calendar fails: the family calendar's "Schulfrei" still counts (08:00:
+    21 °C)."""
+    home.broken[EXCEPTIONS] = error
     home.all_day(FAMILY, "Schulfrei (Herbst)", MONDAY)
     await home.start()
     await home.at("08:00")

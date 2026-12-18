@@ -84,6 +84,16 @@ async def test_off_switches_the_heating_off_and_heat_back_on(home: Home) -> None
     assert home.take() == [(A, 21.0), (B, 21.0)]
 
 
+async def test_a_setpoint_with_off_only_switches_the_heating_off(home: Home) -> None:
+    """A temperature with the mode off: Off for both, no refusal."""
+    await home.start()
+    await home.at("06:10")
+    home.take()
+    await set_room(home, "set_temperature", temperature=23, hvac_mode=HVACMode.OFF)
+    assert room_state(home).state == HVACMode.OFF
+    assert home.take() == [(A, OFF_C), (B, OFF_C)]
+
+
 async def test_a_paused_room_refuses_a_setpoint(home: Home) -> None:
     """*Zeitplan* off: setting a temperature is refused, nothing is written."""
     await home.start({"bad": RoomRecord(STARTER, is_scheduled=False)})

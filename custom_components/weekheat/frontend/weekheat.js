@@ -990,9 +990,9 @@ async function writePending(ctx) {
 function setTarget(ctx, setting, delay) {
   const { state } = ctx.store;
   const other = state.pending;
-  if (other && (other.room !== setting.room || other.th !== setting.th)) writePending(ctx);
+  if (other && (other.room !== setting.room || other.th !== setting.th)) void writePending(ctx);
   ctx.store.update({ pending: { ...setting, value: snapped(state, setting.value) } });
-  ctx.timers.later("pending", () => writePending(ctx), delay);
+  ctx.timers.later("pending", () => void writePending(ctx), delay);
 }
 function stepTarget(ctx, control, steps) {
   const { state } = ctx.store;
@@ -1013,7 +1013,7 @@ function endDrag(ctx, cancelled) {
   if (drag && !cancelled) setTarget(ctx, drag, WRITE_DELAY.drag);
 }
 function flush(ctx) {
-  if (ctx.timers.running.has("pending")) writePending(ctx);
+  if (ctx.timers.running.has("pending")) void writePending(ctx);
 }
 
 // frontend/src/state/actions/days.js
@@ -3179,8 +3179,8 @@ function spotOf(event) {
   return { x: event.clientX - left, y: event.clientY - top, width, height, range: EDIT_RANGE };
 }
 function isGripped(model, chart) {
-  const { line } = model.state.ui;
-  return Boolean(line && line.grip !== "hover" && line.plan === chart.plan.plan);
+  const line = shownLine(model, chart);
+  return Boolean(line && line.grip !== "hover");
 }
 function downHandler2(model, chart) {
   return (event) => {

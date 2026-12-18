@@ -89,6 +89,7 @@ class Home:
     behaviour: Behaviour = field(default_factory=Behaviour)  # what the thermostats do
     holidays: set[date] = field(default_factory=set)  # dates Workday calls no workday
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by calendar
+    broken: dict[str, Exception] = field(default_factory=dict)  # calendars that raise, by calendar
     # The valve exercise: on Sundays, which no test reaches, unless a test sets another.
     exercise: ExerciseSettings = field(default_factory=lambda: ExerciseSettings("sun"))
     config: RoomConfig = ROOM  # Bad's configuration, unless a test sets another
@@ -153,7 +154,11 @@ class Home:
         return {WORKDAY: {"workday": day.weekday() < 5 and day not in self.holidays}}
 
     async def _get_events(self, call: ServiceCall) -> ServiceResponse:
-        """calendar.get_events: the events of each calendar asked for."""
+        """calendar.get_events: the events of each calendar asked for; the first error of a broken
+        one."""
+        for key in targets(call):
+            if key in self.broken:
+                raise self.broken[key]
         return {key: {"events": self.events.get(key, [])} for key in targets(call)}
 
     def all_day(self, calendar: str, title: str, day: date) -> None:

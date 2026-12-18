@@ -1,8 +1,8 @@
 """Reading the day decision's sources: the Workday sensor and the calendars.
 
 Through Home Assistant's own actions, as weekheat-card's day script did: `workday.check_date` per
-date and one `calendar.get_events` over all calendars. A source that cannot be read is left out,
-so the day decision always gets an answer (weekheat-card's design, *When a source fails*). This
+date and `calendar.get_events` per calendar. A source that cannot be read is left out, so the
+day decision always gets an answer (weekheat-card's design, *When a source fails*). This
 module decides no day (see `domain/days.py`).
 """
 
@@ -44,8 +44,10 @@ async def async_answer(
         answer = await hass.services.async_call(
             domain, name, data, blocking=True, return_response=True, target=target
         )
-    except HomeAssistantError as error:
-        _LOGGER.warning("Weekheat could not read %s: %s", ", ".join(entity_ids), error)
+    except Exception as error:  # one source failing must not stop the day decision (A9)
+        trace = not isinstance(error, HomeAssistantError)  # an unusual failure: with its trace
+        names = ", ".join(entity_ids)
+        _LOGGER.warning("Weekheat could not read %s: %s", names, error, exc_info=trace)
         return {}
     return dict(answer or {})
 
@@ -103,12 +105,13 @@ def parsed_events(calendar_id: str, answer: object) -> list[CalendarEvent]:
 async def read_events(
     hass: HomeAssistant, calendar_ids: Iterable[str], first: date, last: date
 ) -> tuple[CalendarEvent, ...]:
-    """The events of some calendars from `first` to `last` (both included); none if that fails."""
-    targets = list(calendar_ids)
-    if not targets:
-        return ()
+    """The events of some calendars from `first` to `last` (both included); one calendar at a time,
+    so that one that fails leaves the others' events."""
     start = dt_util.start_of_local_day(first)
     end = dt_util.start_of_local_day(last + timedelta(days=1))
     data = {"start_date_time": start, "end_date_time": end}
-    answer = await async_answer(hass, ("calendar", "get_events"), data, targets)
-    return tuple(event for key, value in answer.items() for event in parsed_events(key, value))
+    found: list[CalendarEvent] = []
+    for calendar_id in calendar_ids:
+        answer = await async_answer(hass, ("calendar", "get_events"), data, [calendar_id])
+        found.extend(event for key, value in answer.items() for event in parsed_events(key, value))
+    return tuple(found)
