@@ -22,6 +22,9 @@ from .runtime.entry import WeekheatConfigEntry
 from .runtime.ids import MAIN_KEY
 from .runtime.room import RoomPausedError
 
+# Nothing is polled and actions only start runs: no limit (Quality Scale, parallel-updates).
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

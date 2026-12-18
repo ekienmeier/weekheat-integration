@@ -23,6 +23,9 @@ from .runtime.entry import WeekheatConfigEntry
 from .runtime.room_view import plan_today, upcoming_change
 from .runtime.texts import async_texts, reason_text
 
+# Nothing is polled and actions only start runs: no limit (Quality Scale, parallel-updates).
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

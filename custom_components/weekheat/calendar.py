@@ -18,6 +18,9 @@ from .runtime.entities import HomeEntity
 from .runtime.entry import WeekheatConfigEntry
 from .runtime.texts import async_texts, day_summary
 
+# Nothing is polled and actions only start runs: no limit (Quality Scale, parallel-updates).
+PARALLEL_UPDATES = 0
+
 ONE_DAY = timedelta(days=1)  # an all-day event's length
 
 

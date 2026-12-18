@@ -1,7 +1,9 @@
 """*+ Add room* and a room's *Reconfigure* (flows/room.py, round 6, points 5 and 6)."""
 
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 
+from custom_components.weekheat.const import DOMAIN
 from custom_components.weekheat.flows.forms import NAME
 from custom_components.weekheat.storage.settings import (
     MARGIN,
@@ -79,8 +81,16 @@ async def test_reconfigure_needs_a_thermostat(home: Home) -> None:
 
 
 async def test_removing_a_room_drops_its_record(home: Home) -> None:
-    """Deleting the sub-entry reloads Weekheat, which forgets the room (round 4, point 7)."""
+    """Deleting the sub-entry reloads Weekheat, which forgets the room (round 4, point 7), and
+    its device goes with it (Quality Scale, stale-devices)."""
     entry = await home.start()
+    devices = dr.async_get(home.hass)
+    room = next(
+        each
+        for each in dr.async_entries_for_config_entry(devices, entry.entry_id)
+        if (DOMAIN, "bad") in each.identifiers
+    )
     home.hass.config_entries.async_remove_subentry(entry, "bad")
     await home.settle()
     assert entry.runtime_data.store.room_ids() == []
+    assert devices.async_get(room.id) is None

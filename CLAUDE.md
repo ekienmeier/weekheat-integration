@@ -6,7 +6,7 @@ weekheat-card (`~/dev/weekheat`, frozen: fixes only). Decisions and open questio
 `docs/design.md` and its blueprint tests (`tests/blueprints/`).
 
 **Status:** skeleton, the domain logic (`domain/`, pure Python, ported from the card) the storage (`storage/`), the runtime (`runtime/`), the flows (`config_flow.py`, `flows/`) and the entities (`climate.py`, `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `calendar.py`, `diagnostics.py`) the frontend's API (`api/`) and the frontend page with the rooms' control the plan and week editors, the exceptions, the rooms' order, the room card with a dial or sliders, and day types with the home's week and keywords on plans (round 12), the days in pages and a settings section (round 14), sliders on the page and the chart's colours on the dial and sliders (round 15), Heizung and Zeitplan as tiles (round 16), Zurück zum Plan as a chip (round 17), the status as an icon (round 18), draggable lines in the day chart (rounds 22, 23), the week in two columns (round 24) (`frontend/`, bundled by `pnpm run build`). How it is built and the terms:
-`docs/design.md`. Rules for every line: `docs/coding-guidelines.md` (adopted, strict, rule IDs).
+`docs/design.md`. Rules for every line: `docs/coding-guidelines.md` (adopted, strict, rule IDs); the Quality Scale's rules: `docs/quality-scale.md`.
 Before every commit: `tools/check.sh` (format, lint, mypy, tests with ≥ 95 % coverage).
 
 ## Home Assistant instances

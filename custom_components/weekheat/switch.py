@@ -14,6 +14,9 @@ from .runtime.entities import RoomEntity, async_add_room_entities
 from .runtime.entry import WeekheatConfigEntry
 from .runtime.ids import SCHEDULE_KEY
 
+# Nothing is polled and actions only start runs: no limit (Quality Scale, parallel-updates).
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
