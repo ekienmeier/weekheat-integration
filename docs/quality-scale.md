@@ -24,9 +24,9 @@ Checked for 0.1.0, 2026-12-18.
 | config-flow | done | Set up, options and rooms in the UI (`config_flow.py`, `flows/`); no YAML. |
 | dependency-transparency | done | No requirements. |
 | docs-actions | exempt | No actions of its own. |
-| docs-high-level-description | open | To write in the README before 0.1.0: README, *What it is*. |
-| docs-installation-instructions | open | To write in the README before 0.1.0: README, *Installation*. |
-| docs-removal-instructions | open | To write in the README before 0.1.0: README, *Removing Weekheat*. |
+| docs-high-level-description | done | README, the opening and *What you get*. |
+| docs-installation-instructions | done | README, *Installation* (Marketplace custom repository, or by hand). |
+| docs-removal-instructions | done | README, *Removing Weekheat*. |
 | entity-event-setup | done | Listeners start with the room runners and stop on unload (guideline H3, `tests/test_init.py`). |
 | entity-unique-id | done | Room's sub-entry id and a fixed key (guideline H4, `runtime/ids.py`). |
 | has-entity-name | done | `_attr_has_entity_name` with translated names (H4). |
@@ -41,8 +41,8 @@ Checked for 0.1.0, 2026-12-18.
 |---|---|---|
 | action-exceptions | done | Refused actions raise `HomeAssistantError` subclasses with translation keys (H5; e.g. heating off, room paused). |
 | config-entry-unloading | done | `async_unload_entry`, tested (H3). |
-| docs-configuration-parameters | open | To write in the README before 0.1.0: README, *Setting it up* (options, calendars, the valve exercise). |
-| docs-installation-parameters | open | To write in the README before 0.1.0: README, *Setting it up*. |
+| docs-configuration-parameters | done | README, *Setting it up* (calendars and holidays, the valve exercise, the room settings). |
+| docs-installation-parameters | done | README, *Setting it up*. |
 | entity-unavailable | exempt | Weekheat's entities are calculated and always have a value; a thermostat that cannot be reached shows in the room's status and diagnostics, and is written once it is back. |
 | integration-owner | done | `codeowners` in the manifest. |
 | log-when-unavailable | exempt | No connection of its own; a write a thermostat refuses is logged as a warning (`runtime/writer.py`). |
@@ -58,13 +58,13 @@ Checked for 0.1.0, 2026-12-18.
 | diagnostics | done | On the integration, a room and the home (`diagnostics.py`). |
 | discovery-update-info | exempt | Nothing to discover. |
 | discovery | exempt | Nothing to discover: rooms are made of thermostats the user picks. |
-| docs-data-update | open | To write in the README before 0.1.0: README: how rooms run (state changes, the 15-minute tick, calendar checks). |
-| docs-examples | open | To write in the README before 0.1.0: README, *Examples* (keywords, a sick day, a holiday). |
-| docs-known-limitations | open | To write in the README before 0.1.0: README, *Limitations* (heat only, one setpoint per thermostat). |
-| docs-supported-devices | open | To write in the README before 0.1.0: README: any `climate` entity with a target temperature in heat mode. |
-| docs-supported-functions | open | To write in the README before 0.1.0: README: the entities and the page. |
-| docs-troubleshooting | open | To write in the README before 0.1.0: README, *Troubleshooting*. |
-| docs-use-cases | open | To write in the README before 0.1.0: README, *What it is*. |
+| docs-data-update | done | README, *How it works* → *Data update*. |
+| docs-examples | done | README, *Examples* (a sick day, a bridge day, holidays away, an automation). |
+| docs-known-limitations | done | README, *Limitations*. |
+| docs-supported-devices | done | README, *Supported devices*. |
+| docs-supported-functions | done | README, *What you get* (the page, the card, the entities). |
+| docs-troubleshooting | done | README, *Troubleshooting*. |
+| docs-use-cases | done | README, the opening and *Examples*. |
 | dynamic-devices | done | Adding a room (sub-entry) adds its device without a restart. |
 | entity-category | done | *Zeitplan* is a configuration entity; the rest are controls and states. |
 | entity-device-class | done | Window, enum, timestamp and temperature sensors. |
