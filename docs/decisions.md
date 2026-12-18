@@ -790,8 +790,20 @@ so far:
    Playwright run; they are also 1.0.0's screenshots unless the screens change before then
    (fills in round 10, point 4).
 
-Open: the quality scale (list only, or fix the open rules too), the release notes' language,
-the migration rehearsal before or after 0.1.0, the order of the first phase.
+3. **The quality scale is a list for 0.1.0:** `docs/quality-scale.md` names every rule up to Gold
+   as done, exempt (with the reason) or open; only what is cheap or matters for safety is fixed
+   now, the rest goes to *Later*. *Accepted.*
+4. **The release notes are in English,** like the repository; German terms once as examples.
+   *Accepted.*
+5. **The migration rehearsal follows 0.1.0** and comes before the live installation (round 11,
+   point 7); it takes over all four rooms at once, as the live installation will; a fix it finds
+   is 0.1.1. *Accepted.*
+6. **The first phase's order:** the room sensor's runtime test, the version test, the release
+   tool, the quality scale, the review, the Playwright run, the README. *Accepted.*
+7. **A safety net on the live system:** weekheat-card's leftovers stay for about a week after the
+   switch-over, even when Repairs lists them. A room that misbehaves gets its card automation
+   turned on and its *Zeitplan* off, and the card heats it again while the fix is made.
+   *Accepted.*
 
 ## Later
 
