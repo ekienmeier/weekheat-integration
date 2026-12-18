@@ -805,6 +805,26 @@ so far:
    turned on and its *Zeitplan* off, and the card heats it again while the fix is made.
    *Accepted.*
 
+## 2026-12-18: The Playwright run and its screenshots (round 26)
+
+The development instance's data has the family's names in it (keyword events and calendar names),
+which must not reach the README. All four suggestions accepted.
+
+1. **A third test instance, `demo`:** `tools/devha.py demo …`, port 8126, its files in `.demoha/`,
+   set up like the development one (Weekheat mounted, simulated thermostats, the same
+   isolation). The run gives it neutral, made-up data each time: three rooms (Bedroom, Bathroom,
+   Living room), their plans, a week, a "School holiday" keyword event and an exception. *Why:*
+   repeatable, the development instance stays a playground, and no family names reach the
+   screenshots.
+2. **The screenshots are in English,** like the README and the Marketplace's audience; the run
+   checks every step in German as well, without screenshots.
+3. **Four screenshots** in `docs/screenshots/`: the page in light mode on a desktop (1280 px); a
+   room's plan editor with the day chart on a phone in dark mode; the room card on a dashboard,
+   dial and sliders side by side; the dialog for a day's exception.
+4. **Playwright as a devDependency** (1.65.1, weekheat-card's version, so the browser already on
+   the Pi fits); the run is `pnpm run e2e`, outside `tools/check.sh` and CI, as it needs a running
+   instance.
+
 ## Later
 
 - **Plans and the week for every user** (round 7, point 3, the owner's follow-up). Today
